@@ -5195,6 +5195,36 @@
     return c;
   }
   ['rabe', 'kuro', 'leucht', 'flut', 'kampf', 'himmel'].forEach(function (id) { ICONS[id] = safe(function () { return r13Icon(id); }, PLACEHOLDER); });
+  /* ---------- Runde 11: Fernkampf-Gegner (Drohnen-Schütze, Scharfschütze) ---------- */
+  function rGunF(f) { // Wach-Drohne 15x12: Untertassen-Rumpf, Kamera-Auge, Unterlauf-Kanone, Rotoren
+    var c = mk(15, 12), p = painter(gx(c)), R = p.R, P = p.P, E = p.E;
+    if (f) { R(0, 0, 6, 1, '#9aa4b8'); R(9, 0, 6, 1, '#9aa4b8'); } else { R(1, 0, 4, 1, '#c8d0e0'); R(10, 0, 4, 1, '#c8d0e0'); }
+    P(3, 1, '#5a6070'); P(11, 1, '#5a6070'); R(3, 2, 9, 1, '#2a2e3a');
+    E(7.5, 5, 6, 2.6, '#3a4256'); R(2, 4, 11, 2, '#566078'); R(3, 3, 9, 1, '#7a86a0'); R(2, 6, 11, 1, '#1e2230');
+    P(4, 3, '#c8d4ec'); P(5, 3, '#e8eef8');
+    E(7.5, 4.6, 1.9, 1.6, '#0a0e18'); P(7, 4, CY); P(8, 4, '#9af8ff'); P(7, 5, '#00a8c0');
+    R(1, 5, 1, 1, MG); R(13, 5, 1, 1, MG);
+    R(6, 7, 3, 2, '#262a36'); R(7, 9, 1, 2, '#3a3e4a'); R(6, 11, 3, 1, f ? '#ffd0f8' : MG);
+    if (f) { P(5, 11, MG); P(9, 11, MG); }
+    return outline(c);
+  }
+  function rSnipF(f) { // Scharfschütze 16x17: Kapuze, rotes Zielfernrohr-Auge, langes Gewehr
+    var c = mk(16, 17), p = painter(gx(c)), R = p.R, P = p.P, E = p.E;
+    var cl = '#2a2438', clD = '#17121f', clH = '#463c5e';
+    E(5, 4, 3.4, 3.6, cl); R(2, 4, 6, 4, cl); R(3, 2, 4, 1, clH);               // Kapuze
+    R(4, 4, 3, 3, '#0a0810'); P(5, 5, '#ff2650'); P(6, 5, '#ffb0c0'); P(4, 5, '#a01030'); // Visier
+    R(2, 8, 7, 5, cl); R(2, 8, 1, 5, clH); R(7, 9, 2, 4, clD); R(3, 10, 5, 1, '#3a3050');
+    P(4, 9, '#ff2650'); P(5, 11, CY);
+    R(2, 13, 2, 3, clD); R(6, 13, 2, 3, clD); R(f ? 1 : 2, 16, 3, 1, '#0a0810'); R(f ? 6 : 5, 16, 3, 1, '#0a0810');
+    R(4, 9, 12, 1, '#4a5064'); R(5, 10, 4, 1, '#2a2e3a'); R(8, 8, 3, 1, '#1a1e28');   // Gewehr + Zielfernrohr
+    P(9, 7, '#ff2650'); P(10, 7, '#ff6080'); R(13, 8, 1, 1, '#6a7088');
+    P(15, 9, f ? '#ffffff' : '#ff6080');
+    R(3, 10, 2, 2, '#c8a080');                                                          // Hand
+    return outline(c);
+  }
+  safe(function () { reg('r_gun', [rGunF(0), rGunF(1)]); mob4('r_gun'); });
+  safe(function () { reg('r_snip', [rSnipF(0), rSnipF(1)]); mob4('r_snip'); });
+
   SPR.names = Object.keys(CACHE);
 
   SPR.ready = new Promise(function (resolve) {

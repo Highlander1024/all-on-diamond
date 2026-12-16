@@ -66,6 +66,7 @@ var SALIAS = {
   urek: ['apu', '#d07a3a'],
   k_drunk: ['junkie', '#ff6be0'], k_mic: ['tdrone', '#ffd84a'], k_shot: ['drone', '#ffe680'], k_groupie: ['android', '#ff9ad6'], k_stool: ['spider', '#c0803a'], k_bouncer: ['brute', '#6a4aff'],
   d_zombie: ['junkie', '#3affd0'], d_ball: ['tdrone', '#e8e8ff'], d_influ: ['android', '#ff3ad0'], d_fog: ['bag', '#a8a8d0'], d_roller: ['dog', '#3ad0ff'], d_bouncer: ['koloss', '#ff2bd6'],
+  r_gun: ['tdrone', '#ff2bd6'], r_snip: ['android', '#ff2650'],
   c_chip: ['bag', '#ff2650'], c_dealer: ['cyborg', '#ffc21a'], c_slot: ['mech', '#ffd84a'], c_dice: ['bag', '#f4f4ff'], c_shark: ['dog', '#3a8aff'], c_vault: ['hmech', '#c8c8d8'],
   kb0: ['bjorn0', '#ff6be0'], kb1: ['bjorn1', '#b45aff'], kb2: ['bjorn2', '#ffc21a'], kb3: ['bjorn3', '#ff4a8a'], kb4: ['bjorn4', '#ff2bd6'],
   db0: ['bjorn0', '#3a6aff'], db1: ['bjorn1', '#f0f0ff'], db2: ['bjorn2', '#ff9a1a'], db3: ['bjorn3', '#3affd0'], db4: ['bjorn4', '#b45aff'],
@@ -357,7 +358,10 @@ var ETYPES = {
   c_dealer:  { hp: 30,  spd: 40, dmg: 6,  r: 5, xp: 2, kb: .2,  col: 'ye', unlock: 70,  map: 'casino', wt: 1.3, wg: .04 },
   c_shark:   { hp: 30,  spd: 74, dmg: 6,  r: 5, xp: 2, kb: .1,  col: 'bl', unlock: 110, map: 'casino', wt: 1.1, wg: .05 },
   c_slot:    { hp: 70,  spd: 28, dmg: 8,  r: 6, xp: 4, kb: .6,  col: 'ye', unlock: 170, map: 'casino', wt: .8, wg: .04 },
-  c_vault:   { hp: 720, spd: 24, dmg: 16, r: 11, xp: 22, kb: .94, col: 'sv', unlock: 280, map: 'casino', wt: .5, wg: .1, big: 1 }
+  c_vault:   { hp: 720, spd: 24, dmg: 16, r: 11, xp: 22, kb: .94, col: 'sv', unlock: 280, map: 'casino', wt: .5, wg: .1, big: 1 },
+  // Runde 11: Fernkämpfer auf allen Maps (any; unlock/Gewicht in Inhalts-Sekunden, siehe tS)
+  r_gun:     { hp: 30,  spd: 40, dmg: 6,  r: 6, xp: 3, kb: .3,  col: 'mg', unlock: 140, any: 1, wt: .9, wg: .06 },
+  r_snip:    { hp: 42,  spd: 30, dmg: 6,  r: 6, xp: 4, kb: .4,  col: 'rd', unlock: 260, any: 1, wt: .55, wg: .04 }
 };
 var BIG_NAMES = { brute: 'Zoll-Brute', koloss: 'Frachtkoloss', hmech: 'Schwer-Mech' };
 function eWeight(type, t) {
@@ -384,13 +388,17 @@ function eWeight(type, t) {
   if (T && T.wt != null) return max(.3, T.wt + T.wg * t / 60) * min(1, .3 + (t - T.unlock) / 40);
   return 1;
 }
-var TK15 = .8; // Zeitfaktor der 15-Minuten-Maps (am Ende ≈ Flughafen 12:00)
-var G_TK = 1; // Runde 8: Schwierigkeits-Zeitfaktor je Map (15-Minuten-Maps: 0,8 → am Ende ≈ Flughafen 12:00)
+var TK15 = 1.2; // Runde 11: 10-Minuten-Maps (früher 15 min × 0,8) → am Ende ≈ alter Flughafen 12:00
+var G_TK = 1; // Runde 8: Schwierigkeits-Zeitfaktor je Map (Runde 11: Flughafen 1,25 · 10-Minuten-Maps 1,2)
+/* Runde 11: Runs komprimiert (Flughafen 8:00, sonst 10:00). G_TS = Inhalts-Zeitfaktor: Freischaltungen, Gewichte, Dichte,
+   Schwärme und XP laufen auf der alten Zeitachse (Flughafen 10:00, sonst 15:00) – nur schneller. tS() = „Inhalts-Sekunden“ */
+var G_TS = 1;
+function tS(t) { return (t == null ? (G ? G.t : 0) : t) * G_TS; }
 function hpMul(t) { var m = t * G_TK / 60; return 1 + .12 * m + .06 * m * m; } // Playtest 2: skaliert spät deutlich stärker (5:00 ≈ ×3,1 · 10:00 ≈ ×8,2)
 function dmgMul(t) { var m = t * G_TK / 60; return (1 + .02 * m + .01 * m * m) * Math.pow(endK(t), END_DK); }
 /* Runde 9 (Auto-Balancing): Endlos-Rampe ab 10:00 – Gegner-HP/-Schaden steigen zusätzlich (15:00 ×1,9 · 20:00 ×3,5 · 25:00 ×5,7), damit starke Builds bei ~15–25 min fallen */
 var END_T0 = 600, END_K = .9, END_DK = .75;
-function endK(t) { if (!G || !G.endless || t <= END_T0) return 1; return 1 + END_K * Math.pow((t - END_T0) / 300, 1.5); } // Playtest 2: Gegnerschaden wächst mit der Zeit (5:00 ≈ ×1,35 · 10:00 ≈ ×2,2)
+function endK(t) { var t0 = G && G.len || END_T0; if (!G || !G.endless || t <= t0) return 1; return 1 + END_K * Math.pow((t - t0) * G_TS / 300, 1.5); } // Playtest 2: Gegnerschaden wächst mit der Zeit (5:00 ≈ ×1,35 · 10:00 ≈ ×2,2)
 
 /* Seltenheit: 0 = Basis, 1 = Selten (blau), 2 = Legendär (gold), 3 = ULTRA TURBO TRANSZENDIERT (rot) */
 var RAR = [
@@ -400,6 +408,7 @@ var RAR = [
   { n: 'ULTRA TURBO TRANSZENDIERT', c: '#ff2650', k: 'rd', cls: 'r3' }
 ];
 var MAXW = 6, MAXP = 6, TRANS_LV = 4, TRANS_T = 355; // Transzendenz: Legendär + zweites Modul auf Stufe TRANS_LV, erst ab ~6:00
+function transT() { return TRANS_T / G_TS; } // Runde 11: in Inhalts-Zeit (Flughafen ≈ 4:44, 10-Minuten-Maps ≈ 3:57)
 var WEAPONS = {
   katana: { name: 'Katana', icon: 'katana', max: 8, rar: 0, evo: { to: 'mond', pas: 'ueber' }, evo2: { to: 'kuro', pas: 'rabe' }, desc: [
     'Iaijutsu-Bogenhieb in Zielrichtung.', '+45% Schaden, +18% Reichweite.', 'Doppelschnitt: ein zweiter Kreuzhieb folgt, +10% Schaden.',
@@ -512,7 +521,8 @@ var SHOP = [
   { id: 'xp',  name: 'Lernalgorithmus', d: '+5% XP pro Stufe', max: 5, base: 130 },
   { id: 'ult', name: 'Ulti-Akku', d: '+20% Ulti-Ladung zum Start', max: 4, base: 150 },
   { id: 'vamp', name: 'Blutdurst', d: '+0,3% Lebensraub, +0,3 HP/s Limit pro Stufe', max: 3, base: 160 },
-  { id: 'rev', name: 'Wiederbelebung', d: '1× pro Lauf mit 50% HP zurück', max: 1, base: 1500 }
+  { id: 'rev', name: 'Wiederbelebung', d: '1× pro Lauf mit 50% HP zurück', max: 1, base: 1500 },
+  { id: 'skl', name: 'Skill-Training', d: 'Q-Fähigkeit: +10% Schaden, −6% Abklingzeit pro Stufe', max: 3, base: 260 } // Runde 14
 ];
 var SHOP_K = 2; // Playtest 4: alle Shop-Preise ×2
 function shopCost(it) { var l = shopLv(it.id); return round(it.base * SHOP_K * 1.1 * (1 + l * 0.6 + l * l * 0.55 + l * l * l * 0.12) / 10) * 10; } // Runde 8: erste Stufen kaum teurer, letzte deutlich steiler
@@ -521,19 +531,19 @@ function shopCost(it) { var l = shopLv(it.id); return round(it.base * SHOP_K * 1
 var CHARS = {
   apu: { id: 'apu', name: 'APU', spr: 'apu', wep: 'katana', hp: 130, spd: 115, crit: .08, dmg: 1, armor: 0, ult: 'Neon-Iaido', wname: 'Katana',
     por: 'portrait', back: 'back', desc: 'Iaijutsu-Klinge, Neon-Iaido-Ulti.' },
-  urek: { id: 'urek', name: 'UREK', spr: 'urek', wep: 'fist', hp: 150, spd: 124, crit: .12, dmg: 1.2, armor: 1, ult: 'Leuchtturm-Sturz', wname: 'Fäuste',
-    por: 'portraitUrek', back: 'backUrek', desc: 'Faustkämpfer mit Leuchtturm-Tattoo. Schlägt Löcher in die Realität.' },
+  urek: { id: 'urek', name: 'UREK', spr: 'urek', wep: 'fist', hp: 160, spd: 124, crit: .12, dmg: 1.3, armor: 1, ult: 'Leuchtturm-Sturz', wname: 'Fäuste',
+    por: 'portraitUrek', back: 'backUrek', desc: 'Faustkämpfer mit Leuchtturm-Tattoo. Hyper-DPS mit dickem Fell: schlägt Löcher in die Realität.' },
   kyra: { id: 'kyra', name: 'KYRA', spr: 'kyra', wep: 'hammer', hp: 140, spd: 118, crit: .1, dmg: 1.1, armor: 1, ult: "Kyra's Karatekick", wname: 'Kampfhammer',
     por: 'portraitKyra', back: 'backKyra', desc: 'Blond, blauäugig, Kampfhammer. Wirft ihn – und tritt hinterher.', hint: 'Karaoke-Bar · Classic schaffen' }
 };
 /* ======================= Runde 13: Charakter-Kits (datengetrieben) =======================
    Ein Kit beschreibt alles, was einen Charakter ausmacht: Startwaffe (Linie), exklusiver Perk, charakter-eigene
-   legendäre Evolution (Waffe Stufe max + Perk), Ulti-Name und aktive Fähigkeiten (Slots Q / E / Umschalt, Mobil: Knöpfe
-   neben ULTI). Fähigkeiten stehen in SKILLS (s. unten bei „Aktive Fähigkeiten“); API-Doku: docs/CHARACTER_KITS.md. */
+   legendäre Evolution (Waffe Stufe max + Perk), Ulti-Name und aktive Fähigkeiten (Slots [Q, E, Leertaste]; E ist frei, Leertaste = Neon-Dash für alle;
+   Ulti auf R / Rechtsklick; Mobil: Knöpfe neben ULTI). Fähigkeiten stehen in SKILLS (s. unten bei „Aktive Fähigkeiten“); API-Doku: docs/CHARACTER_KITS.md. */
 var CHAR_KITS = {
-  apu:  { weapon: 'katana', perk: 'rabe',   legendary: 'kuro',   ult: 'Neon-Iaido',        aura: ['cy', 'mg'], skills: [] },
-  urek: { weapon: 'fist',   perk: 'leucht', legendary: 'flut',   ult: 'Leuchtturm-Sturz',  aura: ['au', 'wh'], skills: [] },
-  kyra: { weapon: 'hammer', perk: 'kampf',  legendary: 'himmel', ult: "Kyra's Karatekick", aura: ['ic', 'eb'], skills: [] }
+  apu:  { weapon: 'katana', perk: 'rabe',   legendary: 'kuro',   ult: 'Neon-Iaido',        aura: ['cy', 'mg'], skills: ['iaido', null, 'dash'] },
+  urek: { weapon: 'fist',   perk: 'leucht', legendary: 'flut',   ult: 'Leuchtturm-Sturz',  aura: ['au', 'wh'], skills: ['brecher', null, 'dash'] },
+  kyra: { weapon: 'hammer', perk: 'kampf',  legendary: 'himmel', ult: "Kyra's Karatekick", aura: ['ic', 'eb'], skills: ['sprung', null, 'dash'] }
 };
 function kitOf(id) { return CHAR_KITS[id || (G && G.char) || save.char] || CHAR_KITS.apu; }
 // Evolutionen einer Waffe (eine Waffe darf zwei Pfade haben: Katana → Mondsichel ODER Kurohane)
@@ -562,25 +572,25 @@ function charDef() { return CHARS[(G && G.char) || save.char] || CHARS.apu; }
 function isUrek() { return !!G && G.char === 'urek'; }
 function urekUnlocked() { return !!(save.cleared && save.cleared.airport); }
 var MAPS = {
-  airport: { id: 'airport', name: 'Flughafen · Terminal Zero', short: 'Flughafen', len: 600, tk: 1, col: 'cy', hx: '#00f0ff',
+  airport: { id: 'airport', name: 'Flughafen · Terminal Zero', short: 'Flughafen', len: 480, tk: 1.25, ts: 1.25, col: 'cy', hx: '#00f0ff',
     gim: 'Der Klassiker: Gepäck-Bots, Zoll-Cyborgs und BjörN im Anflug. Mini-Spiele: Gepäckband-Rallye, Sicherheitskontrolle.', unlock: null, hint: '',
-    bossT: [120, 240, 360, 480, 570], swarms: [50, 95, 160, 215, 280, 330, 400, 450, 520, 565], chests: [180, 300, 420, 540],
+    bossT: [100, 200, 300, 390, 460], swarms: [40, 76, 128, 172, 224, 264, 320, 360, 416, 448], chests: [144, 240, 336, 432],
     tick: 'DURCHSAGE', stamp: 'ZOLL', sub: 'Flughafen · Terminal 10/24', finSub: 'DAS TERMINAL GEHÖRT DIR', win: 'Das Terminal ist gesäubert.' },
-  karaoke: { id: 'karaoke', name: 'Karaoke-Bar „Falscher Ton"', short: 'Karaoke-Bar', len: 900, tk: TK15, col: 'mg', hx: '#ff2bd6',
+  karaoke: { id: 'karaoke', name: 'Karaoke-Bar „Falscher Ton"', short: 'Karaoke-Bar', len: 600, tk: TK15, ts: 1.5, col: 'mg', hx: '#ff2bd6',
     gim: 'Wandernder Spotlight-Kreis: darin +50 % Schaden. Alle ~60 s Ohrwurm-Refrain mit Schallwellen. Mini-Spiel: Karaoke-Duell.', unlock: 'airport', hint: 'Schaffe Flughafen · Classic',
-    bossT: [180, 360, 540, 720, 870], swarms: [60, 130, 220, 300, 390, 470, 560, 640, 730, 810, 860], chests: [180, 330, 480, 630, 780],
+    bossT: [120, 240, 360, 480, 570], swarms: [40, 87, 147, 200, 260, 313, 373, 427, 487, 540, 568], chests: [120, 220, 320, 420, 520],
     tick: 'MC-ANSAGE', stamp: 'BIER', sub: 'Karaoke-Bar „Falscher Ton"', finSub: 'DIE BÜHNE GEHÖRT DIR', win: 'Die Bühne ist frei. Endlich Ruhe.',
     elite: ['k_groupie', 'k_stool', 'k_bouncer'], summon: ['k_drunk', 'k_groupie'],
     pools: [['k_drunk', 'k_drunk', 'k_shot'], ['k_drunk', 'k_shot', 'k_groupie', 'k_mic'], ['k_groupie', 'k_stool', 'k_drunk', 'k_mic', 'k_shot']] },
-  disco: { id: 'disco', name: 'Disco „Inferno 1024"', short: 'Disco', len: 900, tk: TK15, xpK: 1.35, col: 'bl', hx: '#4d8dff',
-    gim: 'Erreiche nacheinander 5 Plattenteller und halte sie kurz – alle 5 bis 15:00 nötig für den Sieg. Die Tanzfläche pulsiert im Takt. Mini-Spiel: Dance-Off.', unlock: 'karaoke', hint: 'Schaffe Karaoke-Bar · Classic',
-    bossT: [180, 360, 540, 720, 870], swarms: [60, 130, 220, 300, 390, 470, 560, 640, 730, 810, 860], chests: [180, 330, 480, 630, 780],
+  disco: { id: 'disco', name: 'Disco „Inferno 1024"', short: 'Disco', len: 600, tk: TK15, ts: 1.5, xpK: 1.35, col: 'bl', hx: '#4d8dff',
+    gim: 'Erreiche nacheinander 5 Plattenteller und halte sie kurz – alle 5 bis 10:00 nötig für den Sieg. Die Tanzfläche pulsiert im Takt. Mini-Spiel: Dance-Off.', unlock: 'karaoke', hint: 'Schaffe Karaoke-Bar · Classic',
+    bossT: [120, 240, 360, 480, 570], swarms: [40, 87, 147, 200, 260, 313, 373, 427, 487, 540, 568], chests: [120, 220, 320, 420, 520],
     tick: 'DJ-PULT', stamp: 'DROP', sub: 'Disco „Inferno 1024"', finSub: 'DER DANCEFLOOR GEHÖRT DIR', win: 'Letzter Song gespielt. Licht an.',
     elite: ['d_roller', 'd_influ', 'd_bouncer'], summon: ['d_zombie', 'd_roller'],
     pools: [['d_zombie', 'd_zombie', 'd_roller'], ['d_zombie', 'd_roller', 'd_ball', 'd_influ'], ['d_roller', 'd_influ', 'd_zombie', 'd_ball', 'd_fog']] },
-  casino: { id: 'casino', name: 'Diamond Casino', short: 'Casino', len: 900, tk: TK15, col: 'ye', hx: '#ffc21a',
+  casino: { id: 'casino', name: 'Diamond Casino', short: 'Casino', len: 600, tk: TK15, ts: 1.5, col: 'ye', hx: '#ffc21a',
     gim: 'Roulette alle ~90 s: zufälliger Modifikator für 30 s – doppelte XP, Turbo-Gegner, Gold-Regen, Krit-Fieber … Mini-Spiele: High Roller, Jackpot-Jagd.', unlock: 'disco', hint: 'Schaffe Disco · Classic',
-    bossT: [180, 360, 540, 720, 870], swarms: [60, 130, 220, 300, 390, 470, 560, 640, 730, 810, 860], chests: [180, 330, 480, 630, 780],
+    bossT: [120, 240, 360, 480, 570], swarms: [40, 87, 147, 200, 260, 313, 373, 427, 487, 540, 568], chests: [120, 220, 320, 420, 520],
     tick: 'CROUPIER', stamp: '$$$', sub: 'Diamond Casino', finSub: 'DIE BANK GEHÖRT DIR', win: 'Die Bank ist gesprengt.',
     elite: ['c_dice', 'c_slot', 'c_vault'], summon: ['c_chip', 'c_shark'],
     pools: [['c_chip', 'c_chip', 'c_dice'], ['c_chip', 'c_dice', 'c_dealer', 'c_shark'], ['c_shark', 'c_slot', 'c_chip', 'c_dealer', 'c_dice']] }
@@ -897,7 +907,7 @@ function newRun() {
   var chId = CHARS[save.char] && charUnlocked(save.char) ? save.char : 'apu', mapId = MAPS[save.map] && mapUnlocked(save.map) ? save.map : 'airport', M = MAPS[mapId];
   var endless = save.mode === 'endless', w0 = CHARS[chId].wep, wst = {}; wst[w0] = 1;
   setupMapTimes(M, endless);
-  G_TK = M.tk;
+  G_TK = M.tk; G_TS = M.ts || 1;
   G = {
     char: chId, skin: chId === 'apu' && skinOwned(save.skin) ? save.skin : 'default', map: mapId, endless: endless, len: M.len, ovN: 0, auraSeen: 0, dpsCur: {}, dpsHist: [], dpsT: 0, dpsBi: 0, stCur: 0, stHist: [],
     t: 0, kills: 0, level: 1, xp: 0, need: xpNeed(1), pend: 0,
@@ -945,10 +955,10 @@ function newRun() {
 function setupMapTimes(M, endless) {
   BOSS_TIMES = M.bossT.slice(); SWARMS = M.swarms.slice(); CHEST_TIMES = M.chests.slice();
   if (!endless) return;
-  var bi = M.len === 600 ? 120 : 150, lb = BOSS_TIMES[BOSS_TIMES.length - 1], k;
+  var bi = M.id === 'airport' ? 100 : 120, lb = BOSS_TIMES[BOSS_TIMES.length - 1], k;
   for (k = 1; k <= 120; k++) BOSS_TIMES.push(lb + k * bi);
-  var ls = SWARMS[SWARMS.length - 1]; for (k = 1; k <= 300; k++) SWARMS.push(ls + k * 50);
-  var lc = CHEST_TIMES[CHEST_TIMES.length - 1]; for (k = 1; k <= 120; k++) CHEST_TIMES.push(lc + k * 120);
+  var ls = SWARMS[SWARMS.length - 1]; for (k = 1; k <= 300; k++) SWARMS.push(ls + k * 45);
+  var lc = CHEST_TIMES[CHEST_TIMES.length - 1]; for (k = 1; k <= 120; k++) CHEST_TIMES.push(lc + k * 100);
 }
 function xpNeed(lv) { // Playtest 2: ab Lv 18 zunehmend steiler (Ziel ≈ Lv 30 bei 5:00, ≈ Lv 55 bei 10:00)
   var b = 5 + (lv - 1) * 4.3 + Math.pow(lv - 1, 1.82) * .58, a = max(0, lv - 18);
@@ -965,20 +975,19 @@ var ECAP_OLD = 1104; // Playtest 2: +20% Gegner · Playtest 3: +15% · Playtest 
 function spawnEnemy(type, x, y, hm) {
   if (en.length >= ECAP) return null;
   var T = ETYPES[type], hp = T.hp * (hm || hpMul(G.t)) * DIFF_HP * (G.rouMod === 'hp' ? 1.5 : 1) * endK(G.t);
-  var e = { id: eid++, type: type, x: x, y: y, hp: hp, mhp: hp, spd: T.spd * ESPD * rr(.9, 1.1), dmg: T.dmg * dmgMul(G.t), r: T.r, xp: T.xp, kbr: T.kb, big: !!T.big,
+  var e = { id: eid++, type: type, x: x, y: y, hp: hp, mhp: hp, spd: T.spd * ESPD * spdCls(type) * rr(.9, 1.1), dmg: T.dmg * dmgMul(G.t), r: T.r, xp: T.xp, kbr: T.kb, big: !!T.big,
     col: T.col, kx: 0, ky: 0, fl: 0, slow: 0, cdD: 0, ph: rnd() * 10, q: 0, dead: false, boss: false, fire: rr(1.5, 3), mx: 0, my: 0, mt: 0 };
   en.push(e); return e;
 }
-function spawnPos(ahead) {
-  var a;
-  if (ahead && (abs(P.vx) + abs(P.vy) > 1)) a = atan2(P.vy, P.vx) + rr(-.9, .9); else a = rnd() * TAU;
+function spawnPos(ahead, a) { // Runde 11: Richtung aus den aktiven Wellen-Sektoren (nie aus der Lückenrichtung)
+  if (a == null) a = G ? wvAngle() : rnd() * TAU;
   var R = sqrt(VW * VW + VH * VH) / 2 + rr(12, 40);
   return [P.x + cos(a) * R, P.y + sin(a) * R];
 }
 function pickType() {
-  var t = G.t, tot = 0, k, w = [];
+  var t = tS(), tot = 0, k, w = [];
   var mp = G.map || 'airport';
-  for (k in ETYPES) if (t >= ETYPES[k].unlock && (ETYPES[k].map || 'airport') === mp) { var v = eWeight(k, t); w.push(k, v); tot += v; }
+  for (k in ETYPES) if (t >= ETYPES[k].unlock && (ETYPES[k].any || (ETYPES[k].map || 'airport') === mp)) { var v = eWeight(k, t); w.push(k, v); tot += v; }
   var r = rnd() * tot;
   for (var i = 0; i < w.length; i += 2) { r -= w[i + 1]; if (r <= 0) return w[i]; }
   return mp === 'airport' ? 'drone' : MAPS[mp].pools[0][0];
@@ -987,13 +996,15 @@ var SWARMS = [50, 95, 160, 215, 280, 330, 400, 450, 520, 565];
 function updateSpawns(dt) {
   if (dbgNoSpawn) return;
   var t = G.t;
+  wvUpdate(dt); evUpdate(dt); // Runde 11
   var bossK = 1; for (var i = 0; i < en.length; i++) if (en[i].boss && !en[i].dead) bossK = min(bossK, en[i].rb != null ? .85 : .65);
-  var target = min(994, (18 + t * .7 * (G.len > 600 ? .8 : 1)) * DIFF_N) * bossK * (bufOn('boo') ? 1.35 : 1);
+  var tc = tS(t), target = min(994, (18 + tc * .7 * (G.map !== 'airport' ? .8 : 1)) * DIFF_N) * bossK * (bufOn('boo') ? 1.35 : 1);
   G.spawnT -= dt;
   if (G.spawnT <= 0) {
     G.spawnT = .1;
-    var need = target - en.length, n = min(need, (3 + t / 50) * DIFF_N);
-    for (i = 0; i < n; i++) { var p = spawnPos(rnd() < .6); spawnMob(pickType(), p[0], p[1]); }
+    var need = target - en.length, n = min(need, (3 + tc / 50) * DIFF_N);
+    var ba = wvAngle(), stp = min(.07, 1.1 / max(1, n)); // Runde 11: pro Tick ein kleiner Bogen im Sektor
+    for (i = 0; i < n; i++) { var p = spawnPos(false, ba + (i - n / 2) * stp + rr(-.03, .03)); spawnMob(pickType(), p[0], p[1]); }
   }
   // Schwarm-Events
   if (G.swarmIdx < SWARMS.length && t >= SWARMS[G.swarmIdx]) { swarm(G.swarmIdx); G.swarmIdx++; }
@@ -1019,21 +1030,22 @@ function spawnChest(x, y) {
   showAlert('DIAMANT-TRUHE', 'Ganz in deiner Nähe aufgetaucht!', 'ye', 2.2); sfx('chest');
 }
 function swarm(i) {
-  var t = G.t, hm = hpMul(t) * .8, type, n, k;
+  var t = tS(), hm = hpMul(G.t) * .8, type, n, k;
   var pool = t < 120 ? ['drone', 'drone', 'dog'] : t < 240 ? ['junkie', 'drone', 'dog', 'bomb'] : t < 400 ? ['bag', 'junkie', 'cyborg', 'spider', 'ghost', 'bomb'] : ['cyborg', 'bag', 'mech', 'junkie', 'spider', 'ghost', 'dog'];
   var MP = mapDef(); if (MP.pools) pool = MP.pools[t < 200 ? 0 : t < 480 ? 1 : 2];
-  showAlert('SCHWARM!', MP.id === 'karaoke' ? (i % 2 ? 'Die Polonaise kommt' : 'Das Publikum kreist dich ein') : MP.id === 'disco' ? (i % 2 ? 'Formation auf der Tanzfläche' : 'Tanzkreis um dich herum') : MP.id === 'casino' ? (i % 2 ? 'Die Bank schickt Verstärkung' : 'Alle Tische gegen dich') : (i % 2 ? 'Formation im Anflug' : 'Sie kreisen dich ein'), 'mg', 2);
+  showAlert('SCHWARM!', MP.id === 'karaoke' ? (i % 4 ? 'Die Polonaise kommt' : 'Das Publikum kreist dich ein') : MP.id === 'disco' ? (i % 4 ? 'Formation auf der Tanzfläche' : 'Tanzkreis um dich herum') : MP.id === 'casino' ? (i % 4 ? 'Die Bank schickt Verstärkung' : 'Alle Tische gegen dich') : (i % 4 ? 'Formation im Anflug' : 'Sie kreisen dich ein'), 'mg', 2);
   addTrauma(.25);
-  if (i % 2 === 0) { // Ring
-    n = round(min(70, 34 + floor(t / 12)) * DIFF_N);
-    var R = max(VW, VH) * .62;
+  var V = wvState(), kind = i % 4 === 0 ? 0 : i % 2 ? 1 : 2; // Runde 11: 0 Kessel (Ring mit breiter Lücke, selten) · 1 Wand · 2 Bogen aus der Hauptrichtung
+  if (kind !== 1) {
+    n = round(min(70, 34 + floor(t / 12)) * DIFF_N * (kind === 2 ? .7 : 1));
+    var R = max(VW, VH) * .62, gw = 1.9, a0 = kind === 0 ? V.gap + gw / 2 : V.a - 1.2, span = kind === 0 ? TAU - gw : 2.4;
     for (k = 0; k < n; k++) {
-      var a = k / n * TAU; type = pick(pool); if (type === 'mech' && rnd() < .7) type = 'cyborg';
+      var a = a0 + k / max(1, n - 1) * span; type = pick(pool); if (type === 'mech' && rnd() < .7) type = 'cyborg';
       var se = spawnEnemy(type, P.x + cos(a) * R, P.y + sin(a) * R, hm); if (se) initMob(se, true);
     }
   } else { // Linie / Wand
     n = round(min(60, 28 + floor(t / 14)) * DIFF_N);
-    var dir = rnd() * TAU, dx = cos(dir), dy = sin(dir), px = -dy, py = dx, D0 = max(VW, VH) * .62;
+    var dir = V.a + PI + rr(-.3, .3), dx = cos(dir), dy = sin(dir), px = -dy, py = dx, D0 = max(VW, VH) * .62;
     for (k = 0; k < n; k++) {
       var off = (k / (n - 1) - .5) * max(VW, VH) * 1.3; type = pick(pool); if (type === 'mech') type = 'bag';
       var e = spawnEnemy(type, P.x - dx * D0 + px * off + rr(-6, 6), P.y - dy * D0 + py * off + rr(-6, 6), hm);
@@ -1244,6 +1256,7 @@ function initMob(e) {
     case 'k_mic': case 'd_ball': case 'c_dealer': case 'c_slot': case 'd_influ': case 'd_fog': e.fire = rr(1.2, 3); e.rot = rnd() * TAU; break;
     case 'k_bouncer': case 'd_bouncer': e.lg = rr(2, 4); e.lt = 0; break;
     case 'd_roller': case 'c_dice': e.lg = rr(.6, 1.6); break;
+    case 'r_gun': case 'r_snip': rngInit(e); break;
   }
 }
 function spawnSnake(x, y, hm, n) { // Kopf + Kettensegmente (Koffer auf Förderband-Gliedern), jedes folgt dem vorigen
@@ -1490,6 +1503,276 @@ function drawHazardsGround(t) {
   ctx.globalAlpha = 1;
 }
 function drawHazardsLight() { for (var i = 0; i < hzs.length; i++) { var h = hzs[i]; if (h.k === 'fire') glowAt('or', h.x, h.y - 2, h.r * 2, .45 * min(1, (h.d - h.t) * 2) * (.8 + .2 * sin(realT * 30 + i))); } }
+/* ======================= Runde 11: Fernkämpfer · Wellen-Richtungen · In-Run-Events ======================= */
+/* ---- Tempo-Klassen: langsam (Tanks), normal, schnell (wenige, fragile Flitzer) ---- */
+var SPD_CLS = { fast: 1, normal: .72, slow: .78 }; // Multiplikator auf ETYPES.spd × ESPD (langsame Typen haben schon niedrige Grundwerte)
+var SPD_OF = { dog: 'fast', k_shot: 'fast', c_shark: 'fast', d_roller: 'fast',
+  bag: 'slow', mech: 'slow', brute: 'slow', koloss: 'slow', hmech: 'slow', turret: 'slow', android: 'slow', k_bouncer: 'slow', d_bouncer: 'slow',
+  c_vault: 'slow', d_fog: 'slow', c_slot: 'slow', c_dice: 'slow', r_snip: 'slow' };
+function spdCls(type) { return SPD_CLS[SPD_OF[type] || 'normal']; }
+
+/* ---- Fernkampf-Gegner: Wach-Drohne (langsame Plasmakugeln) · Neon-Scharfschütze (Ziel-Laser, dann schneller Schuss) ---- */
+MOB_NAMES.r_gun = 'Wach-Drohne'; MOB_NAMES.r_snip = 'Neon-Scharfschütze';
+MOBCAP.r_gun = 5; MOBCAP.r_snip = 2;
+var RNG_BCAP = 20, SNIP_LEN = 330, SNIP_AIM = 1.25, SNIP_LOCK = .45, GUN_TEL = .55;
+function rngBulN() { var n = 0; for (var i = 0; i < ebul.length; i++) if (ebul[i].rg) n++; return n; }
+function rngInit(e) {
+  G.rngN = (G.rngN || 0) + 1; e.rng = 1; e.tel = 0; e.str = rnd() < .5 ? 1 : -1; e.strT = rr(2, 4);
+  if (e.type === 'r_snip') { e.fire = rr(2.2, 3.6); e.pd = rr(165, 205); e.ls = 0; e.st = 0; e.la = 0; }
+  else { e.fire = rr(1.4, 2.6); e.pd = rr(115, 150); }
+}
+function rngKeep(e, dt, dx, dy, d, sp, k) { // Abstand halten, langsam seitlich kreisen
+  var pd = min(e.pd, max(VW, VH) * .44), want = d > pd + 18 ? 1 : d < pd - 18 ? -1.1 : 0, nx = dx / d, ny = dy / d;
+  e.strT -= dt; if (e.strT <= 0) { e.strT = rr(2.5, 4.5); e.str = -e.str; }
+  AIX = (nx * want - ny * e.str * .55) * sp * k; AIY = (ny * want + nx * e.str * .55) * sp * k;
+}
+MOB_AI.r_gun = function (e, dt, dx, dy, d, sp) {
+  rngKeep(e, dt, dx, dy, d, sp, e.tel > 0 ? .2 : 1);
+  if (e.tel > 0) {
+    e.tel -= dt;
+    if (e.tel <= 0 && ebul.length < 500) {
+      var a = atan2(dy, dx);
+      ebul.push({ x: e.x + cos(a) * 6, y: e.y + 4 + sin(a) * 6, vx: cos(a) * 66, vy: sin(a) * 66, l: 5.5, r: 3.5, dmg: 7 * dmgMul(G.t), c: 'mg', sh: 'orb', rg: 1 });
+      sfx1('zap');
+    }
+    return;
+  }
+  e.fire -= dt;
+  if (e.fire <= 0) { e.fire = rr(2.8, 3.8); if (d < 250 && rngBulN() < RNG_BCAP) e.tel = GUN_TEL; }
+};
+MOB_AI.r_snip = function (e, dt, dx, dy, d, sp) {
+  if (e.ls) {
+    AIX = 0; AIY = 0; e.st -= dt;
+    if (e.ls === 1) { var df = atan2(dy, dx) - e.la; df = atan2(sin(df), cos(df)); e.la += df * min(1, dt * 7); if (e.st <= SNIP_LOCK) e.ls = 2; }
+    if (e.st <= 0) {
+      e.ls = 0; e.fire = rr(4.6, 6.2);
+      if (ebul.length < 500) ebul.push({ x: e.x + cos(e.la) * 8, y: e.y - 2 + sin(e.la) * 8, vx: cos(e.la) * 240, vy: sin(e.la) * 240, l: SNIP_LEN / 240, r: 2.5, dmg: 13 * dmgMul(G.t), c: 'rd', sh: 'slug', rg: 1 });
+      e.kx -= cos(e.la) * 40; e.ky -= sin(e.la) * 40; sfx1('zap');
+    }
+    return;
+  }
+  rngKeep(e, dt, dx, dy, d, sp, 1);
+  e.fire -= dt;
+  if (e.fire <= 0) { if (d < 270 && rngBulN() < RNG_BCAP) { e.ls = 1; e.st = SNIP_AIM; e.la = atan2(dy, dx); } else e.fire = .8; }
+};
+function drawRngBul(b) {
+  var x = round(b.x), y = round(b.y);
+  if (b.sh === 'orb') { // gut sichtbare, pulsierende Plasmakugel
+    var pu = (realT * 8 + x * .1) % 2 < 1;
+    ctx.fillStyle = '#2a0024'; ctx.fillRect(x - 3, y - 2, 7, 5); ctx.fillRect(x - 2, y - 3, 5, 7);
+    ctx.fillStyle = pu ? '#ff2bd6' : '#ff6be0'; ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillRect(x - 1, y - 2, 3, 5);
+    ctx.fillStyle = '#fff'; ctx.fillRect(x, y - 1, 1, 2); ctx.fillRect(x - 1, y, 2, 1);
+  } else { // Scharfschützen-Projektil: Leuchtspur in Flugrichtung
+    var v = sqrt(b.vx * b.vx + b.vy * b.vy) || 1, ux = b.vx / v, uy = b.vy / v;
+    ctx.globalAlpha = .9; ctx.strokeStyle = '#ff2650'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(b.x - ux * 12, b.y - uy * 12); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 1, 2, 2);
+  }
+}
+function drawRngTells(t) { // Lichtpass (additiv): Mündungsglühen + Ziel-Laser, auch im Stromausfall sichtbar
+  for (var i = 0; i < en.length; i++) {
+    var e = en[i]; if (e.dead || !e.rng) continue;
+    if (e.type === 'r_gun') glowW('mg', e.x, e.y + 4, e.tel > 0 ? 5 + 9 * (1 - e.tel / GUN_TEL) : 6, e.tel > 0 ? .85 : .35);
+    else if (e.type === 'r_snip' && e.ls) {
+      var lk = e.ls === 2, k = 1 - max(0, e.st - SNIP_LOCK) / (SNIP_AIM - SNIP_LOCK), x0 = e.x + cos(e.la) * 6, y0 = e.y - 2 + sin(e.la) * 6;
+      ctx.globalAlpha = lk ? .55 + .45 * abs(sin(t * 34)) : .2 + .35 * k; ctx.strokeStyle = lk ? '#ffffff' : '#ff2650'; ctx.lineWidth = lk ? 1.5 : 1;
+      ctx.setLineDash(lk ? [] : [5, 3]); ctx.lineDashOffset = -t * 50;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + cos(e.la) * SNIP_LEN, y0 + sin(e.la) * SNIP_LEN); ctx.stroke(); ctx.setLineDash([]);
+      glowW('rd', e.x, e.y - 3, 6 + 6 * k, .8);
+    } else if (e.type === 'r_snip') glowW('rd', e.x + 2, e.y - 4, 4, .45);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ---- Wellen-Richtungen: Spawns aus 1–2 Sektoren, eine Lückenrichtung bleibt immer frei ---- */
+function wvState() { if (!G.wv) G.wv = { a: rnd() * TAU, b: null, gap: 0, t: 0, hw: .55 }; return G.wv; }
+function wvUpdate(dt) {
+  var V = wvState(), tc = tS(); V.t -= dt;
+  if (V.t > 0) return;
+  V.t = rr(9, 14);
+  V.a = (abs(P.vx) + abs(P.vy) > 5 && rnd() < .45) ? atan2(P.vy, P.vx) + rr(-.6, .6) : V.a + rr(-1.2, 1.2); // Hauptrichtung driftet
+  V.b = tc > 90 && rnd() < (tc > 300 ? .55 : .3) ? V.a + (rnd() < .5 ? 1 : -1) * rr(1.3, 2.1) : null;      // optional zweiter Sektor
+  var c = V.b == null ? V.a : atan2(sin(V.a) + sin(V.b), cos(V.a) + cos(V.b));
+  V.gap = c + PI; // Fluchtweg: gegenüber der Sektoren-Mitte (≥ ~55° frei auf jeder Seite)
+}
+function wvAngle() { var V = wvState(); return (V.b != null && rnd() < .4 ? V.b : V.a) + rr(-V.hw, V.hw); }
+
+/* ---- In-Run-Events (2–3 pro Lauf, dezente Ansage über die Laufschrift) ---- */
+var EV_INFO = {
+  gold: { d: 20, c: '#ffd84a', s: 'Gegner droppen Credits!', n: { airport: 'DUTY-FREE-RAUSCH', karaoke: 'TRINKGELD-REGEN', disco: 'GLITZER-RAUSCH', casino: 'JACKPOT-WELLE' } },
+  black: { d: 16, c: '#9ad8ff', s: 'Licht aus – Gegner leuchten im Dunkeln.', n: { airport: 'STROMAUSFALL', karaoke: 'KURZSCHLUSS AM MISCHPULT', disco: 'BLACKOUT', casino: 'NOTSTROM' } },
+  stamp: { d: 11, c: '#ff8a3a', s: 'Eine Herde rast quer durchs Bild – ausweichen!', n: { airport: 'KOFFER-LAWINE', karaoke: 'POLONAISE', disco: 'ROLLSCHUH-RENNEN', casino: 'CHIP-LAWINE' } },
+  bounty: { d: 25, c: '#ff5a5a', s: 'Markiertes Ziel flieht – schnapp es dir!', n: { airport: 'KOPFGELD: SCHMUGGLER', karaoke: 'KOPFGELD: ZECHPRELLER', disco: 'KOPFGELD: VIP-DIEB', casino: 'KOPFGELD: FALSCHSPIELER' } },
+  drop: { d: 30, c: '#5affb0', s: 'Kiste landet – halte die Zone!', n: { airport: 'FRACHTABWURF', karaoke: 'GETRÄNKE-LIEFERUNG', disco: 'MERCH-ABWURF', casino: 'GELDTRANSPORT' } }
+};
+var EV_HERD = { airport: 'bag', karaoke: 'k_drunk', disco: 'd_roller', casino: 'c_chip' };
+function shuf(a) { for (var i = a.length - 1; i > 0; i--) { var j = floor(rnd() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+function evInit() {
+  var air = G.map === 'airport', Wn = air ? [[130, 172], [228, 275], [322, 368]] : [[150, 212], [270, 332], [392, 452], [500, 545]];
+  var n = air ? (rnd() < .5 ? 2 : 3) : 3, pick0 = shuf(Wn.map(function (w, i) { return i; })).slice(0, n).sort(function (a, b) { return a - b; });
+  G.evQ = pick0.map(function (i) { return rr(Wn[i][0], Wn[i][1]); });
+  G.evBag = shuf(Object.keys(EV_INFO)); G.ev = null; G.evN = 0; G.evDelay = 0; G.evLog = [];
+}
+function evBlocked() {
+  if (fin || ult || G.dead) return true;
+  if (G.mg && G.mg.cur) return true;
+  if (G.rou && G.rou.spin > 0) return true;
+  if (!G.endless && G.len - G.t < 40) return true;
+  var bn = G.bossNext; if (bn < BOSS_TIMES.length && BOSS_TIMES[bn] - G.t < 12) return true;
+  return false;
+}
+function evBossOn() { for (var i = 0; i < en.length; i++) if (en[i].boss && !en[i].dead && en[i].rb == null) return true; return false; }
+var EV_BOSSOK = { gold: 1, bounty: 1, black: 1 }; // während eines BjörN-Kampfs nur diese (keine Herde/Kiste mitten im Bosskampf)
+function evDbg() { // Test-Helfer (an __dbg angehängt, sobald vorhanden): ev('stamp'), evS() Status, rng('r_snip', 2)
+  var Dg = W.__dbg; if (!Dg || Dg.ev) return;
+  Dg.ev = function (k) { if (!G || !EV_INFO[k]) return false; if (G.ev) { G.ev.done = true; G.ev = null; } evStart(k); return !!G.ev; };
+  Dg.evS = function () { var E = G && G.ev; return G ? { cur: E ? { k: E.k, t: +E.t.toFixed(1), hold: E.hold, cr: E.cr } : null, q: G.evQ, log: G.evLog, gap: G.wv ? +G.wv.gap.toFixed(2) : null } : null; };
+  Dg.rng = function (ty, n) { var out = 0; for (var i = 0; i < (n || 1); i++) { var a = wvAngle(), e = spawnEnemy(ty, P.x + cos(a) * 140, P.y + sin(a) * 100, hpMul(G.t)); if (e) { initMob(e); out++; } } return out; };
+}
+function evUpdate(dt) {
+  evDbg();
+  if (G.evQ == null) evInit();
+  var E = G.ev;
+  if (!E) {
+    if (!G.evQ.length) { if (G.endless && G.t > G.len - 60) G.evQ.push(G.t + rr(110, 150)); return; }
+    if (G.t < G.evQ[0]) return;
+    if (evBlocked()) { G.evDelay += dt; if (G.evDelay > 70) { G.evQ.shift(); G.evDelay = 0; } return; }
+    var k = null, bossOn = evBossOn();
+    for (var q = 0; q < G.evBag.length; q++) { var kk = G.evBag[q]; if (kk === 'drop' && G.cp && G.cp.cur) continue; if (bossOn && !EV_BOSSOK[kk]) continue; if (kk === 'gold' && G.rouMod === 'gold') continue; k = kk; G.evBag.splice(q, 1); break; }
+    if (!k) { G.evDelay += dt; if (G.evDelay > 70) { G.evQ.shift(); G.evDelay = 0; } return; } // passt gerade nichts (z. B. Bosskampf) → kurz warten
+    G.evQ.shift(); G.evDelay = 0;
+    if (!G.evBag.length) G.evBag = shuf(Object.keys(EV_INFO));
+    evStart(k);
+    return;
+  }
+  E.t += dt;
+  var I = EV_INFO[E.k], i, e;
+  if (E.k === 'stamp') {
+    if (!E.go && E.t >= 1.6) evHerd(E);
+    if (E.go) for (i = 0; i < en.length; i++) { e = en[i]; if (e.dead || !e.stp) continue; if ((e.x - E.x) * E.ux + (e.y - E.y) * E.uy > E.D + 30) e.dead = true; }
+  } else if (E.k === 'bounty') {
+    e = E.e;
+    if (!e || e.dead) { if (!E.done) evEnd(false); return; }
+    var dx = e.x - P.x, dy = e.y - P.y, d = sqrt(dx * dx + dy * dy) || 1;
+    E.wt -= dt; if (E.wt <= 0) { E.wt = rr(.5, .9); E.wa = rr(-.9, .9); }
+    var fa = d < 215 ? atan2(dy, dx) + E.wa : atan2(dy, dx) + PI / 2 * (E.wa > 0 ? 1 : -1) + (d > 250 ? .7 * (E.wa > 0 ? 1 : -1) : 0);
+    e.mx = cos(fa); e.my = sin(fa); e.mt = .2;
+    if (rnd() < .3) part(e.x + rr(-3, 3), e.y + 5, 0, rr(-20, -5), .4, 'rd', 1, 0, 1);
+  } else if (E.k === 'drop') {
+    if (!E.land && E.t >= 1.8) { E.land = true; burst(E.x, E.y, 30, 'gr', 160, .6, 2); ring(E.x, E.y, 46, 'gr', .5); addTrauma(.3); sfx('boom'); }
+    if (E.land) {
+      var px = P.x - E.x, py = (P.y - E.y) / .75, inn = px * px + py * py < 46 * 46;
+      E.hold = inn ? E.hold + dt : max(0, E.hold - dt * .3);
+      E.sp -= dt;
+      if (E.sp <= 0) { E.sp = 4; var ba = wvAngle(), nn = round(5 + tS() / 90); for (i = 0; i < nn; i++) { var p = spawnPos(false, ba + (i - nn / 2) * .08); spawnMob(pickType(), p[0], p[1]); } }
+      if (E.hold >= 8) { evEnd(true); return; }
+    }
+  } else if (E.k === 'gold') {
+    if (E.t > E.d - .1 && !E.done) { evEnd(true); return; }
+  }
+  if (E.t >= E.d && !E.done) evEnd(E.k === 'black' || E.k === 'stamp');
+}
+function evStart(k) {
+  var I = EV_INFO[k], V = wvState(), E = G.ev = { k: k, t: 0, d: I.d, n: I.n[G.map] || I.n.airport, cr: 0, done: false };
+  G.evN++; if (G.evLog) G.evLog.push(k + '@' + round(G.t));
+  announce(E.n + ' – ' + I.s); floatLabel(E.n, I.c);
+  if (k === 'stamp') { // Laufbahn quer durch die Spielerposition, kommt aus der Hauptrichtung
+    var dir = V.a + PI; E.ux = cos(dir); E.uy = sin(dir); E.x = P.x; E.y = P.y; E.D = max(VW, VH) * .62; E.w = 24; E.go = false; sfx('siren');
+  } else if (k === 'bounty') {
+    var ET = mapDef().elite, ty = ET ? ET[1] : 'cyborg', a = wvAngle(), e = spawnEnemy(ty, P.x + cos(a) * 170, P.y + sin(a) * 125, hpMul(G.t));
+    if (!e) { G.ev = null; return; }
+    initMob(e); e.bty = 1; e.hp = e.mhp = round(max(e.mhp * 3, (dpsEst() || 0) * 7)); e.spd = ST.spd * .8; e.kbr = .85; e.r = max(e.r, 7); e.mt = .2; e.mx = 0; e.my = 0;
+    E.e = e; E.wt = 0; E.wa = 0; ring(e.x, e.y, 30, 'rd', .5); sfx('elite');
+  } else if (k === 'drop') {
+    var da = V.gap + rr(-.8, .8), dd = rr(105, 135); E.x = P.x + cos(da) * dd; E.y = P.y + sin(da) * dd * .75; E.hold = 0; E.land = false; E.sp = 3;
+  } else if (k === 'black') { sfx('zap'); flashD = max(flashD, .2); }
+}
+function evHerd(E) {
+  E.go = true; addTrauma(.25); sfx('quake');
+  var ty = EV_HERD[G.map] || 'bag', n = round(16 + min(10, tS() / 60)), px = -E.uy, py = E.ux;
+  for (var i = 0; i < n; i++) {
+    var row = i % 3, col = floor(i / 3), off = (row - 1) * E.w * .8 + rr(-4, 4), back = E.D + col * 15 + rr(-3, 3);
+    var e = spawnEnemy(ty, E.x - E.ux * back + px * off, E.y - E.uy * back + py * off, hpMul(G.t) * .7);
+    if (!e) break;
+    initMob(e); e.stp = 1; e.small = 1; e.mt = 9; e.mx = E.ux; e.my = E.uy; e.spd = 165; e.kbr = .92;
+  }
+}
+function evEnd(ok) {
+  var E = G.ev, I = EV_INFO[E.k], i; if (!E || E.done) return;
+  E.done = true;
+  if (E.k === 'gold') floatLabel(E.n + ' VORBEI · +' + E.cr + ' CR', I.c);
+  else if (E.k === 'black') floatLabel('Licht ist wieder an', I.c);
+  else if (E.k === 'stamp') { for (i = 0; i < en.length; i++) if (en[i].stp && !en[i].dead) { en[i].stp = 0; en[i].mt = 0; en[i].spd = ETYPES[en[i].type].spd * ESPD * spdCls(en[i].type); } }
+  else if (E.k === 'bounty') {
+    var e = E.e;
+    if (ok && e) { prizeChest(e.x, e.y); G.crBonus += 60; for (i = 0; i < 6; i++) dropGem(e.x + rr(-14, 14), e.y + rr(-10, 10), 5); wText('KOPFGELD! +60 CR', e.x, e.y - 16, '#ffe680', 1.6); }
+    else if (e && !e.dead) { e.dead = true; burst(e.x, e.y, 24, 'rd', 140, .5, 2); wText('ENTKOMMEN!', e.x, e.y - 14, '#ff8a8a', 1.2); }
+  } else if (E.k === 'drop') {
+    if (ok) { prizeChest(E.x, E.y); P.hp = min(ST.maxHp, P.hp + ST.maxHp * .25); G.crBonus += 40; wText('LIEFERUNG GESICHERT! +40 CR', E.x, E.y - 18, '#9dffcf', 1.6); }
+    else { burst(E.x, E.y, 20, 'gr', 120, .5, 2); wText('LIEFERUNG VERLOREN', E.x, E.y - 14, '#9ab', 1.2); }
+  }
+  G.ev = null;
+}
+function evKill(e) { // aus killEnemy (normale Gegner)
+  var E = G.ev; if (!E || E.done) return;
+  if (E.k === 'gold') { var c = e.big ? 4 : e.xp >= 3 ? 2 : 1; G.crBonus += c; E.cr += c; if (rnd() < .5) part(e.x, e.y - 4, rr(-40, 40), rr(-80, -40), .5, 'ye', 2, 1, 1, 200); sfx1('gem'); }
+  if (e.bty && E.k === 'bounty') evEnd(true);
+}
+function evDrawWorld(cx, cy) { // Weltpass (nach den Gegnern): Stromausfall-Abdunklung, Laufbahn, Kopfgeld-Marker, Kiste
+  var E = G && G.ev; if (!E || E.done) return;
+  var t = realT, i;
+  if (E.k === 'black') {
+    var f = min(1, E.t * 2, (E.d - E.t) * 1.5); if (f <= 0) return;
+    var g = ctx.createRadialGradient(P.x, P.y, 36, P.x, P.y, 120);
+    g.addColorStop(0, 'rgba(2,0,12,0)'); g.addColorStop(1, 'rgba(2,0,12,' + (.9 * f).toFixed(3) + ')');
+    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(cx - 2, cy - 2, VW + 4, VH + 4);
+  } else if (E.k === 'stamp') {
+    var px = -E.uy, py = E.ux, L = E.D + 60, w = E.w + 8, warn = !E.go;
+    ctx.globalAlpha = warn ? .22 + .12 * abs(sin(t * 10)) : .12; ctx.fillStyle = '#ff8a3a';
+    ctx.beginPath(); ctx.moveTo(E.x - E.ux * L + px * w, E.y - E.uy * L + py * w); ctx.lineTo(E.x + E.ux * L + px * w, E.y + E.uy * L + py * w);
+    ctx.lineTo(E.x + E.ux * L - px * w, E.y + E.uy * L - py * w); ctx.lineTo(E.x - E.ux * L - px * w, E.y - E.uy * L - py * w); ctx.closePath(); ctx.fill();
+    if (warn) { ctx.globalAlpha = .7; ctx.strokeStyle = '#ffb070'; ctx.lineWidth = 1.5;
+      for (i = -4; i <= 4; i++) { var s = ((t * 60) % 40) + i * 40, ax = E.x + E.ux * s, ay = E.y + E.uy * s;
+        ctx.beginPath(); ctx.moveTo(ax - E.ux * 6 + px * 8, ay - E.uy * 6 + py * 8); ctx.lineTo(ax, ay); ctx.lineTo(ax - E.ux * 6 - px * 8, ay - E.uy * 6 - py * 8); ctx.stroke(); } }
+  } else if (E.k === 'bounty' && E.e && !E.e.dead) {
+    var e = E.e, r = 11 + 2 * sin(t * 6), x0 = cx + 10, y0 = cy + 16, x1 = cx + VW - 10, y1 = cy + VH - 10;
+    ctx.globalAlpha = .9; ctx.strokeStyle = '#ff5a5a'; ctx.lineWidth = 1;
+    for (i = 0; i < 4; i++) { var a = t * 2 + i * PI / 2; ctx.beginPath(); ctx.arc(e.x, e.y, r, a, a + .9); ctx.stroke(); }
+    if (e.x < x0 || e.x > x1 || e.y < y0 || e.y > y1) { // Randpfeil zum Ziel
+      var ex = clamp(e.x, x0, x1), ey = clamp(e.y, y0, y1), aa = atan2(e.y - P.y, e.x - P.x);
+      ctx.fillStyle = '#ff5a5a'; ctx.beginPath(); ctx.moveTo(ex + cos(aa) * 6, ey + sin(aa) * 6); ctx.lineTo(ex + cos(aa + 2.4) * 6, ey + sin(aa + 2.4) * 6); ctx.lineTo(ex + cos(aa - 2.4) * 6, ey + sin(aa - 2.4) * 6); ctx.fill();
+    }
+  } else if (E.k === 'drop') {
+    var fall = !E.land, k = fall ? E.t / 1.8 : 1, bx = round(E.x), by = round(E.y);
+    ctx.globalAlpha = .35 + .3 * k; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(bx, by + 4, 4 + 6 * k, 2 + 2 * k, 0, 0, TAU); ctx.fill();
+    ctx.globalAlpha = .8; ctx.strokeStyle = '#5affb0'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.lineDashOffset = -t * 20;
+    ctx.beginPath(); ctx.ellipse(E.x, E.y, 46, 46 * .75, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    if (E.land && E.hold > 0) { ctx.globalAlpha = 1; ctx.strokeStyle = '#d8ffe8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(E.x, E.y, 46, 46 * .75, 0, -PI / 2, -PI / 2 + TAU * min(1, E.hold / 8)); ctx.stroke(); }
+    var cyy = fall ? by - (1 - k) * 140 : by; ctx.globalAlpha = 1;
+    ctx.fillStyle = '#1a2a22'; ctx.fillRect(bx - 7, cyy - 8, 14, 11); ctx.fillStyle = '#3a6a4e'; ctx.fillRect(bx - 6, cyy - 7, 12, 9);
+    ctx.fillStyle = '#5affb0'; ctx.fillRect(bx - 6, cyy - 7, 12, 1); ctx.fillRect(bx - 1, cyy - 7, 2, 9); ctx.fillStyle = '#d8ffe8'; ctx.fillRect(bx - 5, cyy - 5, 2, 1);
+    if (fall) { ctx.fillStyle = '#e8eef8'; ctx.fillRect(bx - 1, cyy - 16, 2, 8); }
+  }
+  ctx.globalAlpha = 1;
+}
+function evDrawLight(t) { // Lichtpass: Gegner leuchten im Stromausfall, Kopfgeld-/Kisten-Glühen
+  drawRngTells(t);
+  var E = G && G.ev; if (!E || E.done) return;
+  if (E.k === 'black') {
+    var x0 = camX - 12, y0 = camY - 12, x1 = camX + VW + 12, y1 = camY + VH + 12, n = 0, f = min(1, E.t * 2, (E.d - E.t) * 1.5);
+    for (var i = 0; i < en.length && n < 160; i++) { var e = en[i]; if (e.dead || e.x < x0 || e.x > x1 || e.y < y0 || e.y > y1) continue; n++; glowW(e.col, e.x, e.y, e.big ? 18 : 10, .55 * f); }
+  } else if (E.k === 'bounty' && E.e && !E.e.dead) glowW('rd', E.e.x, E.e.y, 20, .5 + .2 * sin(t * 8));
+  else if (E.k === 'drop' && E.land) glowW('gr', E.x, E.y, 22, .4 + .15 * sin(t * 5));
+  ctx.globalAlpha = 1;
+}
+function evDrawHud() { // kleine Statuszeile unter dem Timer
+  var E = G && G.ev; if (!E || E.done || fin) return;
+  var I = EV_INFO[E.k], s = E.n, left = max(0, ceil(E.d - E.t));
+  if (E.k === 'gold') s += ' · +' + E.cr + ' CR';
+  else if (E.k === 'drop') s += E.land ? ' · ' + floor(min(1, E.hold / 8) * 100) + ' %' : ' · LANDUNG';
+  else if (E.k === 'stamp' && !E.go) s += ' · ACHTUNG';
+  if (PORT) txt(s + ' · ' + left + ' s', VW / 2, hudGy + 16, 5, I.c, 'center'); // Hochformat: unter Boss-Leisten (Mini-Spiele laufen nie gleichzeitig) else txt(s + ' · ' + left + ' s', VW - 4, 28, 5, I.c, 'right');
+}
 /* ---- Gegner-Telegraphen (Spinnen-Ziel, Geist-Ziel, Turret-Zielstrahl, Android-Aura) ---- */
 function drawMobTells(t) {
   for (var i = 0; i < en.length; i++) {
@@ -1553,8 +1836,8 @@ function spawnRBoss(k) {
   var e = spawnEnemy('mech', x, y, 1);
   if (!e) { for (var i = en.length - 1; i >= 0; i--) if (!en[i].boss && !en[i].elite) { en[i] = en[en.length - 1]; en.pop(); break; } e = spawnEnemy('mech', x, y, 1); }
   if (!e) return null;
-  e.boss = true; e.rb = k; e.rbp = R.p != null ? R.p : k; e.bi = min(3, floor(G.t / 150)); e.bname = R.n; e.lines = R.lines; e.type = R.type;
-  setBossHP(e, rbHP(G.t), RBOSS_EST_S); e.r = R.r; e.sc = 2; e.dmg = R.dmg * .7 + G.t / 60 * 1.3; e.kbr = .95; e.col = R.col; e.spd = R.spd;
+  e.boss = true; e.rb = k; e.rbp = R.p != null ? R.p : k; e.bi = min(3, floor(tS() / 150)); e.bname = R.n; e.lines = R.lines; e.type = R.type;
+  setBossHP(e, rbHP(tS()), RBOSS_EST_S); e.r = R.r; e.sc = 2; e.dmg = R.dmg * .7 + tS() / 60 * 1.3; e.kbr = .95; e.col = R.col; e.spd = R.spd;
   e.bq = []; e.step = null; e.chase = 1.6; e.cyc = 0; e.dir = 0; e.tele = 0; e.spiralA = 0; e.shield = 0; e.dirS = 1; e.trailT = 0;
   music('boss'); sfx('siren'); addTrauma(.4);
   burst(e.x, e.y, 36, e.col, 160, .8, 2); ring(e.x, e.y, 56, e.col, .5); ring(e.x, e.y, 30, 'wh', .3);
@@ -1688,6 +1971,7 @@ function killEnemy(e, a) {
     if (!other && !fin) music('game');
     return;
   }
+  if (G.ev) evKill(e); // Runde 11: Events (Goldrausch, Kopfgeld)
   dropGem(e.x, e.y, e.xp);
   if (e.elite) eliteDown(e);
   if (e.inf > G.t && G.wep.darm && rnd() < .35) addCloud(e.x, e.y, 30 * ST.area); // Seuche springt beim Tod über
@@ -1703,7 +1987,7 @@ function killEnemy(e, a) {
 var hurtSrc = 'other';
 function hurt(d) {
   if (P.inv > 0 || G.god || ult || fin) return;
-  var dm = max(1, d * DMG_IN - ST.armor);
+  var dm = max(1, d * DMG_IN * (G.skDR > G.t ? .6 : 1) - ST.armor); // Runde 14: Brandungsbrecher (Urek Q) −40 %
   G.hurtN++; G.hurtBy[hurtSrc] = round((G.hurtBy[hurtSrc] || 0) + dm); hurtSrc = 'other';
   P.hp -= dm; P.inv = .6; flashR = .35; addTrauma(.32); sfx('hurt');
   if (pl('rabe')) { if (!(G.rabeT > G.t)) feathers(P.x, P.y - 4, 3, 60); G.rabeT = G.t + 2; } // Runde 13: Rabenkonter
@@ -2441,6 +2725,7 @@ function pLift() { // Apu schwebt während der großen AoE (Aura-Farm, Seuchen-N
   if (!G || !P) return 0;
   if (ult && ult.urek) return urekLift();
   if (ult && ult.kyra) return kyraLift();
+  if (P.skLift > 0) return P.skLift; // Runde 14: Donnersprung (Kyra Q)
   var A = G.aura || G.nova || G.storm; if (!A) return 0;
   var up = easeOut(min(1, A.t / .3)), dn = A.slam ? max(0, 1 - (A.t - A.ts) / .5) : 1;
   return (5 + 1.6 * sin(realT * 7)) * up * dn;
@@ -2809,7 +3094,7 @@ function updatePickups(dt) {
 }
 function dmgNumHeal(h, small) { var n = nums[nIdx]; nIdx = (nIdx + 1) % NCAP; n.k = 0; n.x = P.x + (small ? rr(-6, 6) : 0); n.y = P.y - (small ? 12 : 16); n.vx = 0; n.vy = small ? -30 : -40; n.v = '+' + h; n.s = n.v; n.st = small ? 'hs' : 'hl'; n.e = null; n.c = small ? 'hs' : 'heal'; n.l = n.m = small ? .7 : 1; }
 function gainXp(v) {
-  G.xp += v * ST.xp * (G.rouMod === 'xp' ? 2 : 1) * (mapDef().xpK || 1); // Runde 9: Disco-Gegner kommen nur im Takt → mehr XP je Kill // Runde 8: Casino „Doppelte XP"
+  G.xp += v * ST.xp * (G.rouMod === 'xp' ? 2 : 1) * (mapDef().xpK || 1) * G_TS * (G_TS > 1.3 ? 1.14 : 1.1); // Runde 11: komprimierte Runs → XP × Zeitfaktor (+ Ausgleich für langsamere Gegner/weniger Kontakt-Kills) // Runde 9: Disco-Gegner kommen nur im Takt → mehr XP je Kill // Runde 8: Casino „Doppelte XP"
   while (G.xp >= G.need) { G.xp -= G.need; G.level++; G.need = xpNeed(G.level); G.pend++; }
   checkUltTier(); checkAuraStage();
 }
@@ -2885,6 +3170,7 @@ function buildChoices() {
     if (pv && pv < 5) pool.push({ t: 'p', id: k, w: 1.6 * bonus });
     else if (!pv && nP < MAXP) pool.push({ t: 'p', id: k, w: 1 * bonus });
   }
+  var sq = skQ(); if (sq && sq.def.up && (G.skLv | 0) < SK_UP.length && G.level >= 3) pool.push({ t: 's', id: sq.id, w: 1.5 }); // Runde 14: Q-Fähigkeit verbessern
   var out = [];
   while (out.length < 3 && pool.length) {
     var tot = 0, i; for (i = 0; i < pool.length; i++) tot += pool[i].w;
@@ -2907,16 +3193,18 @@ function choiceInfo(c) {
   }
   if (c.t === 'p') {
     var P0 = PASSIVES[c.id], pl2 = (G.pas[c.id] | 0) + 1, key = evoKeyPassives()[c.id], h2 = '';
-    if (key) h2 = key.tier === 3 ? (pl2 >= TRANS_LV ? (G.t >= TRANS_T ? 'ERMÖGLICHT TRANSZENDENZ → ' : 'Ab Minute 6 bereit: ') : 'Stufe ' + TRANS_LV + ' → ') + (save.codex[key.to] ? WEAPONS[key.to].name : '???') + '!' + (RED[key.to] && save.codex[key.to] ? ' (ersetzt alle Waffen)' : '') : (c.ev === 2 ? 'ERMÖGLICHT EVOLUTION → ' : 'Schlüssel für ') + (save.codex[key.to] ? WEAPONS[key.to].name : '???');
+    if (key) h2 = key.tier === 3 ? (pl2 >= TRANS_LV ? (G.t >= transT() ? 'ERMÖGLICHT TRANSZENDENZ → ' : 'Ab ' + fmtT(transT()) + ' bereit: ') : 'Stufe ' + TRANS_LV + ' → ') + (save.codex[key.to] ? WEAPONS[key.to].name : '???') + '!' + (RED[key.to] && save.codex[key.to] ? ' (ersetzt alle Waffen)' : '') : (c.ev === 2 ? 'ERMÖGLICHT EVOLUTION → ' : 'Schlüssel für ') + (save.codex[key.to] ? WEAPONS[key.to].name : '???');
     if (P0.char && !h2) h2 = 'Exklusiver Perk von ' + CHARS[P0.char].name + ' · Schlüssel für ' + evoName(kitOf(P0.char).legendary);
     return { icon: P0.icon, name: P0.name, kind: P0.char ? 'PERK · ' + CHARS[P0.char].name : 'MODUL', perk: !!P0.char, lv: pl2, nw: pl2 === 1, desc: P0.d + (pl2 > 1 ? ' (gesamt ×' + pl2 + ')' : ''), rar: -1, hint: h2, ht: key ? key.tier : 0 };
   }
+  if (c.t === 's') { var SD = SKILLS[c.id], sl = (G.skLv | 0) + 2; return { icon: SD.icon, name: SD.name, kind: 'FÄHIGKEIT · Q', perk: true, lv: sl, nw: false, desc: SK_UP[sl - 2].t, rar: -1, hint: 'Q-Fähigkeit · Stufe ' + sl + '/' + (SK_UP.length + 1), ht: 0 }; } // Runde 14
   if (c.id === 'heal') return { icon: 'heal', name: 'Ramen-Pause', kind: 'BONUS', lv: 0, nw: false, desc: 'Stellt 40% HP wieder her.', rar: -1 };
   return { icon: 'credits', name: 'Credit-Chip', kind: 'BONUS', lv: 0, nw: false, desc: '+40 Credits für den Shop.', rar: -1 };
 }
 function applyChoice(c) {
   if (c.t === 'w') { if (!G.wep[c.id]) { G.wepOrder.push(c.id); if (discover(c.id)) G.found.push(c.id); } G.wep[c.id] = (G.wep[c.id] | 0) + 1; }
   else if (c.t === 'p') { if (!G.pas[c.id]) G.pasOrder.push(c.id); G.pas[c.id] = (G.pas[c.id] | 0) + 1; }
+  else if (c.t === 's') { G.skLv = min(SK_UP.length, (G.skLv | 0) + 1); } // Runde 14: Q-Fähigkeit
   else if (c.id === 'heal') { P.hp = min(ST.maxHp, P.hp + ST.maxHp * .4); }
   else G.crBonus += 40;
   recalc();
@@ -3029,7 +3317,7 @@ function evoCands() {
   var out = [];
   for (var k in G.wep) {
     var W0 = WEAPONS[k]; if (!W0) continue;
-    if (W0.trans && pl(W0.trans.pas) >= TRANS_LV && G.t >= TRANS_T) out.push({ from: k, to: W0.trans.to, tier: 3 });
+    if (W0.trans && pl(W0.trans.pas) >= TRANS_LV && G.t >= transT()) out.push({ from: k, to: W0.trans.to, tier: 3 });
     else if ((G.wep[k] | 0) >= W0.max) evoL(W0).forEach(function (ev) { if (pl(ev.pas) >= 1) out.push({ from: k, to: ev.to, tier: 2 }); });
   }
   out.sort(function (a, b) { return b.tier - a.tier; });
@@ -3040,7 +3328,7 @@ function reqText(id) { // Wie entsteht diese Waffe?
   var F = WEAPONS[W0.from];
   if (W0.rar === 3) { // Runde 13: Rojhat's Rache entsteht aus Mondsichel ODER Kurohane
     var srcs = []; for (var k in WEAPONS) if (WEAPONS[k].trans && WEAPONS[k].trans.to === id) srcs.push(save.codex[k] || k === W0.from ? WEAPONS[k].name : '???');
-    return 'Aus ' + srcs.join(' oder ') + ' + ' + PASSIVES[F.trans.pas].name + ' Stufe ' + TRANS_LV + ' · Datenkern oder Diamant-Truhe ab Minute 6';
+    return 'Aus ' + srcs.join(' oder ') + ' + ' + PASSIVES[F.trans.pas].name + ' Stufe ' + TRANS_LV + ' · Datenkern oder Diamant-Truhe ab ca. 4:00 (Flughafen ca. 4:45)';
   }
   var ev = evoL(F).filter(function (e) { return e.to === id; })[0] || F.evo;
   return 'Aus ' + F.name + ' Stufe ' + F.max + ' + ' + PASSIVES[ev.pas].name + (PASSIVES[ev.pas].char ? ' (Perk von ' + CHARS[PASSIVES[ev.pas].char].name + ')' : '') + ' · Datenkern oder Diamant-Truhe öffnen';
@@ -3161,6 +3449,8 @@ function tryUlt() {
   // Rojhat's Rache: Ulti dauert ~70 % länger, mehr Schnitte
   var o = { tier: tr, rc: rc, pal: ultPal(tr, rc), n: round(U.tg * (rc ? 1.6 : 1)), step: ULT_STEP * (rc ? 1.35 : 1), tin: ULT_IN * (rc ? 1.2 : 1) + (tr === 2 ? .1 : 0),
     hold: ULT_HOLD * (rc ? 1.8 : 1) + (tr === 2 ? .1 : 0), out: ULT_OUT * (rc ? 1.75 : 1) + tr * .1, aoe: ULT_AOE * U.aoe * (rc ? 1.15 : 1) };
+  o.k = tr ? ULT_FAST : 1; // Runde 14: Stufe II/SHIN ≈ 40 % kürzer (gleicher Schaden, gleiche Zielzahl)
+  if (tr) { o.tin *= .7; o.step *= .55; o.hold *= .6; o.out *= .6; }
   var list = [];
   query(P.x, P.y, max(VW, VH) * .6 * ULT_AOE * (1 + tr * .15), function (e, dx, dy) { list.push([dx * dx + dy * dy, e]); });
   list.sort(function (a, b) { return a[0] - b[0]; });
@@ -3171,7 +3461,7 @@ function tryUlt() {
   sakura(4.5 + tr * 1.5, 1 + tr * .8);
   if (tr === 2) { flashC = max(flashC, .3); flashCK = o.pal.c2; }
 }
-var ULT_IN = .5, ULT_STEP = .045, ULT_HOLD = .25, ULT_OUT = .4, ULT_AOE = 1.25; // Playtest: +25% Fläche
+var ULT_IN = .5, ULT_STEP = .045, ULT_HOLD = .25, ULT_OUT = .4, ULT_AOE = 1.25, ULT_FAST = .6; // Playtest: +25% Fläche · Runde 14: ULT_FAST = Zeitfaktor Stufe II/SHIN (Effekt-Timings)
 function ultTiers() { return isUrek() ? URK_TIERS : isKyra() ? KYR_TIERS : ULT_TIERS; }
 function ultTimes() { if (ult.urek || ult.kyra) return ult.T; var o = ult.o, n = ult.tg.length; var tEnd = o.tin + n * o.step; return { tEnd: tEnd, tBoom: tEnd + o.hold, tDone: tEnd + o.hold + o.out }; }
 function updateUlt(dt) {
@@ -3185,13 +3475,13 @@ function updateUlt(dt) {
       var e = ult.tg[ult.idx++], a = atan2(e.y - ult.ly, e.x - ult.lx);
       var nx = e.x + cos(a) * 10, ny = e.y + sin(a) * 10;
       cuts.push({ ax: ult.lx, ay: ult.ly, bx: nx, by: ny, t: realT });
-      burst(e.x, e.y, 10 + tr * 4, ult.idx % 2 ? U.c1 : U.c2, 140 + tr * 40, .35); part(e.x, e.y, 0, 0, .2, 'wh', 20 + tr * 6, 3);
+      burst(e.x, e.y, MOB ? 3 : 5, ult.idx % 2 ? U.c1 : U.c2, 140 + tr * 40, .3); part(e.x, e.y, 0, 0, .16, 'wh', 18 + tr * 4, 3);
       if (o.rc && ult.idx % 2) feathers(e.x, e.y, 2, 90);
       e.fl = .5;
       P.x = nx; P.y = ny; P.aim = a; P.fl = cos(a) < 0;
       ult.lx = nx; ult.ly = ny;
       sfx('shing'); addTrauma(.2); punch(.25 + tr * .05, .35, .25 + tr * .1, .4);
-      flashC = max(flashC, .15); flashCK = ult.idx % 2 ? U.c1 : U.c2;
+      flashC = max(flashC, tr ? .1 : .15); flashCK = ult.idx % 2 ? U.c1 : U.c2;
     }
   }
   if (!ult.boom && ult.t >= T.tBoom) {
@@ -3203,7 +3493,7 @@ function updateUlt(dt) {
         if (seen[e.id]) return;
         if (segDist2(e.x, e.y, C.ax, C.ay, C.bx, C.by) < (cw + e.r) * (cw + e.r)) seen[e.id] = 1;
       });
-      for (var k = 0; k < 6; k++) { var tt = rnd(); burst(lerp(C.ax, C.bx, tt), lerp(C.ay, C.by, tt), 3, rnd() < .5 ? U.c1 : U.c2, 160, .5, 2); }
+      if (c % 2 === 0) { var tt = rnd(); burst(lerp(C.ax, C.bx, tt), lerp(C.ay, C.by, tt), 2, rnd() < .5 ? U.c1 : U.c2, 160, .45, 2); } // Runde 14: weniger Funken
     }
     var UR = 130 * ST.area * A;
     query(P.x, P.y, UR, function (e) { seen[e.id] = 1; });
@@ -3226,18 +3516,16 @@ function updateUlt(dt) {
       if (e2.boss || e2.elite) ultBossBonus(e2);
     }
     ebul.length = 0;
-    flashW = .35; addTrauma(1); sfx('ultBoom', tr);
-    flashC = .45; flashCK = U.d; punch(1.2 + tr * .2, 1.4 + tr * .3, 1.4 + tr * .4, 2.2);
-    flashD = 1; flashDK = o.rc ? 0 : 1; slowMo = .7 + tr * .25 + (o.rc ? .2 : 0); trauma = 1; // brutaler: dunkelroter/schwarzer Blitz, Zeitlupe, maximaler Shake
+    addTrauma(1); sfx('ultBoom', tr);
+    punch(1.2 + tr * .2, 1.4 + tr * .3, 1.4 + tr * .4, 2.2);
+    flashD = .8; flashDK = o.rc ? 0 : 1; slowMo = (.7 + tr * .25 + (o.rc ? .2 : 0)) * (tr ? ULT_FAST * 1.2 : 1); trauma = 1; // dunkler Blitz, Zeitlupe (Stufe II/SHIN kürzer), maximaler Shake
     if (tr === 2) ult.invT = realT + .12; // Schwarz-Weiß-Negativ-Blitz (Echtzeit, unabhängig von der Zeitlupe)
-    var RS = 1 + tr * .3;
-    ring(P.x, P.y, 200 * A * RS, 'wh', .7); ring(P.x, P.y, 260 * A * RS, U.c2, .8); ring(P.x, P.y, 330 * A * RS, U.cA, 1.1);
-    ring(P.x, P.y, 140 * A, U.c1, .55); ring(P.x, P.y, 90 * A, U.c2, .45); part(P.x, P.y, 0, 0, .4, 'wh', 140 * A, 3);
-    burst(P.x, P.y, 60, U.c1 === 'wh' ? 'ye' : U.c1, 300, .8, 2); burst(P.x, P.y, 40, U.c2, 240, .8, 2); burst(P.x, P.y, 30, U.d, 260, 1, 2);
-    if (tr) { ring(P.x, P.y, 420 * A, U.c2, 1.3); burst(P.x, P.y, 40, 'wh', 380, 1, 2); }
-    groundCrack(P.x, P.y, UR * 1.15, 14 + tr * 6, U.hx); shockRings(P.x, P.y, UR * (1 + tr * .2), U.c2, U.d);
-    if (o.rc) feathers(P.x, P.y, 40, 260);
-    sakura(5 + tr * 2, 2 + tr * 1.5);
+    ultImpact(P.x, P.y, 260 * A * (1 + tr * .3), U.c2 === 'wh' ? 'ye' : U.c2, tr); flashCK = U.d; // Runde 14: Hitstop + Blitz + EIN Ring + Bass
+    part(P.x, P.y, 0, 0, .4, 'wh', 120 * A, 3);
+    burst(P.x, P.y, MOB ? 14 : 26, U.c1 === 'wh' ? 'ye' : U.c1, 300, .7, 2); burst(P.x, P.y, MOB ? 8 : 14, U.c2, 240, .7, 2);
+    groundCrack(P.x, P.y, UR * 1.15, 10 + tr * 4, U.hx);
+    if (o.rc) feathers(P.x, P.y, 24, 260);
+    sakura(3.5 + tr * 1.2, 1.4 + tr);
   }
   if (ult.t >= T.tDone) { ult = null; P.inv = max(P.inv, 1); P.mv = false; katSheatheFrom(P.aim); say('ult'); }
 }
@@ -3486,6 +3774,7 @@ function upgradeFx(c) { // kleine Belohnung beim Wählen einer Karte
   var tier = 0, ck = 'cy', hx = '#00f0ff', label = '';
   if (c.t === 'w') { var W0 = WEAPONS[c.id]; tier = W0.rar | 0; ck = RARCOLK[tier]; hx = RAR[tier].c; label = '+' + W0.name + ' Lv ' + G.wep[c.id]; if (G.wep[c.id] >= W0.max) { label = W0.name + ' MAX!'; tier = max(tier, 1); } }
   else if (c.t === 'p') { ck = 'mg'; hx = '#ff6be0'; label = '+' + PASSIVES[c.id].name + ' Lv ' + G.pas[c.id]; }
+  else if (c.t === 's') { ck = 'cy'; hx = '#9ff8ff'; tier = 1; label = '+' + SKILLS[c.id].name + ' Lv ' + ((G.skLv | 0) + 1); }
   else { ck = 'gr'; hx = '#6dff9a'; label = c.id === 'heal' ? '+40% HP' : '+40 Credits'; }
   if (c.ev) { tier = max(tier, c.ev); ck = RARCOLK[c.ev]; hx = RAR[c.ev].c; }
   ring(P.x, P.y, 34 + tier * 10, ck, .45); ring(P.x, P.y, 18 + tier * 6, 'wh', .3);
@@ -3953,7 +4242,7 @@ function spawnElite(name) {
   }
   G.eliteUsed[name] = 1;
   if (en.length >= ECAP) { for (var i = en.length - 1; i >= 0; i--) if (!en[i].boss && !en[i].elite) { en[i] = en[en.length - 1]; en.pop(); break; } }
-  var t = G.t, ET = mapDef().elite, type = ET ? (t < 200 ? ET[0] : t < 480 ? ET[1] : ET[2]) : t < 150 ? 'bag' : t < 320 ? 'cyborg' : 'mech', a = rnd() * TAU;
+  var t = tS(), ET = mapDef().elite, type = ET ? (t < 200 ? ET[0] : t < 480 ? ET[1] : ET[2]) : t < 150 ? 'bag' : t < 320 ? 'cyborg' : 'mech', a = rnd() * TAU;
   var e = spawnEnemy(type, P.x + cos(a) * 150, P.y + sin(a) * 110, hpMul(t) * (type === 'mech' ? 5 : ETYPES[type].big ? 1.6 : 9));
   if (!e) return null;
   e.elite = name; e.spd *= 1.25; e.col = 'ye'; e.dmg = round(e.dmg * 1.3); e.xp *= 6; e.kbr = max(e.kbr, .5); e.r += 1;
@@ -4105,7 +4394,7 @@ var ACH = [
   { id: 'dean', n: "Dean's Darmflora", d: "Entwickle Dean's Darmbakterien.", cr: 250 },
   { id: 'rojhat', n: "Rojhat's Rache", d: 'Besiege BjörN Prime, bevor der Finale Schnitt fällt.', cr: 400 },
   { id: 'paul', n: "Paul's Pippifax", d: 'Sammle 500 XP-Kristalle in einer Runde.', cr: 80 },
-  { id: 'soeren', n: "Sören's Sorgfalt", d: 'Überlebe 10:00 ohne Wiederbelebung.', cr: 250 },
+  { id: 'soeren', n: "Sören's Sorgfalt", d: 'Gewinne einen Classic-Lauf ohne Wiederbelebung.', cr: 250 },
   { id: 'dennis', n: "Dennis's Donnerwetter", d: "Entwickle Dennis's Donnerfaust.", cr: 150 },
   { id: 'lennart', n: "Lennart's Landeverbot", d: 'Besiege alle fünf BjörN in einem Lauf.', cr: 350 },
   { id: 'daniel', n: "Daniel's Duell", d: 'Besiege eine Gast-Elite.', cr: 60 },
@@ -4114,7 +4403,7 @@ var ACH = [
   { id: 'ludwig', n: "Ludwig's Lagerhalle", d: 'Belege alle 6 Waffenplätze.', cr: 100 },
   { id: 'moritz', n: "Moritz's Mondfinsternis", d: 'Setze Neon-Iaido 5x in einer Runde ein.', cr: 120 },
   { id: 'nico', n: "Nico's Nagelprobe", d: 'Überstehe die ersten 2:00 ohne Schaden.', cr: 120 },
-  { id: 'philipp', n: "Philipp's Pünktlichkeit", d: 'Überlebe die vollen 10:00.', cr: 150 },
+  { id: 'philipp', n: "Philipp's Pünktlichkeit", d: 'Überlebe einen vollen Classic-Lauf.', cr: 150 },
   { id: 'tom', n: "Tom's Turmabriss", d: 'Lass BjörN Prime vom Finalen Schnitt zerteilen.', cr: 150 },
   { id: 'dominik', n: "Dominik's Diamantenfieber", d: 'Öffne 5 Diamant-Truhen in einem Lauf.', cr: 120 },
   { id: 'kyraA', n: "Kyra's Kampfansage", d: "Setze Kyra's Karatekick 3x in einem Lauf ein.", cr: 120 },
@@ -4313,7 +4602,7 @@ function render(dt) {
   drawAtmo(dt);
   pfMark('atmo');
   if (mode === 'play' && G) { drawPunchFx(); drawFistScreenFx(); }
-  if (mode === 'play' && G) { var fdt = paused || levelOpen || evoOpen ? 0 : dt; drawBubble(); drawTalks(); drawFloats(fdt); drawCinematics(); pfMark('bubbles+cin'); hudPush(); drawHUD(); drawTicker(dt); hudPop(); }
+  if (mode === 'play' && G) { var fdt = paused || levelOpen || evoOpen ? 0 : dt; drawBubble(); drawTalks(); drawFloats(fdt); drawCinematics(); pfMark('bubbles+cin'); hudPush(); drawHUD(); evDrawHud(); drawTicker(dt); hudPop(); }
   pfMark('hud');
   // Blitze
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -4576,9 +4865,11 @@ function drawWorld(cx, cy) {
     var b = ebul[i];
     if (b.sh === 'card') { ctx.fillStyle = '#0a0414'; ctx.fillRect(round(b.x - 2), round(b.y - 3), 5, 7); ctx.fillStyle = '#fff'; ctx.fillRect(round(b.x - 1), round(b.y - 2), 3, 5); ctx.fillStyle = '#ff2650'; ctx.fillRect(round(b.x), round(b.y - 1), 1, 2); }
     else if (b.sh === 'coin') { ctx.fillStyle = '#5a3a00'; ctx.fillRect(round(b.x - 2), round(b.y - 2), 4, 4); ctx.fillStyle = '#ffd84a'; ctx.fillRect(round(b.x - 1), round(b.y - 2), 3, 3); ctx.fillStyle = '#fff6c8'; ctx.fillRect(round(b.x - 1), round(b.y - 2), 1, 1); }
+    else if (b.sh === 'orb' || b.sh === 'slug') drawRngBul(b);
     else { ctx.fillStyle = '#fff'; ctx.fillRect(round(b.x - 1), round(b.y - 1), 3, 3); }
   }
 
+  evDrawWorld(cx, cy); // Runde 11: Events (Stromausfall, Laufbahn, Kiste, Kopfgeld)
   // Ulti/Finale: Abdunkeln, Spieler oben drauf
   var dark = 0;
   if (ult) dark = ult.urek ? urekDark() : ult.boom ? max(0, .6 - (ult.t - ultTimes().tBoom) * 1.6) : min(.6, ult.t * 2.5);
@@ -4607,7 +4898,7 @@ function drawWorld(cx, cy) {
   for (i = 0; i < items.length; i++) glowAt(items[i].k === 'core' ? 'cy' : items[i].k === 'heal' || items[i].k === 'chest' ? 'ye' : 'rd', items[i].x, items[i].y, items[i].k === 'chest' ? 26 : 16, .5 + .2 * sin(t * 6));
   for (i = 0; i < drawList.length; i++) { e = drawList[i]; if (e !== P && e.boss) glowAt(e.col, e.x, e.y, e.r * 2.5, .35); else if (e !== P && e.elite) glowAt('ye', e.x, e.y, 18, .4 + .15 * sin(t * 6 + e.ph)); }
   pfMark('L:items+boss');
-  drawMobLight(t); drawHazardsLight();
+  drawMobLight(t); drawHazardsLight(); evDrawLight(t);
   if (dl) {
     for (i = 0; i < cnt; i++) { a = G.droneA + i / cnt * TAU; glowAt(dgm.axe ? 'lx' : 'li', P.x + cos(a) * orb, P.y + sin(a) * orb, dgm.axe ? 18 : 10, .6); }
   }
@@ -4654,14 +4945,14 @@ function drawPlayer() {
   if (G.dead) return;
   var ast = auraStage();
   if (!fin) drawAuraBack(ast); // Runde 8: Level-Auren (ab Lv 40) – Apu: Blitze + Flammen, Urek: Blitze + Gravitationsringe
-  if (P.inv > 0 && !ult && floor(realT * 20) % 2 === 0 && P.inv < 1.5) ctx.globalAlpha = .45;
+  if (P.inv > 0 && !ult && !(P.skI > 0) && floor(realT * 20) % 2 === 0 && P.inv < 1.5) ctx.globalAlpha = .45; // Runde 14: kein Blinken während Dash/Sprung
   var psn = pSprName(), f = P.mv || P.vx || P.vy ? floor(P.anim / 7) % sprFrames(psn) : 0;
   var spr = sget(psn, f, P.fl, false), psc = pScale();
   var lgU = isUrek() ? urekLunge() : null; if (lgU) ctx.translate(lgU[0], lgU[1]); // Runde 11: Ausfallschritt beim Schlag
   if (katTier() === 3) drawGreat(true); // Zweihänder über der Schulter (hinter Apu)
   var kyB = isKyra() && kyHamBehind(); if (kyB) drawKyraHammer(); // Kyra: Hammer in Ruhe hinter dem Rücken
   var kyK = isKyra() ? kyPose() : -1; // Runde 12: Karatekick-Posen während der Ulti
-  if (kyK < 0 && !(P.inv > 0 && !ult && P.inv < 1.5 && floor(realT * 20) % 2 === 0)) { var ga0 = ctx.globalAlpha; drawPresenceBack(spr, psn, f, psc); ctx.globalAlpha = ga0; } // Runde 13: Randlicht + Bodenschein
+  if (kyK < 0 && !(P.inv > 0 && !ult && !(P.skI > 0) && P.inv < 1.5 && floor(realT * 20) % 2 === 0)) { var ga0 = ctx.globalAlpha; drawPresenceBack(spr, psn, f, psc); ctx.globalAlpha = ga0; } // Runde 13: Randlicht + Bodenschein
   if (kyK >= 0) drawKyraKick(kyK);
   else if (psc === 1) dImg(spr, P.x, apuDrawY());
   else { var pw = spr.width * psc, ph2 = spr.height * psc, fy = apuDrawY() + spr.height / 2; ctx.drawImage(spr, round(P.x - pw / 2), round(fy - ph2), round(pw), round(ph2)); } // wächst ab den Füßen
@@ -5379,7 +5670,7 @@ function drawUltFx() {
   var tr = ult.tier | 0, T = ultTimes(), i, UP = ult.o.pal, hx = UP.hx;
   if (tr === 2) {
     // Pinsel-Emblem: erscheint kurz vor dem Einschlag, wächst, verblasst
-    var g0 = T.tBoom - .3, ga = ult.t - g0;
+    var gk = ult.o.k || 1, g0 = T.tBoom - .3 * gk, ga = (ult.t - g0) / gk; // Runde 14: Timings folgen der verkürzten Ulti
     if (ga > 0 && ga < 1.2) {
       var k = ga < .18 ? easeOut(ga / .18) : 1, fade = ga > .75 ? max(0, 1 - (ga - .75) / .45) : 1, R = min(VW, VH) * .36 * (1.5 - .5 * k);
       var cx = VW / 2, cy = VH / 2 - 6;
@@ -5398,7 +5689,7 @@ function drawUltFx() {
       var age0 = ult.t - ult.tb;
       ctx.globalCompositeOperation = 'lighter';
       for (i = 0; i < ult.cross.length; i++) {
-        var X = ult.cross[i], age = age0 - X.d; if (age < 0) continue;
+        var X = ult.cross[i], age = (age0 - X.d) / (ult.o.k || 1); if (age < 0) continue;
         var gr = min(1, age / .07), fd = max(0, 1 - age / .7); if (fd <= 0) continue;
         var cxp = P.x - camX, cyp = P.y - camY + X.o, len = max(VW, VH) * 1.1 * gr, dx = cos(X.a) * len, dy = sin(X.a) * len;
         ctx.globalAlpha = .5 * fd; ctx.strokeStyle = i % 2 ? hx : '#ffffff'; ctx.lineWidth = 10 * fd + 2;
@@ -5452,6 +5743,7 @@ function drawCinematics() {
     }
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   }
+  drawUltPop(); // Runde 14: kleines Pop-up für Teil 2 der Ultis
 }
 
 /* ---- HUD ---- */
@@ -5532,10 +5824,11 @@ function drawHUD() {
   ctx.strokeStyle = full ? '#ffe600' : '#7a2a7a'; ctx.lineWidth = 1; ctx.strokeRect(ux - 1.5, uy - 1.5, uw + 3, 8);
   var utr = ultTier(); txt(ultTiers()[utr].hud, ux, uy - 4, 5, full ? '#ffe600' : utr === 2 ? '#ffe9a0' : utr ? '#d6a8ff' : '#c9a0d8', 'left');
   txt(floor(G.ult * 100) + '%', ux + uw, uy - 4, 5, '#c9a0d8', 'right');
+  txt('R', ux - 5, uy + 6, 5, full ? '#ffe600' : '#8a6a9a', 'right'); // Runde 14: Ulti-Taste
   skHUD(ux + uw + 8, uy); // Runde 13: Fähigkeiten-Slots
   if (full && !ult && !fin) {
     var pa = .55 + .45 * sin(t * 7);
-    ctx.globalAlpha = pa; txt('RECHTSKLICK / LEERTASTE', VW / 2, uy - 12, 7, '#ffe600', 'center'); ctx.globalAlpha = 1;
+    ctx.globalAlpha = pa; txt('R / RECHTSKLICK: ULTI', VW / 2, uy - 12, 7, '#ffe600', 'center'); ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; glowAt('ye', VW / 2, uy + 2, uw * .6, .25 * pa); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   }
   }
@@ -5651,7 +5944,7 @@ function endRun(won, sub) {
   if (ended) return;
   ended = true; paused = false; levelOpen = false; evoOpen = false;
   achCheck();
-  var earned = max(0, floor(G.kills / 8) + floor(G.t / 60) * 15 + G.bossKills * 120 + G.rbKills * 60 + (won ? 400 : 0) + G.crBonus);
+  var earned = max(0, floor(G.kills / 8) + floor(tS() / 60) * 15 + G.bossKills * 120 + G.rbKills * 60 + (won ? 400 : 0) + G.crBonus);
   save.credits += earned; save.runs = (save.runs | 0) + 1;
   var score = G.endless ? G.kills + floor(G.t) : G.kills * 10 + floor(G.t) * 5 + G.level * 50 + G.bossKills * 1000 + G.rbKills * 400 + (won ? 5000 : 0); // Runde 8: Endlos-Wertung = Kills + Zeit
   // Runde 8: Freischalt-Kette (Classic geschafft → nächste Map, Flughafen → Urek)
@@ -5902,8 +6195,9 @@ function bindInput() {
       if (levelOpen) { if (k === '1' || k === '2' || k === '3') { chooseCard(+k - 1); e.preventDefault(); } else if (k === 'r' && !e.repeat) { reroll(); e.preventDefault(); } return; }
       if (evoOpen) { if (k === '1' || k === '2' || k === '3') { claimEvo(+k - 1); e.preventDefault(); } else if (k === 'enter' || k === ' ') { claimEvo(0); e.preventDefault(); } return; }
       if (k === 'escape' || k === 'p') { if (paused && curScreen === 'scr-opts') backToPause(); else if (paused) resume(); else pause(); e.preventDefault(); return; }
-      if (k === ' ' || k === 'spacebar') { tryUlt(); e.preventDefault(); return; }
-      var ski = SKILL_KEYS.indexOf(k); if (ski >= 0 && G && G.sk && G.sk[ski]) { if (!e.repeat && !paused) skCast(ski); e.preventDefault(); return; } // Runde 13: Q / E / Umschalt
+      if (k === 'r') { if (!e.repeat) tryUlt(); e.preventDefault(); return; } // Runde 14: Ulti auf R (Rechtsklick bleibt)
+      if (k === 'spacebar') k = ' ';
+      var ski = SKILL_KEYS.indexOf(k); if (ski >= 0) { if (!e.repeat && !paused && skSlot(ski)) skCast(ski); e.preventDefault(); return; } // Runde 14: Q = Fähigkeit · E = frei · Leertaste = Dash
       if (k === 't' && !e.repeat) { save.dpsOn = !save.dpsOn; persist(); renderDpsBtns(); e.preventDefault(); return; } // Runde 8: DPS-Anzeige
       if (!paused) { keys[k] = true; if (k.indexOf('arrow') === 0) e.preventDefault(); }
     } else if (k === 'escape' && curScreen && curScreen !== 'scr-main') { toMain(); }
@@ -6412,20 +6706,19 @@ function updateUrekUlt(dt) {
     for (var i = 0; i < U.orbs; i++) { var oa = rnd() * TAU, od = rr(.45, 1.5) * R0; ult.orbs.push({ x: P.x + cos(oa) * od, y: P.y + sin(oa) * od * .7, t: .12 + i * .045, done: false }); }
     ebul.length = 0;
     if (!hasSfx('lighthouse')) sfx('ultBoom', ult.tier);
-    flashW = .4; flashC = .5; flashCK = U.cA; addTrauma(1); trauma = 1; punch(1.2 + ult.tier * .2, 1.4 + ult.tier * .3, 1.2 + ult.tier * .3, 2);
-    flashD = .8; flashDK = 1; slowMo = .6 + ult.tier * .2;
-    ring(P.x, P.y, R0, 'au', .7); ring(P.x, P.y, R0 * .7, 'wh', .5); ring(P.x, P.y, R0 * 1.25, U.cB, .9); part(P.x, P.y, 0, 0, .45, 'au', R0 * 1.2, 3);
-    burst(P.x, P.y, 60, 'au', 320, .9, 2); burst(P.x, P.y, 40, U.cB, 260, .9, 2); burst(P.x, P.y, 20, 'wh', 360, .6, 2);
-    groundCrack(P.x, P.y, R0 * .9, 18 + ult.tier * 4, U.hx); shockRings(P.x, P.y, R0, 'au', U.cB === 'cy' ? 'cy' : 'pu');
-    sshock.push({ x: P.x, y: P.y, t: 0, d: .6, R: R0 * 2.4, c: 'au' });
-    skyBolts(P.x, P.y, 2 + ult.tier, 'au');
+    flashC = .4; flashCK = U.cA; addTrauma(1); trauma = 1; punch(1.2 + ult.tier * .2, 1.4 + ult.tier * .3, 1.2 + ult.tier * .3, 2);
+    flashD = .6; flashDK = 1; slowMo = .6 + ult.tier * .2;
+    ultImpact(P.x, P.y, R0 * 2.4, 'au', ult.tier); // Runde 14: Hitstop + Blitz + EIN Ring + Bass statt Partikel-Feuerwerk
+    part(P.x, P.y, 0, 0, .4, 'au', R0 * 1.1, 3); burst(P.x, P.y, MOB ? 14 : 24, 'au', 300, .7, 2);
+    groundCrack(P.x, P.y, R0 * .9, 10 + ult.tier * 3, U.hx);
+    skyBolts(P.x, P.y, 1 + ult.tier, 'au');
   }
   if (ult.boom) {
     for (var j = 0; j < ult.orbs.length; j++) {
       var O = ult.orbs[j]; if (O.done || t - ult.tb < O.t) continue;
       O.done = true; var orr = 42 * ST.area * U.R, ob = (380 + 30 * G.level) * U.dmg * .5; SRC = 'ulti';
       query(O.x, O.y, orr, function (e, dx, dy) { roll(ob, .2, .5); hitEnemy(e, rD, rC, atan2(dy, dx), 300, true); if (e.boss || e.elite) ultBossBonus(e, URK_BON_A, 'a'); });
-      ring(O.x, O.y, orr, 'au', .35); part(O.x, O.y, 0, 0, .25, U.cB, orr * 2, 3); burst(O.x, O.y, 14, 'au', 180, .4, 2); skyBolts(O.x, O.y, 1, U.cB === 'cy' ? 'ic' : 'vi');
+      ring(O.x, O.y, orr, 'au', .35); part(O.x, O.y, 0, 0, .25, U.cB, orr * 2, 3); burst(O.x, O.y, 5, 'au', 160, .35, 2); if (j % 2 === 0) skyBolts(O.x, O.y, 1, U.cB === 'cy' ? 'ic' : 'vi');
       addTrauma(.2); sfx1('boom', true);
     }
   }
@@ -6441,6 +6734,7 @@ function updateFireFist(dt, U) {
       dmg: (300 + 26 * G.level) * U.fD, tb: 0 };
     P.fl = cos(F.a) < 0;
     sfx(hasSfx('fireFistCharge') ? 'fireFistCharge' : 'ultCharge', 0); addTrauma(.3); punch(.3 + tr * .1, .4 + tr * .15, .2, .3);
+    ultPop(['Urek entfacht die Inferno-Faust!', 'Urek entfacht die doppelte Glut!', 'Urek entfesselt den Weltenbrand!'][tr] || 'Urek entfacht die Inferno-Faust!', 'or');
   }
   var q = t - F.t0;
   if (!F.fired) {
@@ -6499,16 +6793,14 @@ function fireFistBoom(F, U, tr) {
     if (e.boss || e.elite) ultBossBonus(e, URK_BON_B, 'b');
   });
   sfx(hasSfx('fireFist') ? 'fireFist' : 'ultBoom', 1);
-  flashW = max(flashW, .45); flashC = .6; flashCK = 'or'; addTrauma(1); trauma = 1; punch(1.3 + tr * .2, 1.6 + tr * .3, 1.3 + tr * .3, 2.2);
-  hitstop = max(hitstop, .08); slowMo = .45 + tr * .15;
-  ring(x, y, E, 'or', .7); ring(x, y, E * .65, 'wh', .45); ring(x, y, E * 1.3, 'rd', .9);
-  part(x, y, 0, 0, .5, 'or', E * 1.3, 3); part(x, y, 0, 0, .3, 'ye', E * .7, 3);
-  var nb = MOB ? 40 : 70;
-  burst(x, y, nb, 'or', 340, .9, 2); burst(x, y, nb >> 1, 'rd', 260, 1, 2); burst(x, y, nb >> 2, 'wh', 380, .5, 2);
-  for (i = 0; i < (MOB ? 10 : 18); i++) { var da = rnd() * TAU, dv = rr(120, 300); part(x, y, cos(da) * dv, sin(da) * dv - 120, rr(.5, .9), rnd() < .5 ? 'or' : 'ax', 2, 0, 1, 380); } // Trümmer
-  groundCrack(x, y, E * .9, 16 + tr * 4, '#ff6a10'); shockRings(x, y, E, 'or', 'rd');
-  sshock.push({ x: x, y: y, t: 0, d: .7, R: E * 3, c: 'or' }); sshock.push({ x: x, y: y, t: -.08, d: .6, R: E * 1.8, c: 'wh' });
-  for (i = 0; i < 6 + tr * 3; i++) { var ga = rnd() * TAU, gd = rr(.2, .9) * E; addFireGround(x + cos(ga) * gd, y + sin(ga) * gd * .7, E * rr(.22, .34), 3.6 + tr * .6); }
+  flashC = .45; flashCK = 'or'; addTrauma(1); trauma = 1; punch(1.3 + tr * .2, 1.6 + tr * .3, 1.3 + tr * .3, 2.2);
+  slowMo = .45 + tr * .15;
+  ultImpact(x, y, E * 3, 'or', tr); // Runde 14: Hitstop + Blitz + EIN Ring + Bass
+  part(x, y, 0, 0, .45, 'or', E * 1.2, 3);
+  burst(x, y, MOB ? 14 : 26, 'or', 320, .8, 2);
+  for (i = 0; i < (MOB ? 4 : 8); i++) { var da = rnd() * TAU, dv = rr(120, 300); part(x, y, cos(da) * dv, sin(da) * dv - 120, rr(.5, .9), rnd() < .5 ? 'or' : 'ax', 2, 0, 1, 380); } // Trümmer
+  groundCrack(x, y, E * .9, 10 + tr * 3, '#ff6a10');
+  for (i = 0; i < 5 + tr * 2; i++) { var ga = rnd() * TAU, gd = rr(.2, .9) * E; addFireGround(x + cos(ga) * gd, y + sin(ga) * gd * .7, E * rr(.22, .34), 3.6 + tr * .6); }
 }
 /* ---- Brand (DoT) + brennender Boden ---- */
 function urekBurn(e, dps, dur) {
@@ -6561,7 +6853,7 @@ function drawUrekFireLight() { // Lichtpass: Glut am Boden, brennende Gegner
 function drawUrekUltCin() {
   var U = URK_TIERS[ult.tier];
   drawCutIn(ult.t / (UK_IN + .05), charImg('back'), U.n, U.sub, U.cA, U.cB, ult.tier === 2 ? '#ffffff' : '#ffe680', U.hx, U.hx);
-  if (ult.ff && !ult.ff.fired) drawCutIn((ult.t - ult.ff.t0) / (FF_WIND * .92), charImg('back'), U.n2, U.s2, 'or', 'rd', '#fff6c8', '#ff3a10', '#ff8a20');
+  // Runde 14: kein zweites Cut-in mehr für Phase 2 – stattdessen kleines Pop-up (ultPop in updateFireFist)
 }
 function drawUrekUltLight() { // Energiekugel über Urek, Leuchtturm-Strahlen, Sturz; Phase 2: Feuerfaust
   if (!ult || !ult.urek) return;
@@ -7029,7 +7321,7 @@ function updateKyraUlt(dt) {
     sfx(hasSfx('kyraUlt') ? 'kyraUlt' : 'boom', hasSfx('kyraUlt') ? 1 : true);
   }
   if (t >= T.tEnd && t < T.tJ) { // Beat: kurzer Freeze + Zoom, zweites Cut-in, Kyra geht in die Kammer
-    if (!ult.beat) { ult.beat = true; ult.ka = kyAim(); P.fl = cos(ult.ka) < 0; if (hasSfx('kyraUlt')) sfx('kyraUlt', 2); }
+    if (!ult.beat) { ult.beat = true; ult.ka = kyAim(); P.fl = cos(ult.ka) < 0; if (hasSfx('kyraUlt')) sfx('kyraUlt', 2); ultPop(['Kyra setzt zum Karatekick an!', 'Kyra lädt den Karatekick auf!', 'Kyra entfesselt den Sturmtritt!'][ult.tier] || 'Kyra setzt zum Karatekick an!', U.cA); }
     zoomP = max(zoomP, .55 + .45 * easeOut(min(1, (t - T.tEnd) / .18))); chroma = max(chroma, .25);
     if (rnd() < .5) part(P.x + rr(-10, 10), P.y + rr(-2, 6), rr(-20, 20), rr(-60, -25), .4, rnd() < .5 ? U.cA : 'wh', 1, 0, 2, -20); // Energie sammelt sich
   }
@@ -7063,22 +7355,21 @@ function updateKyraUlt(dt) {
     }
     ebul.length = 0;
     sfx(hasSfx('karateKick') ? 'karateKick' : 'ultBoom', ult.tier);
-    flashW = .75; flashC = .5; flashCK = U.cA; addTrauma(1); trauma = 1; punch(1.25 + ult.tier * .2, 1.5 + ult.tier * .3, 1.2 + ult.tier * .3, 2.2);
-    hitstop = max(hitstop, .09); flashD = .7; flashDK = 1; slowMo = .55 + ult.tier * .15;
+    flashC = .4; flashCK = U.cA; addTrauma(1); trauma = 1; punch(1.25 + ult.tier * .2, 1.5 + ult.tier * .3, 1.2 + ult.tier * .3, 2.2);
+    flashD = .55; flashDK = 1; slowMo = .55 + ult.tier * .15;
     kyFoot(kfp); var fx = kfp[0], fy = kfp[1];
-    ring(fx, fy, 30, 'wh', .25); ring(fx, fy, 56, U.cA, .35); burst(fx, fy, 24, 'wh', 380, .35, 2); // Einschlag an der Ferse
-    ring(P.x, P.y, R0, 'ic', .6); ring(P.x, P.y, R0 * .65, 'wh', .45); ring(P.x, P.y, R0 * 1.25, U.cB, .8); part(P.x, P.y, 0, 0, .4, U.cA, R0 * 1.1, 3);
-    shockRings(P.x, P.y, R0, 'ic', ult.tier === 2 ? 'mg' : 'eb');
-    burst(P.x, P.y, 46, 'ic', 340, .8, 2); burst(P.x, P.y, 20, 'wh', 380, .5, 2); hamDust(P.x, P.y, 34, 360);
+    ultImpact(fx, fy, R0 * 2.4, U.cA, ult.tier); // Runde 14: Hitstop + Blitz + EIN Ring + Bass an der Ferse
+    burst(fx, fy, MOB ? 8 : 14, 'wh', 360, .3, 2);
+    part(P.x, P.y, 0, 0, .35, U.cA, R0 * 1.0, 3); hamDust(P.x, P.y, MOB ? 12 : 20, 340);
     for (var j2 = 0; j2 < dirs.length; j2++) { // Trümmer + Risse im Kegel
-      for (var k2 = 0; k2 < (j2 ? 18 : 36); k2++) {
+      for (var k2 = 0; k2 < (j2 ? 6 : 12); k2++) {
         var ca = dirs[j2] + rr(-cone, cone) * rr(.3, 1), cv = rr(240, 720), cd0 = rr(10, L * .5);
         part(P.x + cos(ca) * cd0 * .3, P.y + sin(ca) * cd0 * .3, cos(ca) * cv, sin(ca) * cv - rr(0, 60), rr(.35, .85), k2 % 3 ? 'sv' : (k2 % 2 ? 'ic' : 'am'), k2 % 4 ? 1 : 2, k2 % 2, 2, k2 % 3 ? 0 : 180);
       }
-      var nc = QG < .75 ? 2 : 4;
+      var nc = QG < .75 ? 1 : 3;
       for (var c2 = 1; c2 <= nc; c2++) { var cd = (j2 ? L * .75 : L) * c2 / (nc + 1.4); groundCrack(P.x + cos(dirs[j2]) * cd, P.y + sin(dirs[j2]) * cd, 36 + 20 * c2, 4 + c2, U.hx); }
     }
-    groundCrack(P.x, P.y, R0 * .9, 16 + ult.tier * 3, U.hx);
+    groundCrack(P.x, P.y, R0 * .9, 10 + ult.tier * 2, U.hx);
   }
   if (ult.boom && !ult.landed && t >= ult.tb + KY_HOLD) { // Landung: Bodenstoß
     ult.landed = true; hamDust(P.x, P.y + 6, 16, 180); ring(P.x, P.y + 4, 26, 'sv', .3); addTrauma(.25); if (hasSfx('hammerHit')) sfx('hammerHit', 4, true);
@@ -7109,7 +7400,7 @@ function drawKyraUltCin() {
   if (t > T.tEnd && t < T.tJ + .12) { // Beat: Kino-Balken + zweites Cut-in (spiegelverkehrt, Tritt-Porträt)
     var bp = (t - T.tEnd) / (T.tJ + .12 - T.tEnd), bh = VH * .09 * min(1, bp * 5) * (bp > .85 ? (1 - bp) / .15 : 1);
     ctx.globalAlpha = .92; ctx.fillStyle = '#05000c'; ctx.fillRect(0, 0, VW, bh); ctx.fillRect(0, VH - bh, VW, bh); ctx.globalAlpha = 1;
-    drawCutIn(bp, sprCanvas('portraitKyraKick') || sget('kyra_kick', 1, false, false), ult.tier === 2 ? 'STURMTRITT!' : 'KARATEKICK!', VW < 400 ? 'KIAI!' : 'KIAI! · FLIEGENDER SEITTRITT', U.cB, U.cA, '#ffffff', U.hx, '#ff2bd6', true);
+    // Runde 14: kein zweites Cut-in mehr – kleines Pop-up (ultPop beim Beat in updateKyraUlt)
   }
 }
 function kyCone(x, y, a, Lj, c, col, fa) { // weicher Schockwellen-Kegel: radialer Verlauf + gestaffelte Kanten
@@ -7301,54 +7592,206 @@ function drawAuraLight() {
   ctx.globalAlpha = 1;
 }
 
-/* ======================= Runde 13: Aktive Fähigkeiten (Skill-Slots neben der Ulti) =======================
-   Datengetrieben: CHAR_KITS[id].skills = ['skillId', …] (max. 3 Slots). Eine Fähigkeit ist ein Eintrag in SKILLS:
-     { id, name, icon, cd (s), desc, cdScale (true: Abklingzeit folgt Turbotakt/Kampfgeist), cast(S) → false = nicht ausgelöst,
-       update(S, dt) (optional, jeden Frame), draw(S) (optional, Lichtpass in Weltkoordinaten), dark(S) (optional, normaler Pass) }
-   S = Laufzeit-Zustand des Slots: { id, def, i (Slot), cd (Rest), t (Zeit seit dem Auslösen, −1 = nie), st: {} (frei für die Fähigkeit) }
-   Eingabe: Desktop Q / E / Umschalt (Slot 1–3), Mobil: runde Knöpfe links neben ULTI (nur sichtbar, wenn Fähigkeiten vorhanden).
-   Ausgeliefert ohne Fähigkeiten; „demoDash“ ist ein deaktiviertes Beispiel (nur über __dbg.skills(['demoDash']) aktivierbar).
+/* ======================= Runde 14: Aktive Fähigkeiten · Q (Charakter) · E (frei) · Leertaste (Dash, alle) =======================
+   Datengetrieben: CHAR_KITS[id].skills = [Q, E, Leertaste] (Slot-Reihenfolge, null = leerer Slot). Eine Fähigkeit ist ein Eintrag in SKILLS:
+     { id, name, icon, cd (s), desc, cdScale (true: Abklingzeit folgt Turbotakt/Kampfgeist), up (true: Q-Upgrades wirken),
+       cast(S) → false = nicht ausgelöst, update(S, dt), draw(S) (Lichtpass, Welt), dark(S) (normaler Pass, Welt) }
+   S = Laufzeit-Zustand: { id, def, i (Slot 0 = Q, 1 = E, 2 = Leertaste), cd, t (Zeit seit Auslösen, −1 = nie), st: {} }
+   Upgrades der Q-Fähigkeit: Level-up-Karten (SK_UP, Stufe 2–5) + Shop „Skill-Training" (shopLv('skl')). Ulti liegt auf R / Rechtsklick.
    Doku: docs/CHARACTER_KITS.md */
-var SKILL_KEYS = ['q', 'e', 'shift'], SKILL_LBL = ['Q', 'E', '⇧'];
+var SKILL_KEYS = ['q', 'e', ' '], SKILL_LBL = ['Q', 'E', 'SPC'], SKILL_TLBL = ['Q', 'E', 'DASH'];
+var SK_UP = [ // Q-Fähigkeit: Level-up-Stufen 2–5 (kumulativ)
+  { d: .3, cd: 0, a: 0, t: '+30 % Schaden' },
+  { d: 0, cd: .15, a: 0, t: '−15 % Abklingzeit' },
+  { d: .15, cd: 0, a: .25, t: '+25 % Reichweite/Fläche, +15 % Schaden' },
+  { d: .4, cd: .1, a: .1, t: 'Meisterschaft: +40 % Schaden, −10 % Abklingzeit, +10 % Fläche' }
+];
+function skMod(k) { var v = 0, n = G ? min(SK_UP.length, G.skLv | 0) : 0; for (var i = 0; i < n; i++) v += SK_UP[i][k]; return v; }
+function skDmgK() { return (1 + skMod('d')) * (1 + .1 * shopLv('skl')); }
+function skAreaK() { return (1 + skMod('a')) * min(1.45, ST.area || 1); }
+function skBase(b, k) { return (b + k * (G ? G.level : 1)) * skDmgK(); }
+function skQ() { return G && G.sk ? skSlot(0) : null; }
+function skSlot(i) { if (!G || !G.sk) return null; for (var j = 0; j < G.sk.length; j++) if (G.sk[j].i === i) return G.sk[j]; return null; }
+function skSeg(ax, ay, bx, by, w, fn) { // alle Gegner entlang einer Linie (Breite w)
+  var mx = (ax + bx) / 2, my = (ay + by) / 2, hl = sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) / 2;
+  query(mx, my, hl + w + 4, function (e) { if (segDist2(e.x, e.y, ax, ay, bx, by) < (w + e.r) * (w + e.r)) fn(e); });
+}
+function skAimPt(D, out) { // Zielpunkt: Desktop-Cursor (auf D begrenzt), Touch: Auto-Ziel, sonst Blickrichtung
+  var a = P.aim, d = D;
+  if (mouse.has && !TOUCH) { var mx = mouse.x + P.x - VW / 2 - P.x, my = mouse.y + P.y - VH / 2 - P.y; a = atan2(my, mx); d = clamp(sqrt(mx * mx + my * my), D * .35, D); }
+  else if (TOUCH && TC.tgt && !TC.tgt.dead) { var tx = TC.tgt.x - P.x, ty = TC.tgt.y - P.y; a = atan2(ty, tx); d = clamp(sqrt(tx * tx + ty * ty) + 12, D * .35, D); }
+  out[0] = a; out[1] = d; return out;
+}
+var SKA = [0, 0];
+function skStroke(ax, ay, bx, by, w, col, al) { ctx.globalAlpha = al; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
 var SKILLS = {
-  demoDash: { id: 'demoDash', name: 'Neon-Schritt', icon: 'servo', cd: 4, cdScale: true, desc: 'Kurzer Ausweichschritt in Laufrichtung (Beispiel).',
+  /* ---- Leertaste: Neon-Dash (alle Charaktere) ---- */
+  dash: { id: 'dash', name: 'Neon-Dash', icon: 'servo', cd: 3, cdScale: false, desc: 'Blitzschneller Sprint in Lauf- bzw. Zielrichtung, 0,25 s unverwundbar.',
     cast: function (S) {
-      var a = P.mv || P.vx || P.vy ? atan2(P.vy, P.vx) : P.aim, L = 46;
-      if (!(P.vx || P.vy) && !P.mv) a = P.aim;
-      S.st.x0 = P.x; S.st.y0 = P.y; P.x += cos(a) * L; P.y += sin(a) * L; P.mv = false; P.inv = max(P.inv, .25);
-      S.st.x1 = P.x; S.st.y1 = P.y; sfx1('slash'); return true;
+      var sp = P.vx * P.vx + P.vy * P.vy, a = sp > 120 ? atan2(P.vy, P.vx) : P.aim;
+      S.st = { a: a, x0: P.x, y0: P.y, x1: P.x, y1: P.y, k: 0, on: true, gh: [] };
+      P.inv = max(P.inv, .25); P.skI = max(P.skI || 0, .25); P.mv = false;
+      ring(P.x, P.y + 3, 12, kitOf().aura[0], .22); sfx('dash');
+      return true;
+    },
+    update: function (S, dt) {
+      var s = S.st; if (!s.on) return;
+      var L = 76, k1 = min(1, s.k + dt / .14), m = easeOut(k1) - easeOut(s.k); s.k = k1;
+      P.x += cos(s.a) * L * m; P.y += sin(s.a) * L * m; P.mv = false;
+      if (s.gh.length < 6 && k1 >= s.gh.length / 2 * .33) s.gh.push(P.x, P.y);
+      s.x1 = P.x; s.y1 = P.y;
+      if (k1 >= 1) s.on = false;
+    },
+    dark: function (S) { // Nachbilder (weiße Silhouetten, verblassen)
+      if (S.t < 0 || S.t > .3 || !S.st.gh) return; var gh = S.st.gh, f = 1 - S.t / .3, spr = sget(pSprName(), 0, cos(S.st.a) < 0, true);
+      for (var i = 0; i < gh.length; i += 2) { ctx.globalAlpha = .22 * f * (i + 2) / gh.length; dImg(spr, gh[i], gh[i + 1] - 1); }
+      ctx.globalAlpha = 1;
+    },
+    draw: function (S) { // Leuchtspur: breiter Farbschweif + dünner weißer Kern, läuft dem Spieler nach
+      if (S.t < 0 || S.t > .32) return; var s = S.st, f = 1 - S.t / .32, tx = lerp(s.x0, s.x1, min(1, S.t / .32)), ty = lerp(s.y0, s.y1, min(1, S.t / .32));
+      ctx.lineCap = 'round';
+      skStroke(tx, ty, s.x1, s.y1, 7 * f + 1, cstr(kitOf().aura[0], 1), .3 * f);
+      skStroke(tx, ty, s.x1, s.y1, 1.5, '#ffffff', .7 * f);
+      ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
+    } },
+
+  /* ---- Apu Q: Iaido-Schnitt – Einstecken (0,14 s) → Blitzschnitt Richtung Cursor (Apu gleitet mit) → 0,32 s später reißt die Linie auf ---- */
+  iaido: { id: 'iaido', name: 'Iaido-Schnitt', icon: 'katana', cd: 8, up: true, desc: 'Klinge einstecken, dann ein Blitzschnitt Richtung Cursor – kurz darauf reißt die Schnittlinie mit schwerem Nachschnitt auf.',
+    cast: function (S) { S.st = { ph: 1, k: 0, a: P.aim }; P.mv = false; sfx('iaido', 0); return true; },
+    update: function (S, dt) {
+      var s = S.st; if (!s.ph) return; s.k += dt;
+      if (s.ph === 1) {
+        P.mv = false; skAimPt(130 * skAreaK(), SKA); s.a = SKA[0]; s.L = SKA[1];
+        if (s.k < .14) return;
+        s.x0 = P.x; s.y0 = P.y; s.x1 = P.x + cos(s.a) * s.L; s.y1 = P.y + sin(s.a) * s.L; s.w = 15 * skAreaK();
+        P.x = s.x1; P.y = s.y1; P.aim = s.a; P.fl = cos(s.a) < 0; P.inv = max(P.inv, .3); P.skI = max(P.skI || 0, .3);
+        SRC = 'skill'; var b = skBase(60, 6) * .55, ax = s.a;
+        skSeg(s.x0, s.y0, s.x1, s.y1, s.w, function (e) { roll(b, .1, .3); hitEnemy(e, rD, rC, ax, 90, true); });
+        sfx('iaido', 1); addTrauma(.2); flashC = max(flashC, .1); flashCK = 'cy';
+        s.ph = 2; s.k = 0;
+      } else if (s.ph === 2 && s.k >= .32) {
+        SRC = 'skill'; var b2 = skBase(60, 6) * 1.5, a2 = s.a, w2 = s.w * 1.3;
+        var n = 0; skSeg(s.x0, s.y0, s.x1, s.y1, w2, function (e) { n++; roll(b2, .15, .5); var side = (e.x - s.x0) * -sin(a2) + (e.y - s.y0) * cos(a2) > 0 ? 1 : -1; hitEnemy(e, rD, rC, a2 + side * 1.2, 200, true); if (!e.boss) { e.stn = G.t + .35; e.slow = max(e.slow || 0, .4); } });
+        if (n) doHitstop(.05, .3);
+        sfx('iaido', 2); addTrauma(.35); punch(.2, .35, .25, .2);
+        sshock.push({ x: (s.x0 + s.x1) / 2, y: (s.y0 + s.y1) / 2, t: 0, d: .35, R: s.L * .9, c: 'cy' });
+        s.ph = 3; s.k = 0;
+      } else if (s.ph === 3 && s.k > .35) s.ph = 0;
     },
     draw: function (S) {
-      if (S.t < 0 || S.t > .25) return; var f = 1 - S.t / .25;
-      ctx.globalAlpha = .5 * f; ctx.strokeStyle = cstr(kitOf().aura[0], 1); ctx.lineWidth = 2; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(S.st.x0, S.st.y0); ctx.lineTo(S.st.x1, S.st.y1); ctx.stroke(); ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
+      var s = S.st; if (!s.ph) return; ctx.lineCap = 'round';
+      if (s.ph === 1) { // Einstecken: Glanz am Griff + dünne Ziellinie
+        var g = min(1, s.k / .14); glowW('cy', P.x + (P.fl ? -4 : 4), P.y - 4, 6 + 8 * g, .5 * g);
+        skStroke(P.x, P.y, P.x + cos(s.a) * s.L, P.y + sin(s.a) * s.L, 1, '#9ff8ff', .25 * g);
+      } else if (s.ph === 2) { // Schnittlinie glimmt, kurz vor dem Nachschnitt stärker
+        var q = s.k / .32, fl = q < .25 ? 1 - q * 2 : .5 + .5 * q;
+        skStroke(s.x0, s.y0, s.x1, s.y1, 3, cstr('cy', 1), .35 * fl);
+        skStroke(s.x0, s.y0, s.x1, s.y1, 1, '#ffffff', .85 * fl);
+      } else if (s.ph === 3 && s.k < .3) { // Nachschnitt: breiter Riss, schnell weg
+        var f = 1 - s.k / .3, ex = cos(s.a) * 10, ey = sin(s.a) * 10;
+        skStroke(s.x0 - ex, s.y0 - ey, s.x1 + ex, s.y1 + ey, 16 * f + 2, cstr('mg', 1), .35 * f);
+        skStroke(s.x0 - ex, s.y0 - ey, s.x1 + ex, s.y1 + ey, 5 * f + 1, cstr('cy', 1), .7 * f);
+        skStroke(s.x0 - ex, s.y0 - ey, s.x1 + ex, s.y1 + ey, 1.5, '#ffffff', f);
+      }
+      ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
+    } },
+
+  /* ---- Urek Q: Brandungsbrecher – Wellenbrecher-Haltung (3 s −40 % erlittener Schaden), dann ein Faust-Stoß mit Druckkegel ---- */
+  brecher: { id: 'brecher', name: 'Brandungsbrecher', icon: 'fist', cd: 9, up: true, desc: 'Urek stemmt sich wie ein Wellenbrecher gegen die Brandung (3 s −40 % Schaden), dann donnert ein Faust-Stoß einen Druckkegel nach vorn.',
+    cast: function (S) { S.st = { ph: 1, k: 0, a: P.aim }; G.skDR = G.t + 3; P.mv = false; sfx('urekSkill', 0); ring(P.x, P.y, 22, 'au', .3); return true; },
+    update: function (S, dt) {
+      var s = S.st; if (!s.ph) return; s.k += dt;
+      if (s.ph === 1) {
+        P.mv = false; skAimPt(10, SKA); s.a = SKA[0]; P.aim = s.a; P.fl = cos(s.a) < 0;
+        if (s.k < .16) return;
+        var A = skAreaK(), L = 118 * A, C = .52, b = skBase(85, 9), a = s.a, fx = P.x + cos(a) * 14, fy = P.y + sin(a) * 14, n = 0;
+        s.L = L; s.C = C; s.fx = fx; s.fy = fy; SRC = 'skill';
+        query(P.x, P.y, L, function (e, dx, dy) {
+          var d = sqrt(dx * dx + dy * dy) || 1, ea = atan2(dy, dx), near = d < 30 * A;
+          if (!near && abs(wrapA(ea - a)) > C + Math.asin(min(1, e.r / d))) return;
+          n++; roll(b * (near ? .7 : 1.6 - .5 * d / L), .1, .5); hitEnemy(e, rD, rC, near ? ea : a, 420, true);
+          if (!e.boss) { e.stn = G.t + .4; e.slow = max(e.slow || 0, .5); }
+        });
+        if (n) doHitstop(.06, .3);
+        sfx('urekSkill', 1); addTrauma(.45); punch(.35, .5, .3, .4); flashC = max(flashC, .12); flashCK = 'au';
+        sshock.push({ x: fx, y: fy, t: 0, d: .4, R: L * .9, c: 'au' }); groundCrack(fx, fy, 36 * A, 6, '#ffc21a');
+        s.ph = 2; s.k = 0;
+      } else if (s.ph === 2 && s.k > .32) s.ph = 0;
+    },
+    draw: function (S) {
+      if (G.skDR > G.t) { // Wellenbrecher-Schale: dünner Goldring, pulsiert leicht, blendet aus
+        var r = G.skDR - G.t, al = min(1, r / .4) * (.22 + .08 * sin(realT * 9));
+        ctx.globalAlpha = al; ctx.strokeStyle = cstr('au', 1); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(P.x, P.y - 4, 14, 17, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      var s = S.st; if (!s.ph) return;
+      if (s.ph === 1) { var g = min(1, s.k / .16); glowW('au', P.x + cos(s.a) * 8, P.y - 3 + sin(s.a) * 8, 5 + 9 * g, .55 * g); }
+      else if (s.ph === 2 && s.k < .3) { var f = s.k / .3; kyCone(s.fx, s.fy, s.a, s.L * (.35 + .65 * easeOut(f)), s.C, 'au', (1 - f) * .9); ctx.globalAlpha = 1; }
+    } },
+
+  /* ---- Kyra Q: Donnersprung – Sprung zum Cursor (unverwundbar), Hammer-Smash bei der Landung: Fläche, Betäubung ---- */
+  sprung: { id: 'sprung', name: 'Donnersprung', icon: 'hammer', cd: 8, up: true, desc: 'Kyra springt Richtung Cursor und schmettert den Hammer in den Boden – Fläche, Rückstoß, 0,9 s Betäubung.',
+    cast: function (S) {
+      skAimPt(105 * skAreaK(), SKA);
+      S.st = { ph: 1, k: 0, sx: P.x, sy: P.y, tx: P.x + cos(SKA[0]) * SKA[1], ty: P.y + sin(SKA[0]) * SKA[1] };
+      P.inv = max(P.inv, .45); P.skI = max(P.skI || 0, .45); P.mv = false; P.fl = cos(SKA[0]) < 0; sfx('kyraSkill', 0); return true;
+    },
+    update: function (S, dt) {
+      var s = S.st; if (!s.ph) return; s.k += dt;
+      if (s.ph === 1) {
+        var D = .34, q = min(1, s.k / D);
+        P.x = lerp(s.sx, s.tx, easeOut(q)); P.y = lerp(s.sy, s.ty, easeOut(q)); P.skLift = sin(q * PI) * 26 * (q < .8 ? 1 : 1 - (q - .8) / .2 * .5); P.mv = false;
+        if (q < 1) return;
+        P.skLift = 0; var A = skAreaK(), R = 64 * A, b = skBase(70, 8) * 1.4, n = 0; s.R = R; SRC = 'skill';
+        query(P.x, P.y, R, function (e, dx, dy) {
+          var d = sqrt(dx * dx + dy * dy); n++; roll(b * (1 - .4 * clamp(d / R, 0, 1)), .1, .4); hitEnemy(e, rD, rC, atan2(dy, dx), 300, true);
+          if (!e.boss) { e.stn = G.t + .9; e.slow = max(e.slow || 0, 1); }
+        });
+        if (n) doHitstop(.06, .3);
+        sfx('kyraSkill', 1); addTrauma(.5); punch(.35, .5, .3, .4); flashC = max(flashC, .12); flashCK = 'ic';
+        sshock.push({ x: P.x, y: P.y, t: 0, d: .45, R: R * 2.1, c: 'ic' }); groundCrack(P.x, P.y, R * .8, 8, '#5ad0ff'); hamDust(P.x, P.y, 10, 200);
+        if ((G.skLv | 0) >= 2) skyBolts(P.x, P.y, 1, 'ic', true);
+        s.ph = 2; s.k = 0;
+      } else if (s.ph === 2 && s.k > .3) s.ph = 0;
+    },
+    draw: function (S) {
+      var s = S.st; if (!s.ph) return;
+      if (s.ph === 1) { // Landepunkt markieren
+        var R0 = 64 * skAreaK(), g = min(1, s.k / .34);
+        ctx.globalAlpha = .25 + .3 * g; ctx.strokeStyle = cstr('ic', 1); ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(s.tx, s.ty, R0 * (1.2 - .2 * g), R0 * .6 * (1.2 - .2 * g), 0, 0, TAU); ctx.stroke();
+        glowW('ic', s.tx, s.ty, 10 + 10 * g, .3 * g);
+      } else if (s.ph === 2 && s.k < .25) { var f = s.k / .25; glowW('wh', P.x, P.y, s.R * .5 * (1 - f) + 6, .6 * (1 - f)); glowW('ic', P.x, P.y, s.R * (.5 + .5 * f), .45 * (1 - f)); }
+      ctx.globalAlpha = 1;
     } }
 };
 function registerSkill(def) { if (def && def.id && typeof def.cast === 'function') { SKILLS[def.id] = def; return true; } return false; }
-function skInit(list) { // Slots für den aktuellen Lauf aufbauen (aus dem Kit oder einer übergebenen Liste)
+function skInit(list) { // Slots für den aktuellen Lauf (Kit: [Q, E, Leertaste], null = leer)
   if (!G) return;
-  var ids = (list || kitOf().skills || []).filter(function (id) { return !!SKILLS[id]; }).slice(0, SKILL_KEYS.length);
-  G.sk = ids.map(function (id, i) { return { id: id, def: SKILLS[id], i: i, cd: 0, t: -1, st: {} }; });
+  var src = list || kitOf().skills || [], out = [];
+  for (var i = 0; i < src.length && i < SKILL_KEYS.length; i++) { var id = src[i]; if (id && SKILLS[id]) out.push({ id: id, def: SKILLS[id], i: i, cd: 0, t: -1, st: {} }); }
+  G.sk = out; G.skLv = G.skLv | 0; G.skDR = 0; if (P) { P.skI = 0; P.skLift = 0; }
 }
-function skCdMax(S) { var D0 = S.def; return D0.cd * (D0.cdScale ? ST.cd * 1.2 : 1); }
-function skReady(i) { var S = G && G.sk && G.sk[i]; return !!S && S.cd <= 0; }
-function skCast(i) {
-  var S = G && G.sk && G.sk[i];
-  if (!S || S.cd > 0 || ult || fin || G.dead || paused || levelOpen || evoOpen || ended) { if (S) S.deny = .3; return false; }
-  var ok = false; try { ok = S.def.cast(S) !== false; } catch (e) { ok = false; }
+function skCdMax(S) { var D0 = S.def; return D0.cd * (D0.cdScale ? ST.cd * 1.2 : 1) * (D0.up ? (1 - skMod('cd')) * (1 - .06 * shopLv('skl')) : 1); }
+function skReady(i) { var S = skSlot(i); return !!S && S.cd <= 0; }
+function skCast(i) { // i = Slot (0 = Q, 1 = E, 2 = Leertaste)
+  var S = skSlot(i);
+  if (!S || S.cd > 0 || ult || fin || G.dead || paused || levelOpen || evoOpen || ended || hitstop > 0) { if (S) S.deny = .3; return false; }
+  var ok = false; try { ok = S.def.cast(S) !== false; } catch (e) { ok = false; if (!W.__skErr) W.__skErr = String(e && e.stack || e); }
   if (ok) { S.cd = skCdMax(S); S.t = 0; S.flash = .25; }
   return ok;
 }
 function skUpdate(dt) {
   if (!G || !G.sk) return;
+  if (P.skI > 0) P.skI -= dt;
+  var os = SRC;
   for (var i = 0; i < G.sk.length; i++) {
     var S = G.sk[i]; S.cd = max(0, S.cd - dt); if (S.t >= 0) S.t += dt; if (S.flash > 0) S.flash -= dt; if (S.deny > 0) S.deny -= dt;
-    if (S.def.update) try { S.def.update(S, dt); } catch (e) {}
+    if (S.def.update) try { S.def.update(S, dt); } catch (e) { if (!W.__skErr) W.__skErr = String(e && e.stack || e); }
   }
+  SRC = os;
 }
 function skDraw(dark) { // Welt-Effekte der Fähigkeiten (dark = normaler Pass, sonst Lichtpass)
   if (!G || !G.sk) return;
-  for (var i = 0; i < G.sk.length; i++) { var S = G.sk[i], fn = dark ? S.def.dark : S.def.draw; if (fn) try { fn(S); } catch (e) {} }
+  for (var i = 0; i < G.sk.length; i++) { var S = G.sk[i], fn = dark ? S.def.dark : S.def.draw; if (fn) try { fn(S); } catch (e) { if (!W.__skErr) W.__skErr = String(e && e.stack || e); } }
   ctx.globalAlpha = 1;
 }
 function skHUD(ux, uy) { // Desktop: kleine Slots rechts neben der Ulti-Leiste (Icon, Taste, Abklingzeit als Abdeckung + Sekunden)
@@ -7359,28 +7802,55 @@ function skHUD(ux, uy) { // Desktop: kleine Slots rechts neben der Ulti-Leiste (
     ctx.drawImage(sicon(S.def.icon), x, y, 16, 16);
     if (f > 0) { ctx.fillStyle = 'rgba(6,2,16,.72)'; ctx.fillRect(x, y, 16, round(16 * f)); txt(ceil(S.cd) + '', x + 8, y + 11, 6, '#e8f6ff', 'center'); }
     ctx.strokeStyle = S.deny > 0 ? '#ff5070' : f > 0 ? '#4a3a6a' : S.flash > 0 ? '#ffffff' : cstr(kitOf().aura[0], 1); ctx.lineWidth = 1; ctx.strokeRect(x - .5, y - .5, 17, 17);
-    txt(SKILL_LBL[i], x + 15, y + 16, 4, '#ffe600', 'right');
+    txt(SKILL_LBL[S.i], x + 16, y + 16, 4, '#ffe600', 'right');
+    if (S.def.up && G.skLv) txt('+' + G.skLv, x + 1, y + 5, 4, '#9ff8ff', 'left');
   }
 }
-function skTouchPos(L, i) { // Mobil: Knöpfe im Bogen links/oberhalb des ULTI-Knopfs
-  var a = PI + .15 - i * .62, d = L.uR + 34; return { x: L.ux + cos(a) * d, y: L.uy + sin(a) * d - 4, r: 21 };
-}
+var SK_ANG = [PI + .74, PI + 1.5, PI]; // Mobil: Q oben links, (E oberhalb), Dash direkt links neben ULTI – alles im Daumenbogen
+function skTouchPos(L, i) { var a = SK_ANG[i] || PI, d = L.uR + 42; return { x: L.ux + cos(a) * d, y: L.uy + sin(a) * d, r: 25 }; }
 function skTouchHit(x, y) {
   if (!G || !G.sk || !G.sk.length) return -1;
   var L = tcLayout();
-  for (var i = 0; i < G.sk.length; i++) { var B = skTouchPos(L, i), dx = x - B.x, dy = y - B.y; if (dx * dx + dy * dy < (B.r + 8) * (B.r + 8)) return i; }
+  for (var i = 0; i < G.sk.length; i++) { var B = skTouchPos(L, G.sk[i].i), dx = x - B.x, dy = y - B.y; if (dx * dx + dy * dy < (B.r + 7) * (B.r + 7)) return G.sk[i].i; }
   return -1;
 }
 function skTouchDraw(L) {
   if (!G || !G.sk || !G.sk.length) return;
   for (var i = 0; i < G.sk.length; i++) {
-    var S = G.sk[i], B = skTouchPos(L, i), f = S.cd > 0 ? S.cd / max(.01, skCdMax(S)) : 0, col = cstr(kitOf().aura[0], 1);
+    var S = G.sk[i], B = skTouchPos(L, S.i), f = S.cd > 0 ? S.cd / max(.01, skCdMax(S)) : 0, col = cstr(kitOf().aura[0], 1);
     ctx.fillStyle = 'rgba(10,4,24,.72)'; ctx.beginPath(); ctx.arc(B.x, B.y, B.r, 0, TAU); ctx.fill();
-    ctx.imageSmoothingEnabled = false; ctx.drawImage(sicon(S.def.icon), B.x - 12, B.y - 12, 24, 24);
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(sicon(S.def.icon), B.x - 12, B.y - 14, 24, 24);
+    ctx.font = '6px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = f > 0 ? '#8a7aa8' : '#ffe600'; ctx.fillText(SKILL_TLBL[S.i], B.x, B.y + B.r - 6);
     if (f > 0) { ctx.fillStyle = 'rgba(6,2,16,.66)'; ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.arc(B.x, B.y, B.r, -PI / 2, -PI / 2 + TAU * f); ctx.closePath(); ctx.fill();
-      ctx.font = '9px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#e8f6ff'; ctx.fillText(ceil(S.cd) + '', B.x, B.y + 1); }
+      ctx.font = '9px "Press Start 2P", monospace'; ctx.fillStyle = '#e8f6ff'; ctx.fillText(ceil(S.cd) + '', B.x, B.y - 1); }
     ctx.lineWidth = 2; ctx.strokeStyle = S.deny > 0 ? '#ff5070' : f > 0 ? 'rgba(120,100,160,.6)' : S.flash > 0 ? '#ffffff' : col; ctx.beginPath(); ctx.arc(B.x, B.y, B.r, 0, TAU); ctx.stroke();
   }
+}
+/* ---- Runde 14: kleines Ulti-Pop-up (unten, dunkle Box mit dünnem Neon-Rand, ein Satz, ≈ 1,5 s) statt großem Cut-in für Teil 2 ---- */
+var upop = null;
+function ultPop(s, col) { upop = { s: s, c: col || 'au', t0: realT, d: 1.5 }; }
+function drawUltPop() {
+  if (!upop) return; var a = realT - upop.t0; if (a >= upop.d || a < 0) { upop = null; return; }
+  var fi = min(1, a / .12), al = min(fi, min(1, (upop.d - a) / .25)), fs = VW < 300 ? 5 : 6;
+  ctx.font = fs + 'px "Press Start 2P", monospace';
+  var tw = ctx.measureText(upop.s).width, bw = round(min(VW - 12, tw + 22)), bh = fs + 12;
+  var x = round(VW / 2 - bw / 2), y = round((TOUCH ? VH * .73 : VH - hudB - 54) + (1 - fi) * 5);
+  ctx.globalAlpha = .9 * al; ctx.fillStyle = '#07031a'; ctx.fillRect(x, y, bw, bh);
+  ctx.globalAlpha = al; ctx.strokeStyle = cstr(upop.c, 1); ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, bw - 1, bh - 1);
+  ctx.globalAlpha = .18 * al; ctx.strokeStyle = '#ffffff'; ctx.strokeRect(x + 2.5, y + 2.5, bw - 5, bh - 5);
+  ctx.globalAlpha = al; txtFit(upop.s, VW / 2, y + bh / 2 + fs / 2, fs, '#eef4ff', 'center', bw - 14);
+  if (floor(realT * 3) % 2) { ctx.fillStyle = cstr(upop.c, 1); ctx.fillRect(x + bw - 7, y + bh - 6, 3, 1); ctx.fillRect(x + bw - 6, y + bh - 5, 1, 1); }
+  ctx.globalAlpha = 1;
+}
+/* ---- Runde 14: Ulti-Haupttreffer – kurzer Hitstop, kräftiger kurzer Blitz, EIN klarer Schockwellen-Ring, tiefer Bass ---- */
+function ultImpact(x, y, R, col, tr) {
+  tr = tr | 0;
+  hitstop = max(hitstop, .065 + .01 * tr); hitstopCd = max(hitstopCd, .2);
+  flashW = max(flashW, .38 + .04 * tr); flashC = max(flashC, .3); flashCK = col;
+  sshock.push({ x: x, y: y, t: 0, d: .55 + .05 * tr, R: R, c: col });
+  part(x, y, 0, 0, .2, 'wh', R * .22, 3);
+  sfx('ultImpact', 1 + tr * .25);
 }
 
 /* ======================= Map-Gimmicks ======================= */
@@ -7441,7 +7911,7 @@ function updateMapGimmick(dt) {
         P.hp = min(ST.maxHp, P.hp + ST.maxHp * .15); G.crBonus += 25;
         for (var g = 0; g < 8; g++) dropGem(U0.x + rr(-20, 20), U0.y + rr(-14, 14), 4);
         ring(U0.x, U0.y, 60, 'cy', .5); ring(U0.x, U0.y, 40, 'mg', .4); burst(U0.x, U0.y, 40, 'cy', 220, .7, 2); flashC = max(flashC, .25); flashCK = 'cy';
-        showAlert(!G.endless && C.n >= 5 ? 'ALLE PLATTEN AUFGELEGT!' : 'PLATTENTELLER ' + C.n + (G.endless ? '' : '/5'), !G.endless && C.n >= 5 ? 'Halte bis 15:00 durch – der Sieg-Finisher wartet!' : 'Gut aufgelegt! +15 % HP', 'ye', 2.4);
+        showAlert(!G.endless && C.n >= 5 ? 'ALLE PLATTEN AUFGELEGT!' : 'PLATTENTELLER ' + C.n + (G.endless ? '' : '/5'), !G.endless && C.n >= 5 ? 'Halte bis ' + fmtT(G.len) + ' durch – der Sieg-Finisher wartet!' : 'Gut aufgelegt! +15 % HP', 'ye', 2.4);
       }
     }
   } else if (mp === 'casino') {
@@ -7518,7 +7988,7 @@ function hudArrow(wx, wy, col, label) { // Randpfeil zu einem Weltpunkt (wie Tru
 }
 function wname(src) {
   if (WEAPONS[src]) return WEAPONS[src].name;
-  return { ulti: 'Ulti', finale: 'Finale', umgebung: 'Umgebung' }[src] || src;
+  return { ulti: 'Ulti', finale: 'Finale', umgebung: 'Umgebung', skill: (skQ() ? skQ().def.name : 'Fähigkeit') + ' (Q)' }[src] || src;
 }
 function drawDpsMeter() {
   var D5 = dpsWin(5), rows = [], s;
@@ -7591,7 +8061,7 @@ function giveBuf(id, dur) {
   G.buf[id] = max(G.buf[id] || 0, G.t) + dur; recalc();
   floatLabel(BUFS[id].n + ' · ' + BUFS[id].d + ' · ' + round(dur) + ' s', BUFS[id].c);
 }
-function runCr() { return max(0, floor(G.kills / 8) + floor(G.t / 60) * 15 + G.bossKills * 120 + G.rbKills * 60 + G.crBonus); }
+function runCr() { return max(0, floor(G.kills / 8) + floor(tS() / 60) * 15 + G.bossKills * 120 + G.rbKills * 60 + G.crBonus); }
 function giveCr(n, x, y) { G.crBonus += n; wText('+' + n + ' CR', x == null ? P.x : x, (y == null ? P.y : y) - 18, '#ffd84a', 1.4); }
 function prizeChest(x, y) { items.push({ k: 'chest', x: x, y: y, ph: 0 }); burst(x, y, 24, 'ye', 120, .6, 2); ring(x, y, 40, 'ye', .5); sfx('chest'); }
 /* ---- Welt-Texte (Mini-Spiel-Wertungen) ---- */
@@ -7669,6 +8139,7 @@ function mgBlocked() { // nicht mitten in Boss-Kämpfe/Finale – wartet aber h�
   if (fin || ult || G.dead) return true;
   if (!G.endless && G.len - G.t < 45) return true;
   if (G.rou && G.rou.spin > 0) return true;
+  if (G.ev && !G.ev.done) return true; // Runde 11: kein Mini-Spiel während eines In-Run-Events
   var bn = G.bossNext, due = bn < BOSS_TIMES.length ? BOSS_TIMES[bn] - G.t : 1e9, late = G.t - G.mg.nextT > 40;
   if (due < 12) return true;
   if (late) return false;
@@ -7790,7 +8261,7 @@ function updateMinigames(dt) {
     } else c.prog = max(0, c.prog - dt * .3);
     if (inn !== c.inG) { c.inG = inn; if (!inn && c.prog > .5 && left > 0) wText('RAUSGESCHUBST!', P.x, P.y - 16, '#ff6b6b', .9); }
     c.spT -= dt;
-    if (c.spT <= 0) { c.spT = 2.6; var ty = G.map === 'airport' ? (G.t > 240 ? 'cyborg' : 'junkie') : pickType(); for (i = 0; i < 4; i++) { var sa = rnd() * TAU, se = spawnEnemy(ty, c.x + cos(sa) * 150, c.y + sin(sa) * 110, hpMul(G.t)); if (se) initMob(se); } }
+    if (c.spT <= 0) { c.spT = 2.6; var ty = G.map === 'airport' ? (tS() > 240 ? 'cyborg' : 'junkie') : pickType(); for (i = 0; i < 4; i++) { var sa = rnd() * TAU, se = spawnEnemy(ty, c.x + cos(sa) * 150, c.y + sin(sa) * 110, hpMul(G.t)); if (se) initMob(se); } }
     if (c.prog >= c.need) { giveBuf('prio', 55); giveCr(45); P.hp = min(ST.maxHp, P.hp + ST.maxHp * .25); mgEnd(c, 2, 'KONTROLLE BESTANDEN!', 'Priority-Pass: +25 % Tempo, +50 % Sammelradius · +25 % HP'); }
     else if (left <= 0) { if (c.prog >= c.need * .6) { giveCr(20); mgEnd(c, 1, 'FAST DURCH …', 'Nachkontrolle erspart: +20 Credits'); } else { mgSpawnRing(G.map === 'airport' ? 'cyborg' : pickType(), 8, 120); mgEnd(c, 0, 'KONTROLLE NICHT BESTANDEN!', 'Der Zoll schickt Verstärkung'); } }
   } else if (c.k === 'duel') {
@@ -8313,7 +8784,7 @@ function tcDown(e) {
   if (!tcActive()) return;
   var x = e.clientX, y = e.clientY, L = tcLayout();
   if (abs(x - (L.px + L.ps / 2)) < L.ps / 2 + 10 && abs(y - (L.py + L.ps / 2)) < L.ps / 2 + 10) { TC.pauseF = .2; tcReset(); pause(); return; }
-  var ski = skTouchHit(x, y); if (ski >= 0) { skCast(ski); return; } // Runde 13: Fähigkeiten-Knöpfe
+  var ski = skTouchHit(x, y); if (ski >= 0) { skCast(ski); return; } // Runde 13/14: Fähigkeiten-Knöpfe (Slot-Index)
   var ux = x - L.ux, uy = y - L.uy;
   if (ux * ux + uy * uy < (L.uR + 14) * (L.uR + 14)) {
     if (G.ult >= 1 && !ult && !fin) { TC.ultF = .25; tryUlt(); } else { TC.noUltF = .35; sfx('click'); }
@@ -8433,7 +8904,7 @@ function drawTouchUI(dt) {
   ctx.fillStyle = rdy ? '#ffe600' : TC.noUltF > 0 ? '#ff5070' : '#e6c8f0'; ctx.fillText('ULTI', ux, uy - (rdy ? 0 : 6));
   if (!rdy) { ctx.font = '8px "Press Start 2P", monospace'; ctx.fillStyle = '#c9a0d8'; ctx.fillText(floor(u * 100) + '%', ux, uy + 9); }
   else { ctx.globalAlpha = pa; ctx.font = '7px "Press Start 2P", monospace'; ctx.fillStyle = '#ffe600'; ctx.fillText('BEREIT!', ux, uy - uR - 10); ctx.globalAlpha = 1; }
-  if (utr && !rdy) { ctx.font = '6px "Press Start 2P", monospace'; ctx.fillStyle = utr === 2 ? '#ffe9a0' : '#d6a8ff'; ctx.fillText(ultTiers()[utr].hud, ux, uy - uR - 9); }
+  if (utr && !rdy) { ctx.font = '5px "Press Start 2P", monospace'; ctx.fillStyle = utr === 2 ? '#ffe9a0' : '#d6a8ff'; ctx.fillText(ultTiers()[utr].hud, ux + 4, uy - uR - 8); } // Runde 14: kleiner, damit der Q-Knopf frei bleibt
   skTouchDraw(L); // Runde 13
   // Pause
   var px = L.px, py = L.py, ps = L.ps;
@@ -8550,13 +9021,16 @@ W.__dbg = {
   chest: function () { if (G) { spawnChest(P.x + 18, P.y); return true; } },
   core: function () { if (G) { items.push({ k: 'core', x: P.x + 18, y: P.y, ph: 0 }); return true; } },
   open: function (kind) { if (G) { G.evoQ.push(kind || 'chest'); return evoCands().map(function (c) { return c.to; }); } },
-  late: function () { if (G && G.t < TRANS_T) W.__dbg.skip(TRANS_T - G.t + .1); return G && G.t; },
+  late: function () { if (G && G.t < transT()) W.__dbg.skip(transT() - G.t + .1); return G && G.t; },
   claim: function (i) { claimEvo(i | 0, true); return !evoOpen; },
   evoState: function () { return { open: evoOpen, choices: evoChoices.map(function (c) { return c.to; }), cands: G ? evoCands().map(function (c) { return c.to; }) : [] }; },
   // ---- Runde 13: Kits, Perks, Fähigkeiten, Aura ----
   kits: function () { return JSON.parse(JSON.stringify(CHAR_KITS)); },
-  skills: function (list) { if (!G) return null; skInit(list || []); return G.sk.map(function (q) { return q.id; }); },
-  cast: function (i) { return skCast(i | 0); },
+  skills: function (list) { if (!G) return null; skInit(list || null); return G.sk.map(function (q) { return q.id + '@' + SKILL_LBL[q.i]; }); }, // Runde 14: [Q, E, Leertaste]
+  cast: function (i) { return skCast(i | 0); }, // Slot 0 = Q, 2 = Dash
+  skLv: function (n) { if (!G) return null; G.skLv = clamp(n | 0, 0, SK_UP.length); return { lv: G.skLv + 1, cd: G.sk.map(function (q) { return +skCdMax(q).toFixed(2); }), dmg: +skDmgK().toFixed(2), area: +skAreaK().toFixed(2) }; },
+  skState: function () { return G && G.sk ? G.sk.map(function (q) { return { id: q.id, slot: SKILL_LBL[q.i], cd: +q.cd.toFixed(2), t: +q.t.toFixed(2), ph: q.st.ph | 0 }; }) : null; },
+  pop: function () { return upop ? upop.s : null; },
   lvAura: function () { return G ? { stage: auraStage(), burst: +auraBurst().toFixed(3), pres: +auraPres().toFixed(2), level: G.level } : null; },
   auraAt: function (ph) { if (!G) return 0; var st = auraStage(), per = max(1.45, 4.4 - .6 * (st - 1)); G.t = per * 50 - 1.7 + (ph || 0); return +auraBurst().toFixed(3); }, // Phase der Blitz-Aura erzwingen (ph in s ab Beginn der Entladung)
   legFx: function (kind, t) { // Legendär-Angriff erzwingen und t Sekunden vorspulen (Screenshots): shadow|storm|circle|iai|wave|beam|rings|sky

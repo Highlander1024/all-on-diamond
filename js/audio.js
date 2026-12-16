@@ -1735,6 +1735,66 @@
         voice({ type: 'sawtooth', f: mf(ST[s2]), det: (s2 % 2 ? 10 : -10), ft: 'lowpass', ff: 3200, ff2: 1100, fg: 0.4, q: 1.5, a: 0.01, h: 0.15, d: 0.35, v: 0.032, t: ts, rv: 0.4 });
       voice({ noise: 1, ft: 'highpass', ff: 5000, a: 0.002, d: 0.7, v: 0.09, t: ts, rv: 0.4 });
       voice({ type: 'square', f: 1800, f2: 300, g: 0.2, ft: 'lowpass', ff: 3000, a: 0.002, d: 0.22, v: 0.025, t: ts + 0.05, rv: 0.3 });
+    },
+    /* ---- Runde 14: aktive Faehigkeiten (Q / Leertaste) + Ulti-Haupttreffer ---- */
+    dash: function () { // Neon-Dash: kurzer, trockener Luftstoss + leiser Elektro-Zipp (nicht laut, wird oft benutzt)
+      if (!thr('dash', 120)) return; var t = ctx.currentTime, r = rnd(0.94, 1.06);
+      voice({ noise: 1, ft: 'bandpass', ff: 900 * r, ff2: 3200 * r, fg: 0.06, q: 1.4, a: 0.012, d: 0.1, v: 0.2, t: t });
+      voice({ noise: 1, ft: 'lowpass', ff: 500, ff2: 160, fg: 0.08, a: 0.004, d: 0.09, v: 0.16, t: t, out: soft });
+      voice({ type: 'sawtooth', f: 420 * r, f2: 1500 * r, g: 0.07, ft: 'lowpass', ff: 2600, q: 3, a: 0.004, d: 0.07, v: 0.035, t: t + 0.01 });
+    },
+    iaido: function (stage) { // Apu Q: 0 = Klinge wird eingesteckt (Klick + Spannung), 1 = blitzschneller Schnitt, 2 = verzoegerter Nachschnitt (tief, wuchtig)
+      var S = Math.max(0, Math.min(2, (+stage) | 0)); if (!thr('iai' + S, 120)) return; var t = ctx.currentTime;
+      if (S === 0) {
+        voice({ type: 'square', f: 1700, f2: 900, g: 0.01, a: 0.0005, d: 0.02, v: 0.06, t: t, out: crunch }); // Tsuba-Klick
+        steel(t + 0.01, rnd(2200, 2500), 0.025, 0.25, 0.3);
+        voice({ noise: 1, ft: 'bandpass', ff: 600, ff2: 2400, fg: 0.13, q: 3, a: 0.12, d: 0.03, v: 0.07, t: t });
+      } else if (S === 1) {
+        swish(t, { r: rnd(0.95, 1.08), lo: 700, pk: 6800, end: 1600, dur: 0.09, pkAt: 0.3, q: 5, v: 0.32, rv: 0.2 });
+        steel(t + 0.006, rnd(2900, 3400), 0.04, 0.45, 0.45);
+      } else {
+        shingAt(t);
+        voice({ type: 'sine', f: 120, f2: 34, g: 0.22, a: 0.002, d: 0.42, v: 0.55, t: t + 0.01, out: soft });
+        voice({ noise: 1, ft: 'lowpass', ff: 1600, ff2: 90, fg: 0.25, a: 0.002, d: 0.3, v: 0.26, t: t + 0.01, out: crunch });
+      }
+    },
+    urekSkill: function (stage) { // Urek Q: 0 = Wellenbrecher-Haltung (Muskeln/Metall spannen sich), 1 = Faust-Stoss mit Druckkegel
+      var S = (+stage) | 0; if (!thr('uq' + S, 150)) return; var t = ctx.currentTime;
+      if (!S) {
+        voice({ type: 'sine', f: 70, f2: 105, g: 0.16, a: 0.02, h: 0.06, d: 0.12, v: 0.4, t: t, out: soft });
+        voice({ noise: 1, ft: 'bandpass', ff: 260, ff2: 900, fg: 0.15, q: 2, a: 0.1, d: 0.06, v: 0.12, t: t });
+        if (!lowPower) metal(t + 0.02, rnd(180, 210), 0.04, 0.35, 0.3);
+        return;
+      }
+      jabAt(t, rnd(0.85, 0.95), 0.22);
+      var h = t + 0.035;
+      punchAt(h, 1.05, true, rnd(0.9, 1.0));
+      voice({ type: 'sine', f: 95, f2: 30, g: 0.3, a: 0.003, d: 0.55, v: 0.75, t: h, out: soft });                        // tiefer Wumm
+      voice({ noise: 1, ft: 'lowpass', ff: 900, ff2: 70, fg: 0.35, a: 0.003, d: 0.45, v: 0.4, t: h, out: crunch });        // Druckwelle
+      voice({ type: 'sawtooth', f: 62, f2: 26, g: 0.4, det: -12, ft: 'lowpass', ff: 900, ff2: 80, fg: 0.4, q: 2, a: 0.003, d: 0.45, v: 0.2, t: h, out: evil });
+    },
+    kyraSkill: function (stage) { // Kyra Q: 0 = Absprung (Hammer-Wusch), 1 = Landung: Hammer-Smash mit Strom-Knall und Geroell
+      var S = (+stage) | 0; if (!thr('kq' + S, 150)) return; var t = ctx.currentTime;
+      if (!S) {
+        voice({ noise: 1, ft: 'bandpass', ff: 240, q: 1.2, a: 0.08, d: 0.16, v: 0.16, t: t,
+          ffm: function (fp, t0) { fp.exponentialRampToValueAtTime(900, t0 + 0.12); fp.exponentialRampToValueAtTime(260, t0 + 0.26); } });
+        voice({ type: 'sine', f: 60, f2: 90, g: 0.2, a: 0.05, d: 0.15, v: 0.18, t: t, out: soft });
+        return;
+      }
+      voice({ type: 'sine', f: 130, f2: 30, g: 0.28, a: 0.002, d: 0.6, v: 0.85, t: t, out: soft });
+      voice({ type: 'sine', f: 52, f2: 22, g: 0.8, a: 0.006, d: 0.9, v: 0.45, t: t });
+      voice({ noise: 1, ft: 'lowpass', ff: 1700, ff2: 70, fg: 0.4, a: 0.002, d: 0.45, v: 0.42, t: t, out: crunch });
+      zapAt(t + 0.005, 0.1, rnd(-0.3, 0.3));
+      for (var k = 0; k < (lowPower ? 3 : 8); k++)
+        voice({ noise: 1, ft: 'bandpass', ff: rnd(600, 2600), q: rnd(2, 5), a: 0.0006, d: rnd(0.01, 0.025), v: rnd(0.04, 0.09), t: t + 0.06 + Math.pow(Math.random(), 1.4) * 0.5, pan: rnd(-0.7, 0.7) });
+    },
+    ultImpact: function (k) { // Ulti-Haupttreffer: sehr tiefer Bass-Schlag (Sub-Drop) + trockener Transient, kein Hall-Brei
+      if (!thr('uImp', 250)) return; var t = ctx.currentTime, w = Math.max(1, Math.min(1.6, +k || 1));
+      voice({ noise: 1, ft: 'highpass', ff: 1800, a: 0.0004, d: 0.025, v: 0.3, t: t });                                       // Transient
+      voice({ type: 'sine', f: 78, f2: 24, g: 0.7, a: 0.003, h: 0.06, d: 1.1 * w, v: 0.95, t: t, out: soft });                 // Sub-Drop
+      voice({ type: 'sine', f: 41, f2: 19, g: 1.2, a: 0.01, h: 0.1, d: 1.4 * w, v: 0.6, t: t + 0.01 });                         // Tiefbass
+      voice({ type: 'triangle', f: 160, f2: 45, g: 0.12, a: 0.002, d: 0.22, v: 0.4, t: t, out: crunch });                       // Koerper
+      voice({ noise: 1, ft: 'lowpass', ff: 420, ff2: 50, fg: 0.6, q: 0.7, a: 0.01, h: 0.08, d: 0.8, v: 0.4, t: t + 0.01, out: soft }); // Druckwelle
     }
   };
 
