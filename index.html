@@ -540,6 +540,80 @@ body.mob #scr-level.dim{background:rgba(3,1,10,.9)}
 .skinrow .skarr:hover,.skinrow .skarr:focus-visible{background:rgba(255,194,26,.25);outline:none}
 .skinrow .sknm em{font-style:normal;color:#9a8a5a;font-size:10px}
 .skinrow .sknm.dim{color:#8a8a9a;font-size:11px}
+/* ---- Runde 15: ARCANA-Karten, rote Waffe aus Boss-Truhe, Online-Bestenliste ---- */
+#scr-arc{overflow:hidden;gap:14px}
+#scr-arc::before{content:"";position:absolute;left:50%;top:44%;width:760px;height:760px;margin:-380px 0 0 -380px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(180,90,255,.28),rgba(255,43,214,.10) 40%,rgba(0,0,0,0) 68%);animation:arcpulse 3s ease-in-out infinite}
+@keyframes arcpulse{0%,100%{opacity:.7;transform:scale(1)}50%{opacity:1;transform:scale(1.06)}}
+#scr-arc .arc-title{position:relative;font-size:34px;letter-spacing:10px;color:#fff;text-shadow:0 0 6px #b45aff,0 0 18px #b45aff,0 0 40px rgba(255,43,214,.7);animation:titlein .5s cubic-bezier(.2,1.6,.4,1) backwards}
+#scr-arc .arc-sub{position:relative;font-family:"Press Start 2P";font-size:10px;color:#d8c8ff;text-align:center;line-height:1.6}
+.arc-deck{position:relative;display:flex;gap:14px;justify-content:center;perspective:900px}
+.arcc{position:relative;width:124px;height:204px;padding:0;border:0;background:none;cursor:pointer;animation:arcin .45s cubic-bezier(.2,1.4,.4,1) backwards}
+.arcc:nth-child(2){animation-delay:.07s}.arcc:nth-child(3){animation-delay:.14s}.arcc:nth-child(4){animation-delay:.21s}.arcc:nth-child(5){animation-delay:.28s}
+@keyframes arcin{from{opacity:0;transform:translateY(-40px) rotate(-8deg) scale(.8)}to{opacity:1;transform:none}}
+.arcc-in{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.3,1.3,.5,1)}
+.arcc.flip .arcc-in{transform:rotateY(180deg)}
+.arcc-b,.arcc-f{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:2px solid #b45aff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden}
+.arcc-b{background:repeating-linear-gradient(45deg,rgba(180,90,255,.16) 0 4px,rgba(0,0,0,0) 4px 10px),repeating-linear-gradient(-45deg,rgba(0,240,255,.10) 0 4px,rgba(0,0,0,0) 4px 10px),linear-gradient(180deg,#1a0830,#07030f);box-shadow:0 0 14px rgba(180,90,255,.55),inset 0 0 0 4px #07030f,inset 0 0 0 5px rgba(255,43,214,.6)}
+.arcc-b::before{content:"";width:46px;height:46px;border:2px solid #ff2bd6;transform:rotate(45deg);box-shadow:0 0 12px #ff2bd6,inset 0 0 12px rgba(255,43,214,.6)}
+.arcc-b::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#00f0ff;box-shadow:0 0 12px #00f0ff,0 0 26px #00f0ff}
+.arcc:hover .arcc-b,.arcc:focus-visible .arcc-b{border-color:#ffe600;box-shadow:0 0 22px rgba(255,230,0,.6),inset 0 0 0 4px #07030f,inset 0 0 0 5px rgba(255,230,0,.7)}
+.arcc:hover:not(.flip),.arcc:focus-visible:not(.flip){transform:translateY(-6px)}
+.arcc{transition:transform .15s,opacity .3s}
+.arcc-f{transform:rotateY(180deg);background:linear-gradient(180deg,#2a0d48,#0a0418 70%);box-shadow:0 0 22px rgba(180,90,255,.8);padding:8px 6px;color:#fff;font-family:"Silkscreen"}
+.arcc-f .ar{font-family:"Press Start 2P";font-size:10px;color:#ffe600;text-shadow:0 0 6px #ffc21a}
+.arcc-f .ag{font-size:42px;line-height:1;color:#fff;text-shadow:0 0 10px #ff2bd6,0 0 24px #b45aff}
+.arcc-f .an{font-family:"Press Start 2P";font-size:8px;line-height:1.5;color:#e8d8ff;text-align:center}
+.arcc-f .ab{font-size:11px;color:#6dff9a;text-align:center;line-height:1.3}
+.arcc-f .ac{font-size:11px;color:#ff6b8a;text-align:center;line-height:1.3}
+.arcc.sel{z-index:2}
+.arcc.sel .arcc-f{border-color:#ffe600;box-shadow:0 0 28px rgba(255,230,0,.8),0 0 60px rgba(180,90,255,.7)}
+.arcc.sel.flip{transform:translateY(-10px) scale(1.08)}
+.arcc.dim{opacity:.42;cursor:default}
+.arcc.dim .arcc-f{border-color:#5a3a80;box-shadow:none}
+.arcc.flip{cursor:default}
+.arc-detail{position:relative;min-width:min(460px,92vw);max-width:92vw;padding:12px 16px;border:2px solid #b45aff;background:rgba(14,4,28,.92);box-shadow:0 0 18px rgba(180,90,255,.5);text-align:center;animation:fadeup .35s ease-out backwards}
+.arc-detail .dn{font-family:"Press Start 2P";font-size:14px;color:#fff;text-shadow:0 0 8px #b45aff;margin-bottom:10px;line-height:1.5}
+.arc-detail .dl{font-size:16px;line-height:1.5}
+.arc-detail .dl b{font-family:"Press Start 2P";font-size:10px;margin-right:8px}
+.arc-detail .db{color:#6dff9a}.arc-detail .dc{color:#ff6b8a}
+.arc-detail .dq{font-size:12px;color:#a9a0c8;margin-top:8px}
+.arc-act{position:relative}
+.arclist{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:min(720px,94vw);margin:8px auto 0}
+.arclist .arcl-h{width:100%;text-align:center;font-family:"Press Start 2P";font-size:10px;color:#d6b8ff;text-shadow:0 0 6px #b45aff}
+.arcchip{display:inline-flex;flex-direction:column;gap:2px;padding:5px 8px;border:1px solid rgba(180,90,255,.7);background:rgba(30,8,50,.7);font-size:12px;color:#e8d8ff;text-align:left}
+.arcchip b{font-family:"Press Start 2P";font-size:8px;color:#ffe600}
+.arcchip em{font-style:normal;font-size:11px}.arcchip .p{color:#6dff9a}.arcchip .m{color:#ff6b8a}
+.evdecl{font-size:11px;padding:12px 16px;align-self:center}
+.lbtabs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:8px}
+.lbtabs button{font-size:9px;padding:8px 10px;min-height:36px}
+.lbtabs button.on{background:rgba(255,230,0,.18);border-color:var(--ye);color:var(--ye);box-shadow:0 0 10px rgba(255,230,0,.4)}
+.lbmodes{display:flex;gap:6px;justify-content:center;margin-bottom:10px}
+.lbmodes button{font-size:9px;padding:7px 12px;min-height:34px}
+.lbmodes button.on{background:rgba(0,240,255,.16);border-color:var(--cy);color:var(--cy)}
+td.lbd,th.lbd{color:#89a;font-size:12px;white-space:nowrap}
+td.lbc{font-size:12px;color:#bde}
+.lbsub{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;font-size:13px;color:#cde}
+.lbsub input{font-family:"Press Start 2P";font-size:11px;padding:8px;min-height:40px;width:190px;background:#0a0618;color:var(--ye);border:2px solid var(--mg);outline:none}
+.lbsub button{font-size:9px;padding:10px 12px}
+.lbsub .lbst{width:100%;text-align:center;font-size:12px;color:#89a}
+@media (max-width:640px){
+  #scr-arc .arc-title{font-size:22px;letter-spacing:6px}
+  .arc-deck{gap:6px}
+  .arcc{width:64px;height:110px}
+  .arcc-b::before{width:24px;height:24px}
+  .arcc-b::after{width:8px;height:8px;margin:-4px 0 0 -4px}
+  .arcc-f{gap:3px;padding:4px 2px}
+  .arcc-f .ag{font-size:26px}
+  .arcc-f .ar{font-size:8px}
+  .arcc-f .an,.arcc-f .ab,.arcc-f .ac{display:none}
+  .arc-detail .dn{font-size:11px}
+  .arc-detail .dl{font-size:14px}
+  .lbtabs button{font-size:8px;padding:7px 7px}
+  #boardlist table{font-size:12px}
+  #boardlist th{font-size:8px;padding:6px 3px}
+  #boardlist td{padding:6px 3px}
+}
+@media (prefers-reduced-motion:reduce){.arcc,.arcc-in,#scr-arc::before,#scr-arc .arc-title,.arc-detail{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -615,7 +689,7 @@ body.mob #scr-level.dim{background:rgba(3,1,10,.9)}
   <section id="scr-board" class="screen dim">
     <h2 class="glow-y">BESTENLISTE</h2>
     <div class="panel"><div id="boardlist"></div>
-      <div class="note">Lokal gespeichert – gemeinsame Online-Bestenliste folgt.</div></div>
+      <div class="note" id="boardnote">Lokal gespeichert.</div></div>
     <button data-act="main">Zurück</button>
   </section>
 
@@ -624,7 +698,7 @@ body.mob #scr-level.dim{background:rgba(3,1,10,.9)}
     <div class="panel">
       <div class="opt"><label for="o-mus">Musik</label><input id="o-mus" type="range" min="0" max="100" step="1"></div>
       <div class="opt"><label for="o-sfx">Effekte</label><input id="o-sfx" type="range" min="0" max="100" step="1"></div>
-      <div class="opt"><label for="o-name">Spielername</label><input id="o-name" type="text" maxlength="14" autocomplete="off" spellcheck="false"></div>
+      <div class="opt"><label for="o-name">Spielername</label><input id="o-name" type="text" maxlength="16" autocomplete="off" spellcheck="false"></div>
       <div class="opt"><label>Anzeige</label><button type="button" class="optbtn" data-act="dps">DPS-Anzeige: AUS (T)</button></div>
       <div class="opt"><label>Zahlen</label><button type="button" class="optbtn" data-act="nums">Schadenszahlen: An</button></div>
       <div class="opt"><label>Steuerung</label><button type="button" class="optbtn" data-act="ctrl">Steuerung: Auto</button></div>
@@ -674,11 +748,27 @@ body.mob #scr-level.dim{background:rgba(3,1,10,.9)}
     </div>
   </section>
 
+  <section id="scr-arc" class="screen dim arc">
+    <h2 class="arc-title">ARCANA</h2>
+    <div class="arc-sub" id="arc-sub">Ziehe eine Karte · jeder Segen hat seinen Preis</div>
+    <div class="arc-deck" id="arc-deck"></div>
+    <div class="arc-detail" id="arc-detail" hidden></div>
+    <div class="row arc-act" id="arc-act" hidden>
+      <button type="button" class="primary" id="arc-take">Annehmen</button>
+      <button type="button" class="mg" id="arc-drop">Verwerfen · +100 CR</button>
+    </div>
+    <div class="hintw">
+      <div class="hint desk-only" id="arc-hint">Wähle mit Klick oder Taste 1–5</div>
+      <div class="hint touch-only">Tippe auf eine Karte</div>
+    </div>
+  </section>
+
   <section id="scr-end" class="screen dim">
     <div id="endtitle" class="big"></div>
     <div id="endsub" class="px small"></div>
     <div class="panel"><div class="stats" id="endstats"></div></div>
     <div id="endgear"></div>
+    <div id="lbsubmit" class="lbsub" hidden></div>
     <div class="row">
       <button class="primary" data-act="again">Nochmal</button>
       <button data-act="main">Hauptmenü</button>
@@ -689,6 +779,8 @@ body.mob #scr-level.dim{background:rgba(3,1,10,.9)}
 <div id="scan"></div>
 <script src="js/audio.js"></script>
 <script src="js/sprites.js"></script>
+<script src="js/config.js"></script>
+<script src="js/leaderboard.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

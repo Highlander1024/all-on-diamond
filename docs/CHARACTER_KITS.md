@@ -5,9 +5,9 @@ Werte (HP, Tempo, Krit …) bleiben in `CHARS`; das Kit beschreibt Ausrüstung u
 
 ```js
 var CHAR_KITS = {
-  apu:  { weapon: 'katana', perk: 'rabe',   legendary: 'kuro',   ult: 'Neon-Iaido',        aura: ['cy', 'mg'], skills: ['iaido', null, 'dash'] },
+  apu:  { weapon: 'katana', perk: 'rabe',   legendary: 'kuro',   ult: 'Neon-Iaido',        aura: ['cy', 'mg'], skills: ['sturm', null, 'dash'] },
   urek: { weapon: 'fist',   perk: 'leucht', legendary: 'flut',   ult: 'Leuchtturm-Sturz',  aura: ['au', 'wh'], skills: ['brecher', null, 'dash'] },
-  kyra: { weapon: 'hammer', perk: 'kampf',  legendary: 'himmel', ult: "Kyra's Karatekick", aura: ['ic', 'eb'], skills: ['sprung', null, 'dash'] }
+  kyra: { weapon: 'hammer', perk: 'kampf',  legendary: 'himmel', ult: "Kyra's Karatekick", aura: ['ic', 'eb'], skills: ['eiszeit', null, 'dash'] }
 };
 ```
 
@@ -67,9 +67,9 @@ diese Dialoge fangen die Tasten ab, bevor Dash/Ulti greifen. Mobil liegen DASH (
 | Slot | ID | Name | Abklingzeit | Wirkung (Schaden = `(Basis + k·Level) × Q-Upgrades × ST.dmg`) |
 |---|---|---|---|---|
 | Leertaste (alle) | `dash` | **Neon-Dash** | 3 s (fest) | 76 px Sprint in 0,14 s in Laufrichtung (steht man: Ziel-/Cursorrichtung), 0,25 s unverwundbar, Nachbilder + Leuchtspur, leiser Luftstoß. |
-| Q · Apu | `iaido` | **Iaido-Schnitt** | 8 s | 0,14 s Einstecken (Ziellinie), dann Blitzschnitt bis 130 px Richtung Cursor (Apu gleitet mit, 0,3 s unverwundbar): (60 + 6·Lv) × 0,55. 0,32 s später reißt die Linie auf: (60 + 6·Lv) × 1,5, 0,35 s Betäubung, Hitstop 50 ms. |
-| Q · Urek | `brecher` | **Brandungsbrecher** | 9 s | Wellenbrecher-Haltung: 3 s −40 % erlittener Schaden (`G.skDR`, in `hurt()`), nach 0,16 s Faust-Stoß mit Druckkegel (118 px, ±0,52 rad): (85 + 9·Lv) × 1,6 → 1,1 nach außen, Nahbereich 30 px rundum × 0,7, Rückstoß, 0,4 s Betäubung. |
-| Q · Kyra | `sprung` | **Donnersprung** | 8 s | Sprung bis 105 px Richtung Cursor (0,34 s, unverwundbar, `P.skLift`), Hammer-Smash bei der Landung: Radius 64 px, (70 + 8·Lv) × 1,4 mit Abfall, 0,9 s Betäubung; ab Q-Stufe 3 zusätzlich ein Blitz. |
+| Q · Apu | `sturm` | **Sturmklinge** | 9 s (erst nach Stufe 3) | Drei Nutzungen ohne Abklingzeit, Fenster 4 s je Stufe (`SK_STURM_WIN`; verfällt es, startet die Abklingzeit). **1** Dash-Schnitt bis 125 px Richtung Cursor (0,12 s, 0,3 s unverwundbar, Nachbilder): (60 + 6·Lv) × 0,95 auf der Linie. **2** 360°-Kreisschnitt (62 px): × 1,05, Rückstoß, 0,3 s Betäubung. **3** Neon-Wirbelsturm (Radius 36 px, 1,7 s, wandert Richtung Cursor): saugt Gegner an, hebt bis zu 14 kleine Gegner hoch (`e.hz`, kreisen im Trichter, betäubt), Treffer alle 0,15 s × 0,27, Schlussexplosion × 1,15 (1,6 R). HUD: Pips 1/2/3 + Fenster-Leiste unter dem Slot, mobil Punkte + Ring + „2/3". Mehrstufig über `S.hold = true` in `cast()` (keine Abklingzeit setzen). Sounds `sturm` 0–4. |
+| Q · Urek | `brecher` | **Bruchpunkt** | 9 s | Faust in den Boden: 2,5 s −40 % erlittener Schaden (`G.skDR`, in `hurt()`), 0,24 s Telegraph (Risse, Zielkreis), dann violette Kreis-Detonation (74 px × Fläche): (95 + 10·Lv) × 1,9 → 1,0 nach außen, Rückstoß, 0,6 s Betäubung; danach Energiering (0,5 → 1,6 R in 0,55 s) × 0,45 auf jeden Gegner einmal. |
+| Q · Kyra | `eiszeit` | **Eiszeit** | 8 s | Frostwelle in einem geraden Korridor Richtung Cursor (240 × 60 px, × Fläche; Front läuft in 0,42 s durch): (70 + 8·Lv) × 1,7, 0,9 s eingefroren (`e.ice`, Eisblock-Overlay), lange verlangsamt; Eiskristalle, Schneesturm-Schlieren, kalte Aura (Kristalle gedeckelt, `QG`). **Glut & Frost** (`G.ezC`): Kills laden ≈ doppelt so schnell wie die Ulti (`EZ_KILL` 2,2 × `ultFill()`), +2 %/s, jede normale Eiszeit +10 % → etwa halbe Ulti-Ladezeit. Voll: nächste Q = Eis-Welle (300 × 72 px) + 0,55 s später Lava-Welle im selben Korridor, Schaden wie Karatekick-Basis `(380 + 30·Lv) × Ulti-Stufe` × 1,3 (Eis) bzw. × 1,9 (Lava), `SRC = 'ulti'`, Boss-Bonus 10 % + 15 % Max-HP (Eliten anteilig wie Ulti, Prime-Sperre beachtet). HUD: Leiste über den Slots (eisblau, voll pulsierend Eis/Glut), mobil Ring um Q + „GLUT+FROST". Sounds `eiszeit` 0 (Knacken + Wind) / 1 (Grollen + Zischen) / 2 (bereit). |
 
 **Q-Upgrades:** Level-up-Karte „FÄHIGKEIT · Q" (Typ `t: 's'`, ab Level 3, Gewicht 1,5) in 4 Stufen (`SK_UP`, Stufe 2–5):
 +30 % Schaden → −15 % Abklingzeit → +25 % Fläche & +15 % Schaden → Meisterschaft (+40 % Schaden, −10 % Abklingzeit, +10 % Fläche).
@@ -91,12 +91,13 @@ SKILLS.wirbel = {
   draw: function (S) { /* optional, Lichtpass (additiv, Weltkoordinaten) */ },
   dark: function (S) { /* optional, normaler Pass */ }
 };
-CHAR_KITS.apu.skills = ['iaido', 'wirbel', 'dash']; // E-Slot belegen
+CHAR_KITS.apu.skills = ['sturm', 'wirbel', 'dash']; // E-Slot belegen
 ```
 
 Slot-Zustand `S`: `{ id, def, i (0 = Q, 1 = E, 2 = Leertaste), cd, t, st }` – `t` = Sekunden seit dem Auslösen (−1 = nie), `st` = freier Speicher.
 Laufzeit: `skInit()` (bei Laufstart), `skCast(slot)`, `skSlot(slot)`, `skUpdate(dt)` (nach den Waffen, stellt `SRC` wieder her), `skDraw(dark)`.
 Hilfen: `skSeg(ax, ay, bx, by, w, fn)` (Gegner auf einer Linie), `skAimPt(D, out)` (Cursor / Touch-Auto-Ziel), `skBase(b, k)`.
+Optional: `hud(S, x, y, touch, B)` zeichnet Zusatz-Anzeigen am Slot (Desktop: Slot-Ecke, mobil: Knopf `B`).
 Fähigkeiten werden während Ulti, Finisher, Hitstop, Pause, Level-up und Tod nicht ausgelöst. `P.skI` unterdrückt das Treffer-Blinken während Dash/Sprung.
 
 **Anzeige:** Desktop-Slots rechts neben der Ulti-Leiste (`skHUD`: Icon, Taste `Q`/`SPC`, Abdeckung + Sekunden, `+n` = Q-Stufe), links an der
@@ -116,10 +117,10 @@ Ulti-Leiste ein kleines `R`. Mobil: `skTouchDraw` (Icon, Beschriftung Q/DASH, Ab
 ## Rollen
 
 Apu 130 HP · Rüstung 0 · Schaden ×1,0 (Krit/Mobilität) · Urek **Hyper-DPS-Offtank** 160 HP · Rüstung 1 · Schaden ×1,3 · Faust-Lebensraub
-wie Katana (1/70) + Brandungsbrecher (−40 % Schaden) · Kyra 140 HP · Rüstung 1 · Schaden ×1,1.
+wie Katana (1/70) + Bruchpunkt (−40 % Schaden) · Kyra 140 HP · Rüstung 1 · Schaden ×1,1.
 
 ## Debug (`window.__dbg`)
-`kits()`, `skills(['iaido', null, 'dash'])` (Slots setzen, ohne Argument = Kit), `cast(slot)`, `skLv(n)` (Q-Stufe 0–4), `skState()`, `pop()` (aktuelles Ulti-Pop-up), `legend()` (Voraussetzungen der eigenen
+`kits()`, `skills(['sturm', null, 'dash'])` (Slots setzen, ohne Argument = Kit), `cast(slot)`, `skSt()` (Q-Zustand: Sturmklinge-Stufe/Fenster/Wirbel, Eiszeit-Ladung/Wellen, eingefrorene/angehobene Gegner), `ezC(v)` (Glut-&-Frost-Ladung setzen), `hammer('gsmash')`, `skLv(n)` (Q-Stufe 0–4), `skState()`, `pop()` (aktuelles Ulti-Pop-up), `legend()` (Voraussetzungen der eigenen
 Legendär-Evolution herstellen), `legFx('shadow'|'storm'|'circle'|'iai'|'wave'|'beam'|'rings'|'sky', t)`,
 `offer(['p:rabe','w:katana','p:ueber'])` (Level-up mit festen Karten), `lvAura()` / `auraAt(ph)` (Phase der Blitz-Aura erzwingen).
 
@@ -127,3 +128,8 @@ Legendär-Evolution herstellen), `legFx('shadow'|'storm'|'circle'|'iai'|'wave'|'
 Blitz-Aura ab Lv 40 in Phasen (`auraBurst()`): Pause 4,4 s → 1,45 s, Entladung 0,3–0,55 s, 2–6 dünne Blitze, Helligkeit
 steigt mit `auraStage()`; ab Lv 70 ein kleiner Nachschlag. Dauerhaft nur die Präsenz (`auraPres()`): Randlicht in
 Kit-Farben, Bodenschein, Idle-Energie (Apu Neon-Federn, Urek Gravitations-Ring, Kyra Statik). Rate/Anzahl folgen `QP`/`QG`.
+
+## Runde 15: Waffen- und Design-Änderungen
+- **Aufgewertete Katana** (Mondsichel/Kurohane, nicht Rache): Der normale Hieb und sein Nachschlag werden zur schnellen **1-2-3-Kombo** (`katCombo`/`katCut`). Es sind drei Schnitte nach 0 / 0,07 / 0,15 s in wechselnden Winkeln (−0,34 / +0,34 / 0 rad, Bogen 1,6 / 1,6 / 2,6). Der dritte ist größer (Reichweite ×1,18). Schaden 0,55 + 0,55 + 0,75 = 1,85× (vorher 1 + 0,85). Jeder Schnitt hat eine scharfe Schnittsehne, und `katCut` klingt hell mit steigender Tonhöhe. Wirbel-Züge und Spezialzüge bleiben unverändert.
+- **Kampfhammer:** Reichweite +30 % (`HAM_RK`). **Himmelsbrecher:** Schaden ×1,45 → ×1,65 (`HIM_DK`). Smash und Sweep werden zum **Überkopf-Schmetterschlag** `gsmash`: Der Hammer geht hoch über den Kopf und schlägt dann ein. Danach folgen Lichtsäule und Eis-Schockwelle mit Kristallzacken. Der Treffer hat 34 px × 1,3 Radius, ×1,2 Schaden und 0,35 s Betäubung, das Nachbeben 1,9 R und ×0,55. Spin und Erdbeben bleiben gleich.
+- **Kyra als Eiskönigin:** Über dem Kopf schwebt eine Eiskrone (`crownSpr`, wippt, Glitzer im Lichtpass). Dazu kommen leichte Frostpartikel, ein Haargummi aus Eiskristall, ein kurzer Frost-Umhang und eine Schneeflocke auf dem Top (sprites.js). Die Krone wird im `dark`-Hook der Eiszeit gezeichnet.

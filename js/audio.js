@@ -39,6 +39,7 @@
      src = laufende SFX-Quellknoten. Ueber Budget werden neue niedrig priorisierte SFX (Treffer, Schwuenge ...) verworfen.
      VK = Pegelfaktor des gerade erzeugten Ereignisses, RED = Umleitung auf den Treffer-Bus (weichere Hoehen). */
   var lowPower = false, evN = 0, srcN = 0, curEv = null, VK = 1, RED = null;
+  var bgBus = null, BGM = 0; // Hintergrund-Waffen (nicht charaktergebunden): leiser + Tiefpass (AUD.sfxBg)
   function maxEv() { return lowPower ? 14 : 24; }
   function maxSrc() { return lowPower ? 110 : 220; }
 
@@ -103,6 +104,7 @@
         g.connect(pn); g = pn;
       }
       var o = p.out || sfxIn;
+      if (BGM && bgBus && (o === sfxIn || o === hitBus)) o = bgBus;
       g.connect(RED ? RED(o) : o);
       if (p.rv && !(lowPower && curEv && p.rv < 0.3)) { var s = ctx.createGain(); s.gain.value = p.rv; g.connect(s); s.connect(p.rb || sfxRev); nodes.push(s); }
       if (p.dl) { var s2 = ctx.createGain(); s2.gain.value = p.dl; g.connect(s2); s2.connect(dlyIn); nodes.push(s2); }
@@ -163,6 +165,10 @@
     var hLP = ctx.createBiquadFilter(); hLP.type = 'lowpass'; hLP.frequency.value = 9000; hLP.Q.value = 0.5;
     hitBus.connect(hSh); hSh.connect(hLP); hLP.connect(sfxIn);
     hitRev = ctx.createGain(); hitRev.gain.value = 0.72; hitRev.connect(sfxRev);
+    // Hintergrund-Bus fuer nicht charaktergebundene Waffen: dunkler (Tiefpass ~2,4 kHz), Hoehen weich – sitzt hinter Charakter-Waffen
+    bgBus = ctx.createGain(); bgBus.gain.value = 1;
+    var bgLP = ctx.createBiquadFilter(); bgLP.type = 'lowpass'; bgLP.frequency.value = 2400; bgLP.Q.value = 0.5;
+    bgBus.connect(bgLP); bgLP.connect(sfxIn);
     hCrunch = ctx.createWaveShaper(); hCrunch.curve = crunch.curve; hCrunch.oversample = '2x';
     var hcg = ctx.createGain(); hcg.gain.value = 0.55; hCrunch.connect(hcg); hcg.connect(hitBus);
     hSoft = ctx.createWaveShaper(); hSoft.curve = soft.curve;
@@ -1758,20 +1764,27 @@
         voice({ noise: 1, ft: 'lowpass', ff: 1600, ff2: 90, fg: 0.25, a: 0.002, d: 0.3, v: 0.26, t: t + 0.01, out: crunch });
       }
     },
-    urekSkill: function (stage) { // Urek Q: 0 = Wellenbrecher-Haltung (Muskeln/Metall spannen sich), 1 = Faust-Stoss mit Druckkegel
+    urekSkill: function (stage) { // Urek Q „Bruchpunkt": 0 = Ausholen (tiefes Ansaugen), 1 = Faust in den Boden (verzerrter Bass-Einschlag), 2 = nachhallender Energiering
       var S = (+stage) | 0; if (!thr('uq' + S, 150)) return; var t = ctx.currentTime;
-      if (!S) {
-        voice({ type: 'sine', f: 70, f2: 105, g: 0.16, a: 0.02, h: 0.06, d: 0.12, v: 0.4, t: t, out: soft });
-        voice({ noise: 1, ft: 'bandpass', ff: 260, ff2: 900, fg: 0.15, q: 2, a: 0.1, d: 0.06, v: 0.12, t: t });
-        if (!lowPower) metal(t + 0.02, rnd(180, 210), 0.04, 0.35, 0.3);
+      if (S === 0) {
+        voice({ type: 'sawtooth', f: 40, f2: 78, g: 0.22, det: 9, ft: 'lowpass', ff: 160, ff2: 700, fg: 0.22, q: 4, a: 0.18, d: 0.05, v: 0.2, t: t, out: evil }); // tiefes Ansaugen
+        voice({ type: 'sine', f: 48, f2: 70, g: 0.22, a: 0.16, d: 0.08, v: 0.35, t: t, out: soft });
+        voice({ noise: 1, ft: 'bandpass', ff: 180, ff2: 1200, fg: 0.22, q: 3, a: 0.2, d: 0.03, v: 0.08, t: t });
         return;
       }
-      jabAt(t, rnd(0.85, 0.95), 0.22);
-      var h = t + 0.035;
-      punchAt(h, 1.05, true, rnd(0.9, 1.0));
-      voice({ type: 'sine', f: 95, f2: 30, g: 0.3, a: 0.003, d: 0.55, v: 0.75, t: h, out: soft });                        // tiefer Wumm
-      voice({ noise: 1, ft: 'lowpass', ff: 900, ff2: 70, fg: 0.35, a: 0.003, d: 0.45, v: 0.4, t: h, out: crunch });        // Druckwelle
-      voice({ type: 'sawtooth', f: 62, f2: 26, g: 0.4, det: -12, ft: 'lowpass', ff: 900, ff2: 80, fg: 0.4, q: 2, a: 0.003, d: 0.45, v: 0.2, t: h, out: evil });
+      if (S === 2) { // Energiering: dunkles, wanderndes Wummern + leiser Phaser-Schimmer
+        voice({ type: 'sine', f: 62, f2: 34, g: 0.5, a: 0.01, d: 0.6, v: 0.4, t: t, out: soft });
+        voice({ type: 'sawtooth', f: 110, f2: 55, g: 0.5, det: 14, ft: 'bandpass', ff: 420, ff2: 160, fg: 0.5, q: 6, a: 0.02, d: 0.5, v: 0.08, t: t, rv: 0.25 });
+        if (!lowPower) voice({ type: 'triangle', f: 880, f2: 330, g: 0.4, a: 0.01, d: 0.4, v: 0.025, t: t, rv: 0.4 });
+        return;
+      }
+      voice({ noise: 1, ft: 'highpass', ff: 1400, a: 0.0004, d: 0.03, v: 0.32, t: t });                                     // Knochen-Transient
+      voice({ type: 'sine', f: 120, f2: 22, g: 0.45, a: 0.002, h: 0.05, d: 1.1, v: 1.0, t: t, out: soft });                 // Sub-Drop
+      voice({ type: 'sawtooth', f: 55, f2: 24, g: 0.7, det: -14, ft: 'lowpass', ff: 1400, ff2: 70, fg: 0.6, q: 3, a: 0.003, d: 0.8, v: 0.4, t: t, out: evil }); // verzerrter Bass
+      voice({ type: 'square', f: 41, f2: 27, g: 0.5, det: 11, ft: 'lowpass', ff: 600, ff2: 60, fg: 0.5, a: 0.004, d: 0.6, v: 0.16, t: t, out: crunch });
+      voice({ noise: 1, ft: 'lowpass', ff: 2000, ff2: 60, fg: 0.5, q: 0.8, a: 0.002, d: 0.7, v: 0.45, t: t + 0.005, out: crunch }); // Druckwelle/Geroell
+      for (var k = 0; k < (lowPower ? 3 : 7); k++)
+        voice({ noise: 1, ft: 'bandpass', ff: rnd(300, 1800), q: rnd(2, 5), a: 0.0006, d: rnd(0.012, 0.03), v: rnd(0.04, 0.08), t: t + 0.05 + Math.pow(Math.random(), 1.5) * 0.45, pan: rnd(-0.7, 0.7) });
     },
     kyraSkill: function (stage) { // Kyra Q: 0 = Absprung (Hammer-Wusch), 1 = Landung: Hammer-Smash mit Strom-Knall und Geroell
       var S = (+stage) | 0; if (!thr('kq' + S, 150)) return; var t = ctx.currentTime;
@@ -1787,6 +1800,70 @@
       zapAt(t + 0.005, 0.1, rnd(-0.3, 0.3));
       for (var k = 0; k < (lowPower ? 3 : 8); k++)
         voice({ noise: 1, ft: 'bandpass', ff: rnd(600, 2600), q: rnd(2, 5), a: 0.0006, d: rnd(0.01, 0.025), v: rnd(0.04, 0.09), t: t + 0.06 + Math.pow(Math.random(), 1.4) * 0.5, pan: rnd(-0.7, 0.7) });
+    },
+    /* ---- Runde 15: Apu Q „Sturmklinge" (0 Dash-Schnitt, 1 Kreisschnitt, 2 Wirbelsturm, 3 Dash-Treffer, 4 Wirbel-Explosion) ---- */
+    sturm: function (stage) {
+      var S = Math.max(0, Math.min(4, (+stage) | 0)); if (!thr('stu' + S, 90)) return; var t = ctx.currentTime, r = rnd(0.95, 1.06);
+      if (S === 0) { // scharfer Vorwärts-Zisch + Stahl
+        swish(t, { r: r, lo: 600, pk: 7200, end: 1500, dur: 0.12, pkAt: 0.28, q: 5, v: 0.36, rv: 0.15 });
+        voice({ noise: 1, ft: 'lowpass', ff: 700, ff2: 150, fg: 0.1, a: 0.003, d: 0.12, v: 0.22, t: t, out: soft });
+        steel(t + 0.01, rnd(3000, 3500), 0.035, 0.35, 0.35);
+      } else if (S === 1) { // Rundum-Wusch (Panorama läuft einmal herum) + doppelter Stahlring
+        voice({ noise: 1, ft: 'bandpass', ff: 500 * r, q: 3, a: 0.06, d: 0.2, v: 0.4, t: t, rv: 0.2, pan: -0.8,
+          ffm: function (fp, t0) { fp.exponentialRampToValueAtTime(5200 * r, t0 + 0.1); fp.exponentialRampToValueAtTime(900, t0 + 0.26); },
+          panm: function (pp, t0) { pp.linearRampToValueAtTime(0.8, t0 + 0.12); pp.linearRampToValueAtTime(-0.4, t0 + 0.26); } });
+        steel(t + 0.04, rnd(2600, 2900), 0.035, 0.4, 0.4); steel(t + 0.11, rnd(3300, 3700), 0.03, 0.35, 0.4);
+        voice({ type: 'sine', f: 150, f2: 50, g: 0.15, a: 0.003, d: 0.25, v: 0.45, t: t + 0.05, out: soft });
+      } else if (S === 2) { // Wirbelsturm: Windheulen (Filter fährt hoch), Grollen, schimmernde Klingen
+        voice({ noise: 1, ft: 'bandpass', ff: 260, q: 2.5, a: 0.25, h: 0.9, d: 0.6, v: 0.34, t: t, rv: 0.35,
+          ffm: function (fp, t0) { fp.exponentialRampToValueAtTime(1800, t0 + 0.4); for (var k = 1; k < 12; k++) fp.setTargetAtTime(k % 2 ? 1300 : 2200, t0 + 0.4 + k * 0.1, 0.05); fp.setTargetAtTime(400, t0 + 1.6, 0.15); } });
+        voice({ noise: 1, ft: 'lowpass', ff: 220, ff2: 120, fg: 1.6, a: 0.12, h: 1, d: 0.5, v: 0.3, t: t, out: soft });
+        voice({ type: 'sawtooth', f: 55, f2: 75, g: 1.2, ft: 'lowpass', ff: 300, q: 2, a: 0.1, h: 0.9, d: 0.5, v: 0.08, t: t, out: soft });
+        voice({ noise: 1, ft: 'highpass', ff: 6000, a: 0.2, h: 0.8, d: 0.5, v: 0.08, t: t, pan: -0.6, panm: function (pp, t0) { for (var k = 1; k < 10; k++) pp.linearRampToValueAtTime(k % 2 ? 0.6 : -0.6, t0 + k * 0.17); } });
+        swish(t, { r: r, lo: 500, pk: 5600, end: 1300, dur: 0.14, pkAt: 0.35, q: 4.5, v: 0.36, rv: 0.25 });
+        if (!lowPower) for (var i = 0; i < 4; i++) steel(t + 0.25 + i * 0.3, rnd(3400, 4200), 0.012, 0.18, 0.4);
+      } else if (S === 3) { // Dash-Treffer: Riss + tiefer Schlag
+        shingAt(t);
+      } else { // Wirbel-Explosion
+        voice({ type: 'sine', f: 110, f2: 32, g: 0.25, a: 0.002, d: 0.5, v: 0.7, t: t, out: soft });
+        voice({ noise: 1, ft: 'lowpass', ff: 2200, ff2: 120, fg: 0.3, a: 0.002, d: 0.4, v: 0.32, t: t, out: crunch });
+        swish(t, { r: r, lo: 900, pk: 6200, end: 900, dur: 0.18, pkAt: 0.2, q: 3, v: 0.3, rv: 0.3 });
+        steel(t + 0.005, rnd(2400, 2800), 0.04, 0.5, 0.5);
+      }
+    },
+    /* ---- Runde 15: aufgewertete Katana – schnelle 1-2-3-Schnitte (hell, scharf, Tonhoehe steigt je Schnitt) ---- */
+    katCut: function (n) {
+      var N = Math.max(0, Math.min(2, (+n) | 0)); if (!thr('kc' + N, 40)) return; var t = ctx.currentTime, p = [1, 1.19, 1.5][N], K = 0.6;
+      voice({ noise: 1, ft: 'bandpass', ff: 3200 * p, ff2: 9000 * p, fg: 0.03, q: 8, a: 0.001, d: 0.035, v: 0.2 * K, t: t });
+      swish(t, { r: p, lo: 900, pk: 6400, end: 2200, dur: N === 2 ? 0.1 : 0.07, pkAt: 0.3, q: 5, v: (N === 2 ? 0.34 : 0.26) * K, rv: 0.06 });
+      voice({ type: 'sine', f: 2400 * p, a: 0.0008, d: 0.09, v: 0.03 * K, t: t + 0.004, rv: 0.15 });
+      voice({ type: 'sine', f: 3700 * p, a: 0.0008, d: 0.06, v: 0.018 * K, t: t + 0.004 });
+      if (N === 2) voice({ type: 'sine', f: 170, f2: 60, g: 0.08, a: 0.002, d: 0.12, v: 0.25 * K, t: t + 0.01, out: soft });
+    },
+    /* ---- Runde 15: Kyra Q „Eiszeit" (0 Frostwelle, 1 Lava-Welle, 2 Glut & Frost bereit) ---- */
+    eiszeit: function (stage) {
+      var S = Math.max(0, Math.min(2, (+stage) | 0)); if (!thr('ez' + S, 150)) return; var t = ctx.currentTime, i;
+      if (S === 0) { // kristallines Knacken + tiefer, kalter Wind
+        voice({ noise: 1, ft: 'bandpass', ff: 180, q: 1.5, a: 0.08, h: 0.3, d: 0.9, v: 0.42, t: t, rv: 0.4,
+          ffm: function (fp, t0) { fp.exponentialRampToValueAtTime(650, t0 + 0.35); fp.exponentialRampToValueAtTime(220, t0 + 1.2); } });
+        voice({ type: 'sine', f: 70, f2: 40, g: 0.6, a: 0.01, d: 0.6, v: 0.4, t: t, out: soft });
+        voice({ noise: 1, ft: 'highpass', ff: 5000, a: 0.002, d: 0.25, v: 0.12, t: t });
+        var n = lowPower ? 6 : 14;
+        for (i = 0; i < n; i++) { var tt = t + 0.02 + Math.pow(Math.random(), 1.3) * 0.5;
+          voice({ noise: 1, ft: 'bandpass', ff: rnd(2500, 7000), q: rnd(6, 14), a: 0.0005, d: rnd(0.008, 0.02), v: rnd(0.08, 0.16), t: tt, pan: rnd(-0.7, 0.7), out: crunch });
+          if (i % 3 === 0) voice({ type: 'sine', f: rnd(2600, 4600), a: 0.0008, d: rnd(0.12, 0.3), v: 0.02, t: tt, rv: 0.5 }); }
+      } else if (S === 1) { // Lava: Grollen + Zischen
+        voice({ type: 'sine', f: 60, f2: 28, g: 0.9, a: 0.02, h: 0.2, d: 0.9, v: 0.75, t: t, out: soft });
+        voice({ type: 'sawtooth', f: 48, f2: 34, g: 1, det: -10, ft: 'lowpass', ff: 260, ff2: 90, fg: 1, q: 3, a: 0.03, h: 0.25, d: 0.8, v: 0.22, t: t, out: soft });
+        voice({ noise: 1, ft: 'lowpass', ff: 500, ff2: 80, fg: 1, a: 0.02, h: 0.3, d: 0.8, v: 0.45, t: t, out: crunch });
+        voice({ noise: 1, ft: 'highpass', ff: 3000, ff2: 7000, fg: 0.8, a: 0.15, h: 0.25, d: 0.7, v: 0.18, t: t + 0.05, rv: 0.2 }); // Zischen
+        for (i = 0; i < (lowPower ? 3 : 7); i++) voice({ noise: 1, ft: 'bandpass', ff: rnd(300, 1200), q: rnd(3, 8), a: 0.002, d: rnd(0.04, 0.09), v: rnd(0.06, 0.12), t: t + 0.1 + Math.random() * 0.7, pan: rnd(-0.6, 0.6) }); // Blubbern
+      } else { // bereit: kalter Glockenton + leises Glutknistern
+        voice({ type: 'sine', f: 1568, a: 0.002, d: 0.6, v: 0.06, t: t, rv: 0.5 });
+        voice({ type: 'sine', f: 2349, a: 0.002, d: 0.5, v: 0.04, t: t + 0.07, rv: 0.5 });
+        voice({ type: 'triangle', f: 196, f2: 392, g: 0.2, a: 0.01, d: 0.3, v: 0.08, t: t, out: soft });
+        voice({ noise: 1, ft: 'highpass', ff: 4000, a: 0.002, d: 0.2, v: 0.05, t: t + 0.1 });
+      }
     },
     ultImpact: function (k) { // Ulti-Haupttreffer: sehr tiefer Bass-Schlag (Sub-Drop) + trockener Transient, kein Hall-Brei
       if (!thr('uImp', 250)) return; var t = ctx.currentTime, w = Math.max(1, Math.min(1.6, +k || 1));
@@ -1807,6 +1884,7 @@
     greatSwing: { K: 0.8 }, burnTick: { K: 0.8 }, slash: {}, slashBig: {}, daggerSlash: {}, gem: {}, bookCast: {}, toxic: {}, rage: {}, voice: {}, bossVoice: {}
   };
   var SFX_HI = { thunderStrike: { K: 0.8 } }; // nicht verwerfbar, nur leiser
+  SFX_P.katCut = {}; // Runde 15: 1-2-3-Schnitte (verwerfbar wie slash)
   SFX_P.hammerHit = { K: 0.67, H: 1 }; SFX_P.hammerSwing = { K: 0.8 }; // Kyra: Treffer/Schwung verwerfbar wie Faust-Treffer
   var AUD = { sfx: {} };
   Object.keys(sfx).forEach(function (k) {
@@ -1815,12 +1893,21 @@
       if (!ctx) return;
       if (lo && (evN >= maxEv() || srcN >= maxSrc())) return; // ueber Budget: niedrig priorisierte SFX verwerfen
       var ev = { n: 0, on: false };
-      curEv = ev; VK = pp && pp.K ? pp.K : 1; RED = pp && pp.H ? toHit : null;
+      curEv = ev; VK = (pp && pp.K ? pp.K : 1) * (BGM || 1); RED = pp && pp.H ? toHit : null;
       try { sfx[k](a, b); } catch (e) {}
       curEv = null; VK = 1; RED = null;
       if (ev.n > 0) { ev.on = true; evN++; }
     };
   });
+
+  // Hintergrund-Waffen-SFX: gleicher Klang, Pegel × k (0..1), Ausgang über den Tiefpass-Bus (Charakter-Waffen bleiben vorn)
+  AUD.sfxBg = function (k, n, a, b) {
+    var f = AUD.sfx[n]; if (typeof f !== 'function' || !ctx) return;
+    var k0 = Math.max(0.05, Math.min(1, +k || 1));
+    BGM = k0;
+    try { f(a, b); } catch (e) {}
+    BGM = 0;
+  };
 
   AUD.init = function () {
     try {

@@ -4942,7 +4942,8 @@
     // Pferdeschwanz (weht nach hinten, schwingt pro Frame)
     var sw = f === 0 ? 0 : f === 2 ? 1 : (f === 1 ? 0 : 1);
     R(3, u(2), 2, 2, KY_H); R(2 - sw, u(3), 2, 2, KY_H); R(1 - sw, u(5), 2, 2, KY_HS); P(1 - sw, u(7), KY_HS); P(2, u(3), KY_HH);
-    P(4, u(2), '#ff2bd6');                                                        // Neon-Haargummi
+    P(4, u(2), '#9fe8ff');                                                        // Haargummi (Eis-Kristall, Runde 15: Eiskönigin)
+    R(3, u(8), 1, 5, '#bfe8ff'); R(2, u(10), 1, 4, '#8fd0f4'); P(2, u(14), '#d8f4ff'); P(3, u(13), '#6ab8e8'); // kurzer Frost-Umhang (Runde 15)
     // hinterer Arm
     if (near === -1) { R(3, u(9), 2, 3, KY_SK); P(3, u(12), KY_SKS); }
     else R(4, u(9), 1, 3, KY_SKS);
@@ -4970,7 +4971,8 @@
     R(5, u(8), 5, 4, KY_TOP); R(4, u(9), 1, 2, KY_TOPS); R(5, u(11), 5, 1, KY_TOPS);
     P(9, u(8), '#ffffff'); P(8, u(9), '#ffffff');
     R(5, u(12), 5, 1, KY_SK); P(7, u(12), KY_SKS);                                // Bauch
-    P(6, u(9), '#2a9cff'); P(7, u(10), '#2a9cff');                                // kleiner Neon-Blitz auf dem Top
+    P(7, u(9), '#7ac8f0'); P(6, u(10), '#7ac8f0'); P(8, u(10), '#7ac8f0'); P(7, u(11), '#7ac8f0'); P(7, u(10), '#d8f4ff'); // Schneeflocke auf dem Top (Runde 15)
+    P(9, u(8), '#d8f4ff');                                                        // Reif an der Schulter
     // Hals + Kopf (Blick rechts)
     R(7, u(7), 2, 1, KY_SKS);
     R(6, u(2), 5, 5, KY_SK); P(11, u(4), KY_SK); R(10, u(6), 1, 1, KY_SKS);
