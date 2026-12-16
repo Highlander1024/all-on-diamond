@@ -5148,6 +5148,53 @@
   SPR.portraitKyra = safe(buildPortraitKyra, mk(48, 64));
   SPR.backKyra = safe(buildBackKyra, mk(48, 64));
   SPR.beat = null; // optional: Spiel darf den Beat-Zähler setzen (Disco-Puls), sonst 124 BPM aus t
+  /* ---------- Runde 13: Icons für Charakter-Perks und charakter-eigene Legendäre ---------- */
+  function r13Icon(id) {
+    var c = mk(16, 16), g = gx(c), p = painter(g), R = p.R, P = p.P, L = p.L, E = p.E, i;
+    var K = '#0a0414';
+    switch (id) {
+      case 'rabe': // Raben-Instinkt: Rabenkopf mit Neon-Auge, Feder
+        E(8, 8, 6, 5.5, '#141024'); E(7, 7, 4.5, 4, '#221a3a');
+        L(11, 7, 15, 9, '#3a3050'); L(11, 8, 14, 9, '#ffd84a'); P(15, 9, '#fff6c8');
+        R(9, 5, 2, 2, '#00f0ff'); P(9, 5, '#ffffff');
+        L(2, 12, 6, 6, '#ff2bd6'); L(3, 13, 7, 7, '#7a1a6a'); L(1, 14, 3, 12, '#ff2bd6');
+        P(4, 3, '#00f0ff'); P(13, 13, '#ff2bd6');
+        break;
+      case 'kuro': // Kurohane: schwarze Klinge mit Magenta-Schneide, Feder am Griff
+        for (i = 0; i < 10; i++) { P(4 + i, 11 - i, '#1a1428'); P(5 + i, 11 - i, '#ff2bd6'); }
+        for (i = 0; i < 10; i += 3) P(5 + i, 10 - i, '#ffffff');
+        P(14, 1, '#00f0ff'); P(15, 0, '#ffffff');
+        R(2, 11, 3, 3, '#00f0ff'); P(3, 12, '#ffffff');
+        L(0, 15, 2, 13, '#2a2040'); P(1, 14, '#ff2bd6');
+        L(6, 13, 10, 15, '#2a1a3a'); L(7, 13, 10, 14, '#00f0ff');
+        break;
+      case 'leucht': // Leuchtturm-Herz: Leuchtturm mit Herz-Licht und Strahlen
+        R(6, 6, 4, 9, '#e8e0d0'); R(6, 8, 4, 2, '#d03030'); R(6, 12, 4, 2, '#d03030'); R(5, 14, 6, 2, '#5a4a3a');
+        R(6, 3, 4, 3, '#3a3050'); P(7, 4, '#ffd84a'); P(8, 4, '#ffd84a'); P(7, 5, '#ff6a80'); P(8, 5, '#ff6a80');
+        R(7, 2, 2, 1, '#8a7a6a');
+        L(10, 4, 15, 2, '#ffe9a0'); L(10, 5, 15, 6, '#ffc23c'); L(5, 4, 0, 2, '#ffe9a0'); L(5, 5, 0, 6, '#ffc23c');
+        break;
+      case 'flut': // Sturmflut-Fäuste: goldene Faust über einer Welle, Blitz
+        E(8, 13, 7, 2.6, '#1a4a8a'); L(1, 12, 15, 12, '#9ae6ff'); P(3, 11, '#ffffff'); P(11, 11, '#ffffff');
+        R(5, 4, 7, 6, '#2a1408'); R(6, 5, 5, 4, '#ffc23c'); R(6, 5, 5, 1, '#fff0b0'); P(7, 7, '#b0781a'); P(9, 7, '#b0781a'); R(4, 6, 1, 3, '#2a1408'); R(5, 6, 1, 2, '#e8b088');
+        L(13, 1, 11, 4, '#e8f8ff'); L(11, 4, 13, 5, '#e8f8ff'); L(13, 5, 11, 8, '#9ae6ff');
+        break;
+      case 'kampf': // Kampfgeist: geballte Faust mit Stirnband-Bändern, eisblaue Funken
+        R(4, 5, 8, 7, K); R(5, 6, 6, 5, '#f0c8a0'); R(5, 6, 6, 1, '#ffe6cc'); P(7, 8, '#b08060'); P(9, 8, '#b08060');
+        R(4, 12, 8, 2, '#2a9cff'); L(11, 13, 15, 15, '#2a9cff'); L(11, 12, 15, 11, '#9ae6ff');
+        P(2, 3, '#9ae6ff'); P(13, 3, '#ffffff'); P(14, 7, '#9ae6ff'); P(1, 9, '#ffffff');
+        break;
+      case 'himmel': // Himmelsbrecher: Hammer mit Blitz aus einer Wolke
+        E(8, 2.5, 6, 2.2, '#3a4a6a'); E(7, 2, 4, 1.5, '#5a6a8a');
+        L(8, 4, 6, 7, '#e8f8ff'); L(6, 7, 9, 7, '#e8f8ff'); L(9, 7, 7, 10, '#9ae6ff');
+        R(3, 9, 10, 4, K); R(4, 10, 8, 2, '#7ad0ff'); R(4, 10, 8, 1, '#e8f8ff');
+        R(7, 13, 2, 3, '#5a3a20');
+        P(2, 8, '#2a9cff'); P(14, 12, '#2a9cff');
+        break;
+    }
+    return c;
+  }
+  ['rabe', 'kuro', 'leucht', 'flut', 'kampf', 'himmel'].forEach(function (id) { ICONS[id] = safe(function () { return r13Icon(id); }, PLACEHOLDER); });
   SPR.names = Object.keys(CACHE);
 
   SPR.ready = new Promise(function (resolve) {
