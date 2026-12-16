@@ -3046,6 +3046,7 @@ function updateUlt(dt) {
       var e2 = en[i]; if (e2.dead || !seen[e2.id]) continue;
       roll(base, .25, 1); var dm = e2.boss ? min(rD, e2.mhp * U.cap + rD * .2) : rD;
       hitEnemy(e2, round(dm), rC, atan2(e2.y - P.y, e2.x - P.x), 420, true);
+      if (e2.boss || e2.elite) ultBossBonus(e2);
     }
     ebul.length = 0;
     flashW = .35; addTrauma(1); sfx('ultBoom', tr);
@@ -4799,7 +4800,8 @@ function drawShot(p) {
     ctx.strokeStyle = cstr('au', .55); ctx.lineWidth = p.r * 1.3; ctx.beginPath(); ctx.moveTo(p.x - ca * p.r * 2.6, p.y - sa * p.r * 2.6); ctx.lineTo(p.x, p.y); ctx.stroke();
     ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 1.5; for (var gl = -1; gl <= 1; gl++) { ctx.beginPath(); ctx.moveTo(p.x - ca * p.r * 3.2 - sa * gl * p.r * .5, p.y - sa * p.r * 3.2 + ca * gl * p.r * .5); ctx.lineTo(p.x - ca * p.r * 1.2 - sa * gl * p.r * .5, p.y - sa * p.r * 1.2 + ca * gl * p.r * .5); ctx.stroke(); }
     glowAt('au', p.x, p.y, p.r * 2.6, .9 * f); glowAt('wh', p.x, p.y, p.r * .9, f);
-    ctx.globalAlpha = f; ctx.fillStyle = '#ffd84a'; ctx.fillRect(round(p.x) - 3, round(p.y) - 3, 6, 6); ctx.fillStyle = '#fff'; ctx.fillRect(round(p.x + ca * 2) - 1, round(p.y + sa * 2) - 2, 2, 3);
+    ctx.globalAlpha = f; ctx.fillStyle = '#2a1408'; ctx.fillRect(round(p.x) - 3, round(p.y) - 3, 6, 6); // Energie-Faust: nackte Faust im Goldschein
+    ctx.fillStyle = '#d8985e'; ctx.fillRect(round(p.x) - 2, round(p.y) - 2, 4, 4); ctx.fillStyle = '#ffd0a0'; ctx.fillRect(round(p.x + ca * 1.5) - 1, round(p.y + sa * 1.5) - 1, 2, 2);
   } else if (p.k === 'dag') {
     ctx.strokeStyle = cstr(p.c, 1); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(p.x - ca * 5, p.y - sa * 5); ctx.lineTo(p.x + ca * 4, p.y + sa * 4); ctx.stroke();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x - ca * 2, p.y - sa * 2); ctx.lineTo(p.x + ca * 5, p.y + sa * 5); ctx.stroke();
@@ -4987,6 +4989,8 @@ function numStyle(st) { // → [Schriftgröße (Welt-px), [[Umrissfarbe, Breite]
   if (st === 'hl') return [6.3 * k, [['#140820', 2 * k]], '#4dff88', 1];
   if (st === 'hs') return [4.5 * k, [['#140820', 2 * k]], '#4dff88', 1];
   if (st === 'c') return [7.2 * k, [['#2a0020', 4 * k], ['#ff2bd6', 2 * k]], '#ffe600', 1.15];
+  if (st === 'B') return [11.5 * k, [['#06001a', 5.5 * k], ['#00eaff', 2.8 * k]], '#ffffff', 1.25]; // Ulti-Bonus gegen Bosse
+  if (st === 'Bl') return [4.6 * k, [['#06001a', 2.6 * k]], '#00eaff', 1];
   if (c === 'r') return [5.4 * k, [[O[0], O[1] * k], [O[2], O[3] * k]], n === 1 ? 'g1' : n === 2 ? '#9dff3a' : '#ff1f4b', 1];
   return [7.2 * k, [[O[0], (O[1] + 1.2) * k], [O[2], (O[3] + .6) * k]], n === 1 ? 'g2' : n === 2 ? '#9dff3a' : '#ff1f4b', 1.15];
 }
@@ -5618,6 +5622,11 @@ function renderPauseAuto() {
   var pa = D.getElementById('pause-auto'); if (!pa) return;
   pa.innerHTML = G && G.autoFb ? '<span class="pa-l">Auto-Wahl aktiv: <b>' + esc(fbName(G.autoFb)) + '</b></span><button type="button" class="mg reroll" data-act="autoreset">Auto-Wahl zurücksetzen</button>' : '';
 }
+function backToPause() { // Optionen → zurück ins Pausenmenü (Lauf bleibt pausiert)
+  renderDpsBtns(); renderCtrlBtns(); renderPauseAuto();
+  showScreen('scr-pause');
+  setTimeout(function () { var b = D.querySelector('#scr-pause [data-act="popts"]'); if (b && curScreen === 'scr-pause') try { b.focus({ preventScroll: true }); } catch (e) {} }, 40);
+}
 function resume() {
   if (!paused) return;
   paused = false; mouse.down = false; showScreen(null);
@@ -5634,6 +5643,8 @@ function act(a) {
     case 'shop': renderShop(); updateCredits(); showScreen('scr-shop'); break;
     case 'board': renderBoard(); showScreen('scr-board'); break;
     case 'opts': renderOpts(); showScreen('scr-opts'); break;
+    case 'popts': if (paused && mode === 'play') { renderOpts(); renderDpsBtns(); showScreen('scr-opts'); } break; // Optionen aus dem Pausenmenü
+    case 'optback': if (mode === 'play' && paused && G && !ended) backToPause(); else toMain(); break;
     case 'codex': renderCodex(); showScreen('scr-codex'); break;
     case 'ach': renderAch(); showScreen('scr-ach'); break;
     case 'main': toMain(); break;
@@ -5686,7 +5697,7 @@ function bindInput() {
     if (mode === 'play') {
       if (levelOpen) { if (k === '1' || k === '2' || k === '3') { chooseCard(+k - 1); e.preventDefault(); } else if (k === 'r' && !e.repeat) { reroll(); e.preventDefault(); } return; }
       if (evoOpen) { if (k === '1' || k === '2' || k === '3') { claimEvo(+k - 1); e.preventDefault(); } else if (k === 'enter' || k === ' ') { claimEvo(0); e.preventDefault(); } return; }
-      if (k === 'escape' || k === 'p') { if (paused) resume(); else pause(); e.preventDefault(); return; }
+      if (k === 'escape' || k === 'p') { if (paused && curScreen === 'scr-opts') backToPause(); else if (paused) resume(); else pause(); e.preventDefault(); return; }
       if (k === ' ' || k === 'spacebar') { tryUlt(); e.preventDefault(); return; }
       if (k === 't' && !e.repeat) { save.dpsOn = !save.dpsOn; persist(); renderDpsBtns(); e.preventDefault(); return; } // Runde 8: DPS-Anzeige
       if (!paused) { keys[k] = true; if (k.indexOf('arrow') === 0) e.preventDefault(); }
@@ -5759,6 +5770,38 @@ function bossDmgCap(e, dmg) {
   e.bA += dmg;
   return dmg;
 }
+/* ---- Ulti-Bonus gegen Bosse: jede Ulti (Neon-Iaido alle Stufen/Rache, Leuchtturm-Sturz) zieht jedem getroffenen Boss einmal pro Einsatz
+   18 % seiner Max-HP ab (Eliten 25 %) – zusätzlich zum normalen Ulti-Schaden, ohne Treffer-Deckel und ohne Sekunden-Budget.
+   Phasen-Sperren (BjörN Prime bei 50 %) werden respektiert: der Bonus endet genau an der Sperre. ---- */
+var ULT_BONUS_BOSS = .18, ULT_BONUS_ELITE = .25;
+function ultBossBonus(e) {
+  if (!ult || !e || e.dead || !(e.boss || e.elite) || fin) return 0;
+  var bon = ult.bon || (ult.bon = {});
+  if (bon[e.id]) return 0;
+  bon[e.id] = 1;
+  if (e.shield > 0 || e.gs === 1) return 0;                            // unverwundbar (z. B. Prime-Schild) → kein Bonus
+  var dmg = round(e.mhp * (e.boss ? ULT_BONUS_BOSS : ULT_BONUS_ELITE)), lock = false;
+  if (e.prime && !e.enr) { var fl = e.mhp * .5; if (e.hp - dmg <= fl) { dmg = max(0, round(e.hp - fl)); lock = true; } } // Prime-Phasensperre
+  if (dmg <= 0) { if (lock && !e.enr) { e.hp = e.mhp * .5; primeEnrage(e); } return 0; }
+  var dealt = min(dmg, max(0, e.hp)), os = SRC; SRC = 'ulti';
+  G.dmgBy.ulti = (G.dmgBy.ulti || 0) + dealt; G.dpsCur.ulti = (G.dpsCur.ulti || 0) + dealt;
+  G.totalDmg += dealt; if (dmg > G.maxHit) G.maxHit = dmg;
+  e.hp -= dmg; e.fl = .25;
+  if (lock) { e.hp = e.mhp * .5; primeEnrage(e); }
+  ultBonusNum(e, dmg);
+  var ul = G.ubLog || (G.ubLog = []); if (ul.length < 50) ul.push({ name: e.bname || e.elite || e.type, dmg: dmg, mhp: round(e.mhp), hp: round(max(0, e.hp)), lock: lock }); // für __dbg.ultBonus()
+  ring(e.x, e.y, e.r * 2.2 + 10, 'wh', .35); burst(e.x, e.y, 18, 'ye', 220, .5, 2);
+  if (e.hp <= 0) killEnemy(e, atan2(e.y - P.y, e.x - P.x));
+  SRC = os;
+  return dmg;
+}
+function ultBonusNum(e, v) { // große, eigene Zahl über dem Boss (eigener Stil 'B'), plus kleiner Schriftzug
+  if ((save.nums | 0) === 2) return;
+  var n = nums[nIdx]; nIdx = (nIdx + 1) % NCAP;
+  n.k = 0; n.x = e.x; n.y = e.y - e.r - 16; n.vx = 0; n.vy = -26; n.v = v; n.s = fmtN(v) + '!'; n.st = 'B'; n.c = true; n.e = null; n.l = n.m = 1.7; n.cs = null;
+  var m = nums[nIdx]; nIdx = (nIdx + 1) % NCAP;
+  m.k = 0; m.x = e.x; m.y = e.y - e.r - 30; m.vx = 0; m.vy = -26; m.v = 0; m.s = e.boss ? 'ULTI-BONUS' : 'ELITE-BONUS'; m.st = 'Bl'; m.c = true; m.e = null; m.l = m.m = 1.7; m.cs = null;
+}
 function worldPop(x, y, str) { var n = nums[nIdx]; nIdx = (nIdx + 1) % NCAP; n.k = 0; n.x = x; n.y = y - 10; n.vx = 0; n.vy = -36; n.v = str; n.s = String(str); n.st = 'hl'; n.e = null; n.c = 'heal'; n.l = n.m = 1.1; }
 function skyBolts(x, y, n, col, small) { // Blitz aus dem Himmel (vom oberen Bildrand) auf einen Punkt
   for (var b = 0; b < n; b++) {
@@ -5814,7 +5857,7 @@ function fistPunch(K) {
     var nf = K.lv >= 6 ? 3 : 1;
     for (var i = 0; i < nf; i++) shoot('gfist', a + (nf > 1 ? (i - 1) * .24 : 0), 400, K.dmg * 1.6, 99, { src: 'fist', c: 'au', l: .75, r: 8 * ST.area, kb: 260, heavy: true, gold: true, cb: K.cb, cmb: K.cmb });
     sfx(hasSfx('goldFist') ? 'goldFist' : 'slashBig');
-  } else if (!hit) sfx1('slash');
+  } else if (!hit) sfx1(hasSfx('jab') ? 'jab' : 'slash');
   if (K.lv >= 5 && far) fistChain(far, K, hitIds);
 }
 function fistChain(e0, K, hit) { // Blitz-Kombo: springt vom getroffenen Gegner weiter
@@ -5873,16 +5916,19 @@ function updateGrav(dt) {
     G.grav = null;
   }
 }
-function drawUrekGloves() { // normaler Pass: goldene Kampfhandschuhe, der schlagende fliegt nach vorn
+function drawUrekGloves() { // normaler Pass: nackte Fäuste (Bandage am Handgelenk), die schlagende fliegt nach vorn
   var ly = apuDrawY() + 2 * pScale(), k = pScale(), cur = fpunch.length ? fpunch[fpunch.length - 1] : null, i;
   for (i = -1; i <= 1; i += 2) {
     var gx = P.x + i * 5 * k, gy = ly + 1;
     if (cur && cur.side === i) { var f = cur.t / cur.d, ext = (f < .4 ? easeOut(f / .4) : 1 - (f - .4) / .6) * cur.r * .55; gx = P.x + cos(cur.a) * ext + i * 2; gy = ly + sin(cur.a) * ext; }
     else if (ult && ult.urek && !ult.boom) gy -= 8;
     var gs = cur && cur.side === i && cur.big ? 4 : 3;
-    ctx.fillStyle = '#3a2200'; ctx.fillRect(round(gx - gs / 2) - 1, round(gy - gs / 2) - 1, gs + 2, gs + 2);
-    ctx.fillStyle = '#ffc21a'; ctx.fillRect(round(gx - gs / 2), round(gy - gs / 2), gs, gs);
-    ctx.fillStyle = '#fff6c8'; ctx.fillRect(round(gx - gs / 2), round(gy - gs / 2), 1, 1);
+    var fx0 = round(gx - gs / 2), fy0 = round(gy - gs / 2);
+    ctx.fillStyle = '#2a1408'; ctx.fillRect(fx0 - 1, fy0 - 1, gs + 2, gs + 2);       // Kontur
+    ctx.fillStyle = '#c4885a'; ctx.fillRect(fx0, fy0, gs, gs);                         // Haut
+    ctx.fillStyle = '#e8b088'; ctx.fillRect(fx0, fy0, gs, 1);                          // Knöchel-Licht
+    ctx.fillStyle = '#8e5a36'; ctx.fillRect(fx0, fy0 + gs - 1, gs, 1);                 // eingerollte Finger
+    ctx.fillStyle = '#ece6d6'; ctx.fillRect(fx0 + (i < 0 ? gs : -1), fy0 + 1, 1, gs - 1); // Handgelenk-Bandage
   }
 }
 function drawFistFx() { // Lichtpass: Schlag-Kegel, Aufprall, Gravitationsfeld
@@ -5953,7 +5999,7 @@ function updateUrekUlt(dt) {
   if (!ult.boom && t >= UK_DN) {
     ult.boom = true; ult.tb = t; SRC = 'ulti';
     var base = (380 + 30 * G.level) * U.dmg;
-    query(P.x, P.y, R0, function (e, dx, dy) { var d = sqrt(dx * dx + dy * dy), fall = 1 - .35 * clamp(d / R0, 0, 1); roll(base * fall, .25, 1); hitEnemy(e, rD, rC, atan2(dy, dx), 460, true); });
+    query(P.x, P.y, R0, function (e, dx, dy) { var d = sqrt(dx * dx + dy * dy), fall = 1 - .35 * clamp(d / R0, 0, 1); roll(base * fall, .25, 1); hitEnemy(e, rD, rC, atan2(dy, dx), 460, true); if (e.boss || e.elite) ultBossBonus(e); });
     for (var i = 0; i < U.orbs; i++) { var oa = rnd() * TAU, od = rr(.45, 1.5) * R0; ult.orbs.push({ x: P.x + cos(oa) * od, y: P.y + sin(oa) * od * .7, t: .12 + i * .045, done: false }); }
     ebul.length = 0;
     if (!hasSfx('lighthouse')) sfx('ultBoom', ult.tier);
@@ -5968,7 +6014,7 @@ function updateUrekUlt(dt) {
     for (var j = 0; j < ult.orbs.length; j++) {
       var O = ult.orbs[j]; if (O.done || t - ult.tb < O.t) continue;
       O.done = true; var orr = 42 * ST.area * U.R, ob = (380 + 30 * G.level) * U.dmg * .5; SRC = 'ulti';
-      query(O.x, O.y, orr, function (e, dx, dy) { roll(ob, .2, .5); hitEnemy(e, rD, rC, atan2(dy, dx), 300, true); });
+      query(O.x, O.y, orr, function (e, dx, dy) { roll(ob, .2, .5); hitEnemy(e, rD, rC, atan2(dy, dx), 300, true); if (e.boss || e.elite) ultBossBonus(e); });
       ring(O.x, O.y, orr, 'au', .35); part(O.x, O.y, 0, 0, .25, U.cB, orr * 2, 3); burst(O.x, O.y, 14, 'au', 180, .4, 2); skyBolts(O.x, O.y, 1, U.cB === 'cy' ? 'ic' : 'vi');
       addTrauma(.2); sfx1('boom', true);
     }
@@ -7389,6 +7435,7 @@ W.__dbg = {
   bossHP: function () { return en.filter(function (e) { return e.boss && !e.dead; }).map(function (e) { return { name: e.bname, hp: round(e.hp), mhp: round(e.mhp), bornT: e.bornT, base: e.hpBase, est: e.hpEst }; }); },
   nanScan: function () { var o = []; var k; for (k in ST) if (typeof ST[k] === 'number' && !isFinite(ST[k])) o.push('ST.' + k); for (k in G) if (typeof G[k] === 'number' && !isFinite(G[k])) o.push('G.' + k); for (k in P) if (typeof P[k] === 'number' && !isFinite(P[k])) o.push('P.' + k); var ne = 0; for (var i = 0; i < en.length; i++) if (!isFinite(en[i].hp)) ne++; if (ne) o.push('enNaN:' + ne); return o; },
   noBoss: function () { if (!G) return false; G.bossNext = BOSS_TIMES.length + 99; G.bossWarned = G.bossNext; G.rbT = 1e9; G.eliteT = 1e9; return true; },
+  ultBonus: function (clear) { var l = G && G.ubLog || []; if (clear && G) G.ubLog = []; return l; }, // Ulti-Boss-Bonus-Protokoll
   bossPct: function () { var b = G && G.bossObj; return b && !b.dead ? round(b.hp / b.mhp * 100) : -1; },
   g: function (k) { return G ? G[k] : null; },
   dpsMeter: function (on) { save.dpsOn = on !== false; persist(); renderDpsBtns(); return save.dpsOn; },

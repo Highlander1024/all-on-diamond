@@ -899,27 +899,29 @@
   }
 
   /* ---- Urek (Faustkaempfer) ---- */
+  // Echter Faustschlag, komplett ohne Ton-Partialtöne: Hautklatscher (Rauschen 1–3 kHz, ~10 ms), fleischiger Körper-Thud
+  // (tiefpass-gefiltertes Rauschen + kurzer Druckimpuls 80–200 Hz, schnell abklingend), leises Knochen-Knacken. Kein Hall, keine Schweife.
   function punchAt(t, w, crit, r) {
-    // 1) Aufprall-Transient (Leder auf Knochen, nicht zu hell)
-    voice({ noise: 1, ft: 'bandpass', ff: 2000 * r, q: 0.9, a: 0.0005, d: 0.014, v: 0.42 * w, t: t, out: hitBus });
-    voice({ type: 'square', f: 1300 * r, f2: 140, g: 0.014, a: 0.0005, d: 0.018, v: 0.11 * w, t: t, out: hCrunch });
-    // 2) fleischiger Koerper-Thump
-    voice({ type: 'sine', f: 165 * r, f2: 46, g: 0.07, a: 0.001, d: 0.15, v: 0.9 * w, t: t, out: hSoft });
-    if (!lowPower) voice({ type: 'triangle', f: 320 * r, f2: 72, g: 0.045, a: 0.001, d: 0.06, v: 0.28 * w, t: t, out: hCrunch });
-    // 3) tiefer Sub
-    voice({ type: 'sine', f: 70 * r, f2: 32, g: 0.15, a: 0.003, d: 0.24, v: 0.6 * w, t: t + 0.004 });
-    // 4) knackige Verzerrung (oben etwas weicher)
-    voice({ noise: 1, ft: 'bandpass', ff: 950 * r, ff2: 240, fg: 0.07, q: 1.1, a: 0.001, d: 0.085, v: 0.5 * w, t: t, out: evil });
-    if (!lowPower) voice({ type: 'sawtooth', f: 118 * r, f2: 36, g: 0.1, det: -12, ft: 'lowpass', ff: 1400, ff2: 200, fg: 0.1, q: 2, a: 0.001, d: 0.12, v: 0.3 * w, t: t, out: evil });
-    // 5) Luftdruck-Whump
-    voice({ noise: 1, ft: 'lowpass', ff: 520, ff2: 70, fg: 0.12, a: 0.004, d: 0.14, v: 0.5 * w, t: t, out: hSoft });
+    // 1) Haut-Klatscher: breitbandiger, kurzer Rausch-Burst im 1–3-kHz-Band
+    voice({ noise: 1, ft: 'bandpass', ff: 1700 * r, q: 0.6, a: 0.0004, d: crit ? 0.013 : 0.009, v: 0.36 * w, t: t, out: hitBus });
+    voice({ noise: 1, ft: 'bandpass', ff: 2900 * r, q: 0.9, a: 0.0003, d: 0.005, v: 0.16 * w, t: t, out: hitBus });
+    // 2) fleischiger Körper-Thud: Rauschen tiefpass 420 → 110 Hz (Masse) + kurzer Druckimpuls mit schnellem Abfall
+    voice({ noise: 1, ft: 'lowpass', ff: 420 * r, ff2: 110, fg: 0.05, q: 0.5, a: 0.0015, d: crit ? 0.1 : 0.07, v: 0.62 * w, t: t, out: hSoft });
+    voice({ type: 'sine', f: 175 * r, f2: 62, g: 0.028, a: 0.0012, d: crit ? 0.085 : 0.06, v: 0.62 * w, t: t + 0.001, out: hSoft });
+    // 3) Knochen-Knacken: zwei winzige, trockene Knackser (Rauschen durch den Crunch-Shaper)
+    if (!lowPower) {
+      voice({ noise: 1, ft: 'bandpass', ff: 900 * r, q: 0.8, a: 0.0003, d: 0.006, v: 0.2 * w, t: t + 0.004, out: hCrunch });
+      voice({ noise: 1, ft: 'bandpass', ff: 1400 * r, q: 0.8, a: 0.0003, d: 0.004, v: 0.13 * w, t: t + 0.011, out: hCrunch });
+    }
     if (!crit) return;
-    // Krit: Schockwellen-Boom, Druckwelle faellt ("Wuuump"), kurzer dichter Raum
-    voice({ type: 'sine', f: 92, f2: 24, g: 0.38, a: 0.003, d: 0.5, v: 0.85 * w, t: t, out: hSoft });
-    voice({ noise: 1, ft: 'lowpass', ff: 1400, ff2: 60, fg: 0.4, a: 0.003, d: 0.45, v: 0.36 * w, t: t + 0.008, out: hitBus, rv: 0.3, rb: hitRev });
-    voice({ noise: 1, ft: 'bandpass', ff: 3000, q: 0.8, a: 0.0004, d: 0.018, v: 0.26 * w, t: t, rv: 0.5, rb: gateRev });
-    voice({ type: 'sawtooth', f: 68, f2: 24, g: 0.35, det: 14, ft: 'lowpass', ff: 1200, ff2: 90, fg: 0.35, q: 3, a: 0.003, d: 0.4, v: 0.33 * w, t: t, out: evil });
-    if (!lowPower) voice({ noise: 1, ft: 'bandpass', ff: 1600, ff2: 110, fg: 0.25, q: 2, a: 0.01, d: 0.3, v: 0.26 * w, t: t + 0.01, rv: 0.3 });
+    // Krit: schwererer Schlag + kurzer Luftdruck-"Wumm" (tiefpass, fällt schnell), etwas mehr Knochen
+    voice({ noise: 1, ft: 'lowpass', ff: 300, ff2: 45, fg: 0.11, q: 0.6, a: 0.005, d: 0.13, v: 0.55 * w, t: t + 0.002, out: hSoft });
+    voice({ type: 'sine', f: 120 * r, f2: 42, g: 0.06, a: 0.002, d: 0.12, v: 0.55 * w, t: t + 0.002, out: hSoft });
+    voice({ noise: 1, ft: 'bandpass', ff: 650 * r, q: 0.7, a: 0.0004, d: 0.018, v: 0.26 * w, t: t + 0.006, out: hCrunch });
+  }
+  function jabAt(t, r, v) { // kurzer Faust-Luftzug (Leerschlag) – nur Rauschen, kein Stahl
+    voice({ noise: 1, ft: 'bandpass', ff: 380 * r, ff2: 1100 * r, fg: 0.05, q: 0.9, a: 0.035, d: 0.05, v: v, t: t });
+    voice({ noise: 1, ft: 'lowpass', ff: 600 * r, a: 0.02, d: 0.04, v: v * 0.5, t: t, out: soft });
   }
 
   /* ---- Dean's Darmbakterien (verfluchtes Zauberbuch) ---- */
@@ -1437,7 +1439,7 @@
       }
     },
     /* ---- Urek (Faustkaempfer) ---- */
-    punch: function (n, crit) { // tiefer, verzerrter, wuchtiger Faust-Treffer; Krit = Schockwellen-Boom
+    punch: function (n, crit) { // trockener Faust-Treffer (Klatscher + Thud + Knacken); Krit = schwerer Schlag mit Luftdruck-Wumm
       n = Math.max(1, +n || 1);
       var tm = ms();
       if (crit && last.pCrit && tm - last.pCrit < 155) crit = false; // gedrosselter Krit -> normaler Treffer
@@ -1446,15 +1448,14 @@
       last.punch = tm;
       punchAt(ctx.currentTime + 0.002, Math.min(1.2, 0.65 + 0.18 * Math.log(n)), !!crit, rnd(0.92, 1.08));
     },
-    goldFist: function () { // Durchschlag: Luftriss, Faust bohrt durch, goldener Klang, schwerer Einschlag
-      if (!thr('goldFist', 180)) return; var t = ctx.currentTime, r = rnd(0.94, 1.06), h = t + 0.07;
-      swish(t, { r: r, lo: 280, pk: 2400, end: 600, dur: 0.13, pkAt: 0.6, q: 2.5, v: 0.36, rv: 0.2 });
-      punchAt(h, 1.0, false, r);
-      metal(h + 0.002, rnd(1050, 1200), 0.06, 1.0, 0.6);
-      steel(h + 0.003, rnd(2300, 2600), 0.02, 0.7, 0.5);
-      voice({ noise: 1, ft: 'bandpass', ff: 800, ff2: 5200, fg: 0.25, q: 3, a: 0.003, d: 0.3, v: 0.18, t: h + 0.01, rv: 0.4 }); // Durchschlag-Zischen
-      voice({ type: 'sine', f: 62, f2: 23, g: 0.5, a: 0.004, d: 0.6, v: 0.55, t: h, out: soft });
-      voice({ noise: 1, ft: 'highpass', ff: 3000, a: 0.0004, d: 0.02, v: 0.25, t: h, rv: 0.7, rb: gateRev });
+    goldFist: function () { // Durchschlag: kurzer Luftzug, dann ein schwerer, trockener Faust-Einschlag (kein Metall, kein Hall)
+      if (!thr('goldFist', 180)) return; var t = ctx.currentTime, r = rnd(0.94, 1.06), h = t + 0.06;
+      jabAt(t, r, 0.22);
+      punchAt(h, 0.95, true, r);
+      voice({ noise: 1, ft: 'lowpass', ff: 220, ff2: 40, fg: 0.14, a: 0.006, d: 0.16, v: 0.3, t: h + 0.004, out: soft }); // Druckwelle
+    },
+    jab: function () { // Faust-Leerschlag
+      if (!thr('jab', 90)) return; jabAt(ctx.currentTime, rnd(0.9, 1.12), 0.16);
     },
     quake: function () { // Bodenbeben-Stampf: tiefer Schlag, Erdgrollen, Geroell
       if (!thr('quake', 350)) return; var t = ctx.currentTime;
@@ -1639,7 +1640,7 @@
   /* Treffer-/Dauerfeuer-SFX: niedrige Prioritaet (werden ueber Budget verworfen), Pegel (VK) und Umleitung auf den Treffer-Bus.
      K = Pegelfaktor, H = 1 -> Ausgaenge auf den Treffer-Bus (Bus selbst -28 %, daher dort K hoeher). */
   var SFX_P = {
-    hit: { K: 0.67 }, daggerHit: { K: 0.67 }, punch: { K: 0.67, H: 1 }, greatHit: { K: 1.5, H: 1 },
+    hit: { K: 0.67 }, daggerHit: { K: 0.67 }, punch: { K: 0.67, H: 1 }, jab: { K: 0.8 }, greatHit: { K: 1.5, H: 1 },
     light: { K: 1.8, H: 1 }, zap: { K: 1.4, H: 1 }, spellHit: { K: 1.1, H: 1 }, lightning: { K: 1.1, H: 1 },
     greatSwing: { K: 0.8 }, slash: {}, slashBig: {}, daggerSlash: {}, gem: {}, bookCast: {}, toxic: {}, rage: {}, voice: {}, bossVoice: {}
   };
