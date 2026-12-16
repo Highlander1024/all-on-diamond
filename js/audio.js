@@ -1571,6 +1571,62 @@
       if (s >= 4) { crackAt(hT + 0.35, 0.7, rnd(-0.6, 0.6)); voice({ type: 'sine', f: 60, f2: 16, g: 1.8, a: 0.01, d: 2.0, v: 0.45, t: hT, out: soft }); }
       if (s >= 5) { angelChoir([62, 69, 74, 78], hT + 0.05, 0.2, 0.5, 2.0, 0.016, 'e'); thunder(hT + 0.4, 2.0, 0.3, cathRev); }
     },
+    /* ---- Kyra (Kampfhammer) – nur stumpfe Schlaege, kein Metall-Klingen ---- */
+    hammerSwing: function () { // schweres, tiefes Wuschen des Hammers
+      if (!thr('hSwing', 120)) return; var t = ctx.currentTime, r = rnd(0.9, 1.1);
+      voice({ noise: 1, ft: 'bandpass', ff: 220 * r, q: 1.1, a: 0.09, d: 0.13, v: 0.17, t: t,
+        ffm: function (fp, t0) { fp.exponentialRampToValueAtTime(720 * r, t0 + 0.1); fp.exponentialRampToValueAtTime(190 * r, t0 + 0.22); } });
+      voice({ noise: 1, ft: 'lowpass', ff: 420 * r, a: 0.07, d: 0.12, v: 0.12, t: t, out: soft });
+      voice({ type: 'sine', f: 72 * r, f2: 48, g: 0.2, a: 0.06, d: 0.14, v: 0.1, t: t, out: soft });
+    },
+    hammerHit: function (n, crit) { // dumpfer Hammer-Einschlag: tiefer Thud + Knirschen + kurzes Geroell
+      n = Math.max(1, +n || 1);
+      var tm = ms();
+      if (crit && last.hCrit && tm - last.hCrit < 170) crit = false;
+      if (crit) last.hCrit = tm;
+      else if (last.hHit && tm - last.hHit < 110) return;
+      last.hHit = tm;
+      var t = ctx.currentTime + 0.002, w = Math.min(1.15, 0.62 + 0.16 * Math.log(n)), r = rnd(0.92, 1.08);
+      voice({ type: 'sine', f: 118 * r, f2: 38, g: 0.07, a: 0.0015, d: crit ? 0.2 : 0.14, v: 0.62 * w, t: t, out: hSoft });
+      voice({ noise: 1, ft: 'lowpass', ff: 520 * r, ff2: 90, fg: 0.07, q: 0.6, a: 0.002, d: crit ? 0.16 : 0.11, v: 0.5 * w, t: t, out: hSoft });
+      voice({ noise: 1, ft: 'bandpass', ff: 900 * r, q: 0.7, a: 0.0006, d: 0.02, v: 0.2 * w, t: t + 0.003, out: hCrunch });
+      if (!lowPower) for (var k = 0; k < (crit ? 5 : 3); k++) // kleine Brocken
+        voice({ noise: 1, ft: 'bandpass', ff: rnd(1300, 3200), q: rnd(2, 4), a: 0.0005, d: rnd(0.006, 0.016), v: rnd(0.04, 0.08) * w, t: t + 0.03 + Math.random() * 0.14, pan: rnd(-0.6, 0.6) });
+      if (!crit) return;
+      voice({ type: 'sine', f: 74 * r, f2: 28, g: 0.16, a: 0.003, d: 0.24, v: 0.5 * w, t: t + 0.004, out: hSoft });
+      voice({ noise: 1, ft: 'lowpass', ff: 260, ff2: 45, fg: 0.15, a: 0.006, d: 0.18, v: 0.34 * w, t: t + 0.004, out: hSoft });
+    },
+    hammerThrow: function () { // rotierender Hammer: pulsierendes Wusch-Wusch
+      if (!thr('hThrow', 260)) return; var t = ctx.currentTime, D = 0.5;
+      voice({ noise: 1, ft: 'bandpass', ff: 300, q: 1.4, a: 0.04, h: D * 0.6, d: D * 0.4, v: 0.15, t: t,
+        ffm: function (fp, t0) { for (var k = 0; k * 0.07 < D; k++) { fp.setTargetAtTime(900, t0 + k * 0.07, 0.012); fp.setTargetAtTime(260, t0 + k * 0.07 + 0.035, 0.012); } } });
+      voice({ type: 'sine', f: 64, f2: 52, g: D, a: 0.05, h: D * 0.5, d: D * 0.4, v: 0.1, t: t, out: soft });
+    },
+    karateKick: function () { // scharfer Luftzug, riesiger Wumm, Druckwelle + Geroell
+      if (!thr('kKick', 400)) return; var t = ctx.currentTime, h = t + 0.085;
+      voice({ noise: 1, ft: 'bandpass', ff: 1400, ff2: 5200, fg: 0.08, q: 1.2, a: 0.07, d: 0.025, v: 0.22, t: t });
+      voice({ noise: 1, ft: 'highpass', ff: 1800, a: 0.0004, d: 0.012, v: 0.2, t: h });
+      voice({ type: 'sine', f: 150, f2: 26, g: 0.32, a: 0.002, d: 0.55, v: 0.8, t: h, out: soft });
+      voice({ noise: 1, ft: 'lowpass', ff: 1700, ff2: 60, fg: 0.4, a: 0.002, d: 0.45, v: 0.42, t: h, out: crunch });
+      voice({ noise: 1, ft: 'lowpass', ff: 320, ff2: 70, fg: 0.7, q: 0.8, a: 0.05, h: 0.1, d: 0.6, v: 0.3, t: h + 0.01, out: soft, rv: 0.3 }); // Druckwelle
+      voice({ type: 'sine', f: 48, f2: 22, g: 0.8, a: 0.02, d: 0.9, v: 0.35, t: h });
+      for (var k = 0; k < (lowPower ? 4 : 10); k++)
+        voice({ noise: 1, ft: 'bandpass', ff: rnd(500, 2600), q: rnd(2, 5), a: 0.0006, d: rnd(0.01, 0.03), v: rnd(0.05, 0.11), t: h + 0.06 + Math.pow(Math.random(), 1.4) * 0.6, pan: rnd(-0.8, 0.8) });
+    },
+    kyraUlt: function (stage) { // Ulti "Kyra's Karatekick": 0 = Ausholen + Wurf, 1 = Hammer schlaegt ein (Strom-Knall)
+      var S = ((+stage) | 0) >= 1 ? 1 : 0;
+      if (!thr('ky' + S, 600)) return; var t = ctx.currentTime;
+      if (S === 0) {
+        voice({ type: 'sawtooth', f: 55, f2: 220, g: 0.45, ft: 'lowpass', ff: 200, ff2: 2200, fg: 0.45, q: 6, a: 0.45, d: 0.06, v: 0.07, t: t, rv: 0.4 });
+        voice({ noise: 1, ft: 'bandpass', ff: 300, ff2: 4000, fg: 0.45, q: 2, a: 0.45, d: 0.05, v: 0.12, t: t, rv: 0.3 });
+        voice({ type: 'sine', f: 45, f2: 70, g: 0.45, a: 0.3, h: 0.1, d: 0.1, v: 0.3, t: t, out: soft });
+        for (var k = 0; k < 3; k++) zapAt(t + 0.1 + k * 0.11, 0.05, rnd(-0.6, 0.6));
+      } else {
+        crackAt(t, 0.5, rnd(-0.2, 0.2));
+        voice({ type: 'sine', f: 120, f2: 30, g: 0.3, a: 0.002, d: 0.5, v: 0.7, t: t, out: soft });
+        voice({ noise: 1, ft: 'lowpass', ff: 1400, ff2: 70, fg: 0.35, a: 0.002, d: 0.4, v: 0.36, t: t, out: crunch });
+      }
+    },
     /* ---- Map-Stinger ---- */
     spotlight: function () { // Buehnen-Spot: schwerer Schalter-Klonk, Lampe summt hoch, Glitzer
       if (!thr('spot', 500)) return; var t = ctx.currentTime;
@@ -1645,6 +1701,7 @@
     greatSwing: { K: 0.8 }, slash: {}, slashBig: {}, daggerSlash: {}, gem: {}, bookCast: {}, toxic: {}, rage: {}, voice: {}, bossVoice: {}
   };
   var SFX_HI = { thunderStrike: { K: 0.8 } }; // nicht verwerfbar, nur leiser
+  SFX_P.hammerHit = { K: 0.67, H: 1 }; SFX_P.hammerSwing = { K: 0.8 }; // Kyra: Treffer/Schwung verwerfbar wie Faust-Treffer
   var AUD = { sfx: {} };
   Object.keys(sfx).forEach(function (k) {
     var lo = SFX_P[k], pp = lo || SFX_HI[k] || null;

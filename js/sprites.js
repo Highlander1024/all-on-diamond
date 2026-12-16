@@ -4956,6 +4956,162 @@
   };
   function laneHit(y0, y1) { var m = ((y0 - (LANE_OFF - 78)) % LANE + LANE) % LANE; return m < 156 || m > LANE - (y1 - y0); }
 
+
+  /* ================================================================== *
+   * Kyra (3. spielbarer Charakter): blonde Kämpferin mit Kampfhammer
+   * - 'kyra' 14x20, 4 Lauf-Frames (Blick rechts), Hammer zeichnet das Spiel ('kyra_hammer', Griff unten)
+   * - SPR.portraitKyra / SPR.backKyra 48x64, Icon 'hammer'
+   * ================================================================== */
+  var KY_H = '#ffd45e', KY_HS = '#c8962e', KY_HH = '#fff2b4', KY_SK = '#f4c8a2', KY_SKS = '#c98e6a', KY_SKH = '#ffe2c8',
+    KY_TOP = '#f2f4fc', KY_TOPS = '#b8c0d8', KY_JN = '#1f3c80', KY_JND = '#13285a', KY_JNH = '#3a64b4', KY_BT = '#18141e', KY_BTH = '#3a3448',
+    KY_EYE = '#2a9cff', KY_STEEL = '#5a6278', KY_STEELD = '#2c3040', KY_STEELH = '#b4bed4', KY_WOOD = '#4a2e1c', KY_WOODH = '#7a5034';
+  function kyraF(f) {
+    var c = mk(14, 20), p = painter(gx(c)), R = p.R, P = p.P, b = f & 1, near = f === 0 ? 1 : (f === 2 ? -1 : 0);
+    function u(v) { return v + b; }
+    // Pferdeschwanz (weht nach hinten, schwingt pro Frame)
+    var sw = f === 0 ? 0 : f === 2 ? 1 : (f === 1 ? 0 : 1);
+    R(3, u(2), 2, 2, KY_H); R(2 - sw, u(3), 2, 2, KY_H); R(1 - sw, u(5), 2, 2, KY_HS); P(1 - sw, u(7), KY_HS); P(2, u(3), KY_HH);
+    P(4, u(2), '#ff2bd6');                                                        // Neon-Haargummi
+    // hinterer Arm
+    if (near === -1) { R(3, u(9), 2, 3, KY_SK); P(3, u(12), KY_SKS); }
+    else R(4, u(9), 1, 3, KY_SKS);
+    // Beine (dunkle Jeans) + Stiefel
+    var h0 = 14 + b;
+    R(4, h0, 7, 1, KY_JN); P(4, h0, KY_JND);
+    if (near === 1) {
+      R(4, 15, 2, 1, KY_JND); R(3, 16, 2, 1, KY_JND); P(3, 17, KY_JND); R(1, 18, 3, 1, KY_BT); P(2, 17, KY_BT);
+      R(7, 15, 3, 1, KY_JN); R(8, 16, 3, 1, KY_JN); R(9, 17, 2, 1, KY_JN); P(10, 16, KY_JNH); P(10, 17, KY_JNH);
+      R(9, 18, 4, 1, KY_BT); P(12, 18, KY_BTH);
+    } else if (near === -1) {
+      R(7, 15, 3, 1, KY_JND); R(8, 16, 3, 1, KY_JND); R(9, 17, 2, 1, KY_JND); R(9, 18, 4, 1, KY_BT);
+      R(4, 15, 3, 1, KY_JN); R(3, 16, 3, 1, KY_JN); R(2, 17, 2, 1, KY_JN); P(5, 15, KY_JNH); P(4, 16, KY_JNH);
+      R(1, 18, 3, 1, KY_BT); P(3, 18, KY_BTH);
+    } else if (f === 1) {
+      R(5, 16, 2, 1, KY_JND); R(3, 17, 3, 1, KY_BT);
+      R(7, 16, 3, 1, KY_JN); R(7, 17, 3, 1, KY_JN); P(9, 16, KY_JNH); P(9, 17, KY_JNH); R(7, 18, 5, 1, KY_BT); P(11, 18, KY_BTH);
+    } else {
+      R(5, 16, 2, 2, KY_JND); R(4, 18, 4, 1, KY_BT);
+      R(7, 16, 3, 1, KY_JN); P(9, 16, KY_JNH); R(8, 17, 4, 1, KY_BT); P(11, 17, KY_BTH);
+    }
+    // Hüfte: Gürtel mit Neon-Schnalle
+    R(4, u(13), 7, 1, KY_JN); R(4, u(13), 7, 1, '#20182a'); P(8, u(13), CY);
+    // Rumpf: weißes Top (bauchfrei), schmale Taille
+    R(5, u(8), 5, 4, KY_TOP); R(4, u(9), 1, 2, KY_TOPS); R(5, u(11), 5, 1, KY_TOPS);
+    P(9, u(8), '#ffffff'); P(8, u(9), '#ffffff');
+    R(5, u(12), 5, 1, KY_SK); P(7, u(12), KY_SKS);                                // Bauch
+    P(6, u(9), '#2a9cff'); P(7, u(10), '#2a9cff');                                // kleiner Neon-Blitz auf dem Top
+    // Hals + Kopf (Blick rechts)
+    R(7, u(7), 2, 1, KY_SKS);
+    R(6, u(2), 5, 5, KY_SK); P(11, u(4), KY_SK); R(10, u(6), 1, 1, KY_SKS);
+    P(9, u(5), KY_EYE); P(10, u(5), KY_SK); P(9, u(4), '#8a5a1e');                  // blaues Auge (Zeile 5, Spalte 9), Braue
+    P(10, u(6), '#d0566a');                                                       // Lippen
+    // Haare: Pony + Oberkopf
+    R(5, u(0), 5, 1, KY_H); R(4, u(1), 7, 2, KY_H); R(5, u(2), 2, 3, KY_H); P(10, u(2), KY_H); P(11, u(2), KY_HS);
+    R(6, u(0), 3, 1, KY_HH); P(7, u(1), KY_HH); P(5, u(4), KY_HS); P(6, u(5), KY_HS);
+    // vorderer Arm (hält den Hammer, Hand bei x 10–11 / y 11)
+    if (near === -1) { R(9, u(9), 2, 2, KY_SK); R(10, u(11), 2, 1, KY_SK); P(11, u(11), KY_SKH); }
+    else { R(9, u(9), 2, 2, KY_SK); R(10, u(10), 2, 2, KY_SK); P(11, u(10), KY_SKH); P(10, u(11), KY_SKS); }
+    return outline(c);
+  }
+  function kyraHammer() { // 9x18, Griff unten (Drehpunkt ~ (4,16)), Kopf oben
+    var c = mk(9, 18), p = painter(gx(c)), R = p.R, P = p.P;
+    R(4, 5, 2, 12, KY_WOOD); R(4, 5, 1, 12, KY_WOODH);
+    for (var y = 11; y < 17; y += 2) R(4, y, 2, 1, '#1a1420');                   // Griffband
+    P(4, 17, '#2c3040'); P(5, 17, '#2c3040');
+    R(0, 0, 9, 6, KY_STEEL); R(0, 0, 9, 1, KY_STEELH); R(0, 5, 9, 1, KY_STEELD); R(0, 0, 1, 6, KY_STEELH); R(8, 0, 1, 6, KY_STEELD);
+    R(1, 2, 7, 2, '#00b8ff'); R(2, 2, 5, 1, '#9ae6ff');                          // Neon-Band
+    P(4, 3, '#ffffff');
+    return outline(c);
+  }
+  function buildPortraitKyra() {
+    var c = mk(48, 64), g = gx(c), f = mk(48, 64), fg = gx(f), q = painter(fg), R = q.R, P = q.P, L = q.L, E = q.E, x, y, i;
+    // Hammerstiel über der rechten Schulter, Kopf oben rechts
+    for (i = 0; i < 34; i++) { var hx = 34 + Math.round(i * 0.26), hy = 62 - i; P(hx, hy, KY_WOOD); P(hx + 1, hy, KY_WOODH); }
+    R(36, 22, 2, 8, '#1a1420');
+    R(33, 16, 14, 9, KY_STEEL); R(33, 16, 14, 1, KY_STEELH); R(33, 24, 14, 1, KY_STEELD); R(33, 16, 1, 9, KY_STEELH);
+    R(34, 19, 12, 3, '#00b8ff'); R(35, 19, 10, 1, '#9ae6ff'); P(40, 20, '#ffffff');
+    // Haare hinten (lang, Pferdeschwanz fällt über die linke Schulter)
+    E(23, 24, 12, 13, KY_HS); E(11, 40, 4, 10, KY_H); E(10, 46, 3, 7, KY_HS); R(9, 30, 5, 10, KY_H);
+    // Körper: weißes Top, Schultern
+    E(24, 52, 17, 8, KY_SK); R(7, 52, 34, 12, KY_SK);
+    E(24, 57, 13, 9, KY_TOP); R(11, 55, 26, 9, KY_TOP);
+    L(11, 55, 15, 50, KY_TOP); L(37, 55, 33, 50, KY_TOP); L(12, 55, 15, 51, KY_TOP); L(36, 55, 33, 51, KY_TOP);   // Träger
+    R(11, 62, 26, 2, KY_TOPS); L(18, 56, 30, 56, KY_TOPS); P(24, 58, '#ffffff');
+    L(20, 59, 23, 57, '#2a9cff'); L(23, 57, 22, 60, '#2a9cff'); L(22, 60, 26, 58, '#2a9cff');   // Neon-Blitz-Print
+    R(7, 58, 3, 6, KY_SKS); R(38, 58, 3, 6, KY_SKS);
+    // Hals
+    R(20, 38, 9, 12, KY_SKS); R(21, 38, 7, 10, KY_SK);
+    // Kopf
+    E(24, 25, 9, 11, KY_SK); R(16, 22, 17, 8, KY_SK); E(20, 26, 2.5, 6, KY_SKH);
+    E(24, 34, 6, 3, KY_SK);
+    // Augen (blau), Brauen, Nase, Mund
+    R(18, 25, 4, 2, '#ffffff'); R(27, 25, 4, 2, '#ffffff'); R(19, 25, 2, 2, KY_EYE); R(28, 25, 2, 2, KY_EYE); P(19, 25, '#9ae0ff'); P(28, 25, '#9ae0ff');
+    L(17, 24, 21, 23, '#3a2410'); L(17, 24, 22, 24, '#3a2410'); L(27, 23, 31, 24, '#3a2410'); L(27, 24, 31, 24, '#3a2410');
+    L(17, 22, 21, 21, '#a07028'); L(27, 21, 31, 22, '#a07028');
+    P(24, 28, KY_SKS); P(24, 29, KY_SKS); P(25, 30, KY_SKS);
+    R(21, 33, 6, 1, '#c84a60'); R(22, 34, 4, 1, '#e86a80'); P(27, 32, '#c84a60');  // schiefes Grinsen
+    P(18, 30, '#ff9aa8'); P(30, 30, '#ff9aa8');                                   // Wangen
+    // Haare vorn: Pony + seitliche Strähnen
+    E(24, 16, 11, 6, KY_H); R(14, 16, 21, 4, KY_H);
+    for (x = 14; x < 34; x++) { var l = 19 + ((x * 5) % 4) + (x < 20 ? 2 : 0); for (y = 19; y < l; y++) P(x, y, (x + y) & 1 ? KY_H : KY_HS); }
+    R(14, 18, 3, 16, KY_H); R(32, 18, 3, 13, KY_H); R(14, 26, 2, 10, KY_HS); P(33, 30, KY_HS);
+    E(21, 13, 5, 2, KY_HH); L(16, 17, 30, 14, KY_HH);
+    R(11, 14, 3, 3, '#ff2bd6'); P(12, 15, '#ffd0f4');                            // Neon-Haargummi
+    rimLight(f, 24, MG, CY, 8);
+    g.drawImage(f, 0, 0);
+    var pp = painter(g);
+    pp.P(40, 13, '#ffffff'); pp.P(44, 14, CY); pp.P(46, 12, '#9ae6ff'); pp.P(3, 4, WH); pp.P(5, 9, CY); pp.P(43, 26, '#9ae6ff');
+    outline(c);
+    return c;
+  }
+  function buildBackKyra() {
+    var c = mk(48, 64), g = gx(c), p = painter(g), R = p.R, P = p.P, L = p.L, E = p.E, x, y, i;
+    // Hammer quer über dem Rücken (Kopf links oben, Stiel nach rechts unten)
+    for (i = 0; i < 40; i++) { var hx = 8 + i, hy = 30 + Math.round(i * 0.62); if (hy < 64) { P(hx, hy, KY_WOOD); P(hx, hy + 1, KY_WOODH); } }
+    // Schultern + Rücken (weißes Top mit Neon-Emblem)
+    E(24, 46, 17, 7, KY_SK); R(6, 46, 36, 18, KY_SK);
+    R(0, 50, 7, 14, KY_SK); R(41, 50, 7, 14, KY_SK); R(0, 50, 2, 14, KY_SKS); R(46, 50, 2, 14, KY_SKS);
+    E(24, 52, 13, 6, KY_TOP); R(11, 50, 26, 12, KY_TOP); L(13, 50, 16, 44, KY_TOP); L(35, 50, 32, 44, KY_TOP);
+    R(11, 61, 26, 1, KY_TOPS); R(11, 50, 1, 11, KY_TOPS); R(36, 50, 1, 11, KY_TOPS);
+    R(12, 62, 24, 2, KY_SK);                                                      // Rücken-Haut über der Jeans
+    R(4, 63, 40, 1, KY_JN);
+    // Emblem: Hammer mit Blitz in einem Ring (Neon)
+    var cx = 24, cy = 55;
+    p.O(cx, cy, 6, 6, '#2a9cff'); R(cx - 3, cy - 3, 7, 3, '#00b8ff'); R(cx, cy, 1, 4, '#00b8ff'); P(cx, cy - 2, '#ffffff');
+    L(cx + 4, cy - 6, cx + 2, cy - 2, MG); L(cx + 2, cy - 2, cx + 5, cy - 2, MG); L(cx + 5, cy - 2, cx + 3, cy + 2, MG);
+    // Hals + Kopf von hinten
+    R(20, 34, 9, 12, KY_SKS); R(21, 34, 7, 10, KY_SK);
+    R(14, 20, 2, 5, KY_SKS); R(33, 20, 2, 5, KY_SKS);
+    E(24, 21, 10, 11, KY_H); E(22, 16, 5, 3, KY_HH);
+    for (y = 12; y < 32; y++) for (x = 15; x < 34; x++) if (((x * 3 + y) % 7) === 0) P(x, y, KY_HS);
+    // Pferdeschwanz mittig nach unten
+    R(22, 28, 5, 3, '#ff2bd6'); P(24, 29, '#ffd0f4');
+    E(24.5, 38, 4, 7, KY_H); E(24.5, 45, 3, 5, KY_HS); P(24, 50, KY_HS); L(23, 33, 23, 44, KY_HH);
+    // Hammerkopf links oben (über die Schulter ragend)
+    R(1, 22, 13, 10, KY_STEEL); R(1, 22, 13, 1, KY_STEELH); R(1, 31, 13, 1, KY_STEELD); R(1, 22, 1, 10, KY_STEELH);
+    R(2, 25, 11, 3, '#00b8ff'); R(3, 25, 9, 1, '#9ae6ff'); P(7, 26, '#ffffff');
+    // Funken
+    P(2, 18, '#ffffff'); P(15, 20, CY); P(44, 40, '#9ae6ff'); P(46, 8, WH);
+    outline(c);
+    return c;
+  }
+  function kyraIcon() {
+    var c = mk(16, 16), p = painter(gx(c)), R = p.R, P = p.P, L = p.L;
+    for (var i = 0; i < 9; i++) { P(4 + i, 15 - i, KY_WOOD); P(5 + i, 15 - i, KY_WOODH); }   // Stiel diagonal
+    R(1, 2, 9, 6, KY_STEEL); R(1, 2, 9, 1, KY_STEELH); R(1, 7, 9, 1, KY_STEELD);
+    R(2, 4, 7, 2, '#00b8ff'); R(3, 4, 5, 1, '#9ae6ff');
+    L(12, 1, 10, 5, YE); L(10, 5, 13, 5, YE); L(13, 5, 11, 9, YE);
+    P(14, 11, CY); P(0, 12, CY); P(13, 14, '#ffffff');
+    return outline(c);
+  }
+  safe(function () {
+    var fr = [0, 1, 2, 3].map(function (f) { return shadeSpr(kyraF(f), { ra: 0.4 }); });
+    reg('kyra', fr);
+  });
+  safe(function () { reg('kyra_hammer', [kyraHammer()]); });
+  ICONS.hammer = safe(kyraIcon, PLACEHOLDER);
+  SPR.portraitKyra = safe(buildPortraitKyra, mk(48, 64));
+  SPR.backKyra = safe(buildBackKyra, mk(48, 64));
   SPR.beat = null; // optional: Spiel darf den Beat-Zähler setzen (Disco-Puls), sonst 124 BPM aus t
   SPR.names = Object.keys(CACHE);
 
