@@ -5080,6 +5080,70 @@
     reg('kyra', fr);
   });
   safe(function () { reg('kyra_hammer', [kyraHammer()]); });
+  /* ---- Kyra: Karatekick-Posen (Ulti Teil 2) · 'kyra_kick' 30x22, Blick rechts, Hüfte bei (15,14)
+   *  Frame 0 = Kammer (Knie hoch), 1 = gestreckter fliegender Seittritt, 2 = Landung (tiefe Hocke) ---- */
+  function kyraKickF(f) {
+    var c = mk(30, 22), p = painter(gx(c)), R = p.R, P = p.P, L = p.L;
+    function TL(x0, y0, x1, y1, w, col) { for (var k = 0; k < w; k++) L(x0, y0 + k, x1, y1 + k, col); }
+    function head(hx, hy, shout) { // Gesicht 5x5 ab (hx, hy), Blick rechts
+      R(hx, hy, 5, 5, KY_SK); P(hx + 5, hy + 2, KY_SK); P(hx + 4, hy + 4, KY_SKS);
+      P(hx + 3, hy + 3, KY_EYE); P(hx + 3, hy + 2, '#3a2410'); P(hx + 4, hy + 2, '#3a2410');             // Auge + zornige Braue
+      if (shout) { R(hx + 3, hy + 5, 2, 1, '#7a1a2a'); P(hx + 4, hy + 5, '#d0566a'); } else P(hx + 4, hy + 4, '#d0566a');
+      R(hx, hy - 2, 5, 1, KY_H); R(hx - 1, hy - 1, 7, 2, KY_H); R(hx - 1, hy, 2, 3, KY_H); P(hx + 5, hy, KY_HS);
+      R(hx + 1, hy - 2, 3, 1, KY_HH); P(hx + 2, hy - 1, KY_HH); P(hx - 1, hy + 2, KY_HS);
+      P(hx - 2, hy, '#ff2bd6');                                                                         // Neon-Haargummi
+    }
+    if (f === 0) { // Kammer: Knie bis zur Brust, Fäuste in Deckung
+      R(8, 3, 3, 2, KY_H); R(5, 4, 4, 2, KY_H); R(3, 5, 3, 1, KY_HS); P(2, 6, KY_HS);                  // Pferdeschwanz weht
+      R(11, 9, 1, 3, KY_SKS); P(11, 12, KY_SKS);                                                         // hinterer Arm
+      R(12, 14, 2, 5, KY_JND); P(13, 15, KY_JN); R(11, 19, 4, 2, KY_BT); P(14, 19, KY_BTH);              // Standbein
+      R(12, 8, 5, 4, KY_TOP); R(12, 11, 5, 1, KY_TOPS); P(16, 8, '#ffffff'); P(13, 9, '#2a9cff'); P(14, 10, '#2a9cff');
+      R(12, 12, 5, 1, KY_SK); R(12, 13, 5, 1, '#20182a'); P(15, 13, CY);                                // Bauch + Gürtel
+      R(14, 7, 2, 1, KY_SKS); head(13, 2, false);
+      TL(15, 13, 20, 10, 3, KY_JN); P(19, 10, KY_JNH); P(20, 10, KY_JNH);                                 // Oberschenkel hoch
+      TL(20, 11, 18, 15, 2, KY_JN); P(21, 11, KY_JND);                                                   // Unterschenkel zurückgefaltet
+      R(16, 16, 4, 2, KY_BT); P(19, 16, KY_BTH);                                                         // Stiefel
+      R(16, 9, 2, 2, KY_SK); R(18, 7, 2, 2, KY_SK); P(19, 7, KY_SKH);                                    // vordere Faust vor dem Kinn
+    } else if (f === 1) { // fliegender Seittritt: Körper nach hinten gelehnt, Bein voll gestreckt
+      R(3, 5, 4, 2, KY_H); R(0, 6, 4, 1, KY_H); R(0, 7, 3, 1, KY_HS);                                    // Pferdeschwanz fliegt nach hinten
+      TL(9, 11, 4, 13, 2, KY_SK); R(2, 13, 2, 2, KY_SKS); P(2, 13, KY_SK);                               // hinterer Arm ausgestreckt nach hinten
+      TL(12, 15, 10, 18, 2, KY_JND); TL(10, 18, 13, 19, 2, KY_JND); R(13, 18, 3, 3, KY_BT);              // hinteres Bein angezogen
+      R(9, 9, 5, 4, KY_TOP); R(10, 8, 3, 1, KY_TOP); R(9, 12, 5, 1, KY_TOPS); P(12, 9, '#ffffff'); P(10, 10, '#2a9cff'); P(11, 11, '#2a9cff');
+      R(10, 13, 5, 1, KY_SK); R(11, 14, 5, 1, '#20182a'); P(14, 14, CY);
+      R(10, 7, 2, 1, KY_SKS); head(8, 3, true);
+      R(14, 12, 10, 3, KY_JN); R(14, 12, 10, 1, KY_JNH); R(14, 14, 10, 1, KY_JND);                       // Trittbein gestreckt
+      R(24, 11, 4, 4, KY_BT); R(28, 12, 1, 3, KY_BT); R(24, 11, 4, 1, KY_BTH); P(28, 12, '#ffffff');     // Stiefel, Ferse vorn
+      R(13, 9, 2, 2, KY_SK); R(14, 8, 2, 1, KY_SK); P(15, 8, KY_SKH);                                    // vordere Faust an der Brust
+    } else { // Landung: tiefe Hocke, eine Hand am Boden
+      R(8, 7, 3, 2, KY_H); R(5, 8, 3, 1, KY_H); R(4, 9, 2, 1, KY_HS);
+      TL(12, 13, 9, 18, 2, KY_SK); R(8, 19, 3, 1, KY_SKS);                                               // Hand stützt am Boden
+      TL(13, 16, 7, 20, 2, KY_JND); R(4, 20, 4, 2, KY_BT);                                               // hinteres Bein weit gestreckt
+      R(12, 11, 5, 4, KY_TOP); R(12, 14, 5, 1, KY_TOPS); P(16, 11, '#ffffff'); P(13, 12, '#2a9cff'); P(14, 13, '#2a9cff');
+      R(12, 15, 5, 1, '#20182a'); P(15, 15, CY);
+      R(14, 10, 2, 1, KY_SKS); head(13, 5, false);
+      TL(15, 16, 19, 16, 2, KY_JN); TL(19, 17, 20, 20, 2, KY_JN); P(18, 16, KY_JNH); R(19, 20, 4, 2, KY_BT); P(22, 20, KY_BTH); // vorderes Bein gebeugt
+      R(16, 12, 2, 2, KY_SK); R(18, 10, 2, 2, KY_SK); P(19, 10, KY_SKH);                                 // Faust oben
+    }
+    return outline(c);
+  }
+  function buildKyraKickPor() { // Cut-in-Bild „KARATEKICK!": Kyra im fliegenden Seittritt, 64x44, doppelt so fein wie das Spiel-Sprite
+    var c = mk(64, 44), g = gx(c), src = kyraKickF(1), p = painter(g), R = p.R, P = p.P, L = p.L, i;
+    for (i = 0; i < 9; i++) { var ly = 6 + i * 4; R(0, ly, 10 + ((i * 7) % 5) * 3, 1, i % 2 ? '#2a9cff' : '#9ae6ff'); } // Speed-Lines hinter ihr
+    g.imageSmoothingEnabled = false; g.drawImage(src, 2, 0, 60, 44);
+    // Details in doppelter Auflösung: großes Auge, Kiai-Schrei, Haar-Glanz, Muskel-Linie am Bein
+    R(24, 13, 3, 2, '#ffffff'); R(25, 13, 2, 2, KY_EYE); P(26, 13, '#9ae0ff'); L(23, 11, 27, 12, '#3a2410');
+    R(25, 17, 4, 3, '#5a0a1a'); R(26, 18, 2, 1, '#ff6a80'); P(25, 17, '#ffffff'); P(28, 17, '#ffffff');
+    L(18, 4, 26, 3, KY_HH); L(8, 12, 14, 11, KY_HH);
+    L(32, 25, 48, 25, KY_JNH); L(34, 29, 47, 29, KY_JND);
+    // Treffer-Stern an der Ferse
+    var fx = 59, fy = 27;
+    L(fx - 4, fy, fx + 4, fy, '#ffffff'); L(fx, fy - 6, fx, fy + 6, '#ffffff'); L(fx - 3, fy - 3, fx + 3, fy + 3, CY); L(fx - 3, fy + 3, fx + 3, fy - 3, CY);
+    P(fx, fy, '#ffffff'); P(fx + 2, fy - 8, '#9ae6ff'); P(fx - 2, fy + 8, MG);
+    rimLight(c, 30, MG, CY, 4);
+    return c;
+  }
+  safe(function () { reg('kyra_kick', [0, 1, 2].map(function (f) { return shadeSpr(kyraKickF(f), { ra: 0.4 }); })); });
+  SPR.portraitKyraKick = safe(buildKyraKickPor, mk(64, 44));
   ICONS.hammer = safe(kyraIcon, PLACEHOLDER);
   SPR.portraitKyra = safe(buildPortraitKyra, mk(48, 64));
   SPR.backKyra = safe(buildBackKyra, mk(48, 64));

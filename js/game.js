@@ -4491,7 +4491,9 @@ function drawPlayer() {
   var lgU = isUrek() ? urekLunge() : null; if (lgU) ctx.translate(lgU[0], lgU[1]); // Runde 11: Ausfallschritt beim Schlag
   if (katTier() === 3) drawGreat(true); // Zweihänder über der Schulter (hinter Apu)
   var kyB = isKyra() && kyHamBehind(); if (kyB) drawKyraHammer(); // Kyra: Hammer in Ruhe hinter dem Rücken
-  if (psc === 1) dImg(spr, P.x, apuDrawY());
+  var kyK = isKyra() ? kyPose() : -1; // Runde 12: Karatekick-Posen während der Ulti
+  if (kyK >= 0) drawKyraKick(kyK);
+  else if (psc === 1) dImg(spr, P.x, apuDrawY());
   else { var pw = spr.width * psc, ph2 = spr.height * psc, fy = apuDrawY() + spr.height / 2; ctx.drawImage(spr, round(P.x - pw / 2), round(fy - ph2), round(pw), round(ph2)); } // wächst ab den Füßen
   ctx.globalAlpha = 1;
   if (isUrek()) drawUrekGloves();
@@ -5143,13 +5145,13 @@ function drawAtmo(dt) {
 }
 
 /* ---- Cut-in-Banner ---- */
-function drawCutIn(p, img, title, sub, cA, cB, tFill, tStroke, edge) {
+function drawCutIn(p, img, title, sub, cA, cB, tFill, tStroke, edge, mir) { // mir: gespiegelt (von rechts, Bild rechts, Gegen-Neigung) – Kyras zweites Cut-in
   if (p <= 0 || p >= 1) return;
-  var inT = easeOut(clamp(p / .2, 0, 1)), outT = clamp((p - .8) / .2, 0, 1);
-  var off = (1 - inT) * -VW * 1.3 + outT * outT * VW * 1.3;
+  var inT = easeOut(clamp(p / .2, 0, 1)), outT = clamp((p - .8) / .2, 0, 1), sg = mir ? -1 : 1;
+  var off = ((1 - inT) * -VW * 1.3 + outT * outT * VW * 1.3) * sg;
   var bh = min(110, VH * .3);
   ctx.save();
-  ctx.translate(VW / 2 + off, VH / 2); ctx.rotate(-.2);
+  ctx.translate(VW / 2 + off, VH / 2); ctx.rotate(-.2 * sg);
   var gr = ctx.createLinearGradient(-VW, 0, VW, 0);
   gr.addColorStop(0, cstr(cA, .95)); gr.addColorStop(.5, 'rgba(12,4,30,.95)'); gr.addColorStop(1, cstr(cB, .95));
   ctx.fillStyle = gr; ctx.fillRect(-VW, -bh / 2, VW * 2, bh);
@@ -5160,15 +5162,16 @@ function drawCutIn(p, img, title, sub, cA, cB, tFill, tStroke, edge) {
   // Portrait
   if (img) {
     ctx.save(); ctx.beginPath(); ctx.rect(-VW, -bh / 2, VW * 2, bh); ctx.clip();
-    var sc = max(1, floor(bh * 1.6 / img.height)), iw = img.width * sc, ih = img.height * sc;
+    var wide = img.width > img.height, sc = max(1, floor(bh * (wide ? 1.15 : 1.6) / img.height)), iw = img.width * sc, ih = img.height * sc;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(img, round(-VW * .34 - iw / 2 + (1 - inT) * 60), round(-ih * .38), iw, ih);
+    if (mir) { ctx.save(); ctx.translate(round(VW * .3 + (1 - inT) * -60), 0); ctx.scale(-1, 1); ctx.drawImage(img, round(-iw / 2), round(wide ? -ih / 2 : -ih * .38), iw, ih); ctx.restore(); }
+    else ctx.drawImage(img, round(-VW * .34 - iw / 2 + (1 - inT) * 60), round(wide ? -ih / 2 : -ih * .38), iw, ih);
     ctx.restore();
   }
   // Text
   var fsz = min(26, floor(VW / (title.length + 6)));
   ctx.font = fsz + 'px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  var tx = VW * .1 + (1 - inT) * -80;
+  var tx = (VW * .1 + (1 - inT) * -80) * sg;
   ctx.lineWidth = 6; ctx.strokeStyle = '#1a0020'; ctx.strokeText(title, tx, -4);
   ctx.lineWidth = 3; ctx.strokeStyle = tStroke || '#ff2bd6'; ctx.strokeText(title, tx, -4);
   ctx.fillStyle = tFill || '#ffe600'; ctx.fillText(title, tx, -4);
@@ -5782,26 +5785,29 @@ function setBossHP(e, base, secs) {
   var est = dpsEst(), hp = round(max(base, est * secs));
   e.hp = e.mhp = hp; e.hpBase = round(base); e.hpEst = round(est); e.bornT = G.t;
 }
+var ULT_HV_RAW = 1.8; // Runde 12: Kyras Karatekick + Ureks Leuchtturm-Sturz/Inferno-Faust treffen Bosse roh ×1,8 (Deckel + Budget mitskaliert)
 function bossDmgCap(e, dmg) {
   var ul = SRC === 'ulti', cap = e.boss ? (ul ? .12 : .06) : (ul ? .4 : .25);
-  dmg = min(dmg, max(1, ceil(e.mhp * cap)));                  // kein Treffer über 6 % (Ulti 12 %) der Max-HP
+  var mul = ul && e.boss && ult && (ult.kyra || ult.urek) ? ULT_HV_RAW : 1;
+  dmg = min(dmg * mul, max(1, ceil(e.mhp * cap * mul)));      // kein Treffer über 6 % (Ulti 12 %, Kyra/Urek-Ulti 21,6 %) der Max-HP
   var bud = e.mhp / (e.boss ? 22 : 4.7), now = G.t;            // Schadens-Budget pro Sekunde → Boss lebt ≥ ~20 s, Elite ≥ ~4 s
   e.bA = max(0, (e.bA || 0) - bud * (now - (e.bT == null ? now : e.bT))); e.bT = now;
-  if (e.bA + dmg > bud) { var over = e.bA + dmg - bud; dmg = max(1, round(dmg - over * .92)); }
-  e.bA += dmg;
+  if (e.bA * mul + dmg > bud * mul) { var over = e.bA * mul + dmg - bud * mul; dmg = max(1, round(dmg - over * .92)); }
+  else dmg = round(dmg);
+  e.bA += dmg / mul;                                           // Kyra/Urek: Ulti-Treffer belasten das Budget nur mit 1/1,8
   return dmg;
 }
-/* ---- Ulti-Bonus gegen Bosse: jede Ulti (Neon-Iaido alle Stufen/Rache, Leuchtturm-Sturz) zieht jedem getroffenen Boss einmal pro Einsatz
-   18 % seiner Max-HP ab (Eliten 25 %) – zusätzlich zum normalen Ulti-Schaden, ohne Treffer-Deckel und ohne Sekunden-Budget.
+/* ---- Ulti-Bonus gegen Bosse: jede Ulti (Neon-Iaido alle Stufen/Rache, Leuchtturm-Sturz, Karatekick) zieht jedem getroffenen Boss einmal pro Einsatz
+   18 % seiner Max-HP ab (Runde 12: Urek + Kyra 25 %; Eliten 25 %) – zusätzlich zum normalen Ulti-Schaden, ohne Treffer-Deckel und ohne Sekunden-Budget.
    Phasen-Sperren (BjörN Prime bei 50 %) werden respektiert: der Bonus endet genau an der Sperre. ---- */
-var ULT_BONUS_BOSS = .18, ULT_BONUS_ELITE = .25;
-function ultBossBonus(e, frac, key) { // Runde 11: frac/key = Anteil je Phase (Urek: 8 % + 10 % = max. 18 % pro Einsatz)
+var ULT_BONUS_BOSS = .18, ULT_BONUS_BOSS_HV = .25, ULT_BONUS_ELITE = .25;
+function ultBossBonus(e, frac, key) { // frac/key = Anteil je Phase (Runde 12: Urek 10 % + 15 %, Kyra 8 % + 17 % = max. 25 % pro Einsatz)
   if (!ult || !e || e.dead || !(e.boss || e.elite) || fin) return 0;
   var bon = ult.bon || (ult.bon = {}), bk = e.id + (key || '');
   if (bon[bk]) return 0;
   bon[bk] = 1; frac = frac > 0 ? min(1, frac) : 1;
   if (e.shield > 0 || e.gs === 1) return 0;                            // unverwundbar (z. B. Prime-Schild) → kein Bonus
-  var dmg = round(e.mhp * (e.boss ? ULT_BONUS_BOSS : ULT_BONUS_ELITE) * frac), lock = false;
+  var dmg = round(e.mhp * (e.boss ? (ult.urek || ult.kyra ? ULT_BONUS_BOSS_HV : ULT_BONUS_BOSS) : ULT_BONUS_ELITE) * frac), lock = false;
   if (e.prime && !e.enr) { var fl = e.mhp * .5; if (e.hp - dmg <= fl) { dmg = max(0, round(e.hp - fl)); lock = true; } } // Prime-Phasensperre
   if (dmg <= 0) { if (lock && !e.enr) { e.hp = e.mhp * .5; primeEnrage(e); } return 0; }
   var dealt = min(dmg, max(0, e.hp)), os = SRC; SRC = 'ulti';
@@ -6091,7 +6097,7 @@ function drawGravDark() {
 /* ======================= Urek: Ulti „Leuchtturm-Sturz" → Phase 2 „Inferno-Faust" ======================= */
 /* Runde 11: Zwei-Phasen-Ulti. Phase 1 = Leuchtturm-Sturz (Energiekugel-Einschlag), Phase 2 = Inferno-Faust: Urek holt aus, die Faust
    entzündet sich, dann rast eine riesige Feuerfaust-Walze Richtung Cursor (Touch: Auto-Ziel) – Schaden entlang der Bahn, Brand,
-   brennender Boden, kolossale Explosion am Ende. Boss-Bonus: insgesamt höchstens 18 % (Phase 1: 8 %, Phase 2: 10 %) je Boss und Einsatz. */
+   brennender Boden, kolossale Explosion am Ende. Boss-Bonus: insgesamt höchstens 25 % (Phase 1: 10 %, Phase 2: 15 %) je Boss und Einsatz (Runde 12, vorher 8 % + 10 %). */
 var URK_TIERS = [
   { n: 'LEUCHTTURM-STURZ', sub: 'UREK · DAS LEUCHTFEUER FÄLLT', hud: 'LEUCHTTURM', dmg: 1, R: 1, orbs: 0, grav: false, cA: 'au', cB: 'vi', hx: '#ffc21a',
     n2: 'INFERNO-FAUST', s2: 'PHASE 2 · DIE FAUST BRENNT', fL: 300, fW: 30, fE: 95, fD: 1 },
@@ -6100,7 +6106,7 @@ var URK_TIERS = [
   { n: 'LEUCHTTURM: SUPERNOVA', sub: 'DER SCHACHT DES LICHTS', hud: 'SUPERNOVA', dmg: 2.4, R: 1.5, orbs: 12, grav: true, cA: 'vi', cB: 'au', hx: '#b45aff',
     n2: 'INFERNO-FAUST: WELTENBRAND', s2: 'PHASE 2 · ALLES BRENNT', fL: 430, fW: 48, fE: 150, fD: 2.4 }
 ];
-var UK_IN = .45, UK_UP = 1.1, UK_DN = 1.2, UK_P2 = 2.0, FF_WIND = .78, FF_TRAV = .55, URK_BON_A = .08 / .18, URK_BON_B = .10 / .18;
+var UK_IN = .45, UK_UP = 1.1, UK_DN = 1.2, UK_P2 = 2.0, FF_WIND = .78, FF_TRAV = .55, URK_BON_A = .10 / .25, URK_BON_B = .15 / .25; // Runde 12: 10 % + 15 % = 25 %
 function startUrekUlt(tr) {
   var U = URK_TIERS[tr];
   ult = { urek: true, t: 0, tier: tr, tg: [], idx: 0, boom: false, sx: P.x, sy: P.y, lx: P.x, ly: P.y, orbs: [], snd: false, ff: null,
@@ -6627,39 +6633,73 @@ function drawKyraFx() { // Lichtpass: Aufprall, Schwung-Bögen, Wirbel, Spalten,
 
 /* ======================= Kyra: Ulti „Kyra's Karatekick" ======================= */
 var KYR_TIERS = [
-  { n: "KYRA'S KARATEKICK", sub: 'HAMMER RAUS · FUSS REIN', hud: 'KARATEKICK', dmg: 1, R: 1, cone: .36, L: 1, fan: 0, volt: false, cA: 'ic', cB: 'mg', hx: '#5ad0ff' },
-  { n: 'KARATEKICK II', sub: 'GELADENER HAMMER · LÄNGERER TRITT', hud: 'KARATEKICK II', dmg: 1.6, R: 1.2, cone: .44, L: 1.25, fan: 0, volt: true, cA: 'ic', cB: 'cy', hx: '#9ae6ff' },
-  { n: 'KYRA: STURMTRITT', sub: 'DREIFACHER KEGEL · DONNERHAMMER', hud: 'STURMTRITT', dmg: 2.4, R: 1.4, cone: .5, L: 1.5, fan: 1, volt: true, cA: 'eb', cB: 'cy', hx: '#2a9cff' }
+  { n: "KYRA'S KARATEKICK", sub: 'HAMMER RAUS · FUSS REIN', hud: 'KARATEKICK', dmg: 1, R: 1, cone: .52, L: 1, fan: 0, volt: false, cA: 'ic', cB: 'mg', hx: '#5ad0ff' },
+  { n: 'KARATEKICK II', sub: 'GELADENER HAMMER · LÄNGERER TRITT', hud: 'KARATEKICK II', dmg: 1.6, R: 1.2, cone: .62, L: 1.25, fan: 0, volt: true, cA: 'ic', cB: 'cy', hx: '#9ae6ff' },
+  { n: 'KYRA: STURMTRITT', sub: 'DREIFACHER KEGEL · DONNERHAMMER', hud: 'STURMTRITT', dmg: 2.4, R: 1.4, cone: .68, L: 1.5, fan: 1, volt: true, cA: 'eb', cB: 'cy', hx: '#2a9cff' }
 ];
-var KY_IN = .45, KY_FLY = .45, KY_LEAP = .3;
+/* Runde 12: Teil 2 ist jetzt klar abgesetzt: Hammer schlägt ein → kurzer Beat (Freeze + Zoom, zweites Cut-in „KARATEKICK!" mit Tritt-Porträt,
+   Kyra geht in die Kammer) → Sprung → fliegender Seittritt (eigene Posen 'kyra_kick', größer gezeichnet) → Einschlag-Frame (weiß) → riesiger
+   weicher Schockwellen-Kegel, Risse, Trümmer → Landung → Hammer kehrt zurück. Boss-Bonus: Hammer 8 % + Tritt 17 % = 25 %. */
+var KY_IN = .45, KY_FLY = .45, KY_BEAT = .55, KY_LEAP = .34, KY_HOLD = .42, KY_LAND = .36, KY_KSC = 2, KY_BON_A = .08 / .25, KY_BON_B = .17 / .25;
+var KY_KR = 1.7, KY_KL = 1.5, KY_KD = 2; // Tritt: Radius ×1,7, Kegel-Länge ×1,5 (Breite s. KYR_TIERS.cone), Schaden ×2
 function kyMouseWorld(out) { if (!mouse.has) return false; out[0] = mouse.x + P.x - VW / 2; out[1] = mouse.y + P.y - VH / 2; return true; }
 var kmw = [0, 0];
 function startKyraUlt(tr) {
   var U = KYR_TIERS[tr], a = P.aim, D = 170 * U.L, dist = D * .85;
   if (kyMouseWorld(kmw)) { var mx = kmw[0] - P.x, my = kmw[1] - P.y; a = atan2(my, mx); dist = clamp(sqrt(mx * mx + my * my), 90, D); }
   else if (TOUCH && TC.tgt && !TC.tgt.dead) { var tx0 = TC.tgt.x - P.x, ty0 = TC.tgt.y - P.y; a = atan2(ty0, tx0); dist = clamp(sqrt(tx0 * tx0 + ty0 * ty0) + 20, 90, D); }
-  var tL = KY_IN + KY_FLY, tK = tL + KY_LEAP;
+  var tL = KY_IN + KY_FLY, tJ = tL + KY_BEAT, tK = tJ + KY_LEAP;
   ult = { kyra: true, t: 0, tier: tr, tg: [], idx: 0, boom: false, sx: P.x, sy: P.y, lx: P.x, ly: P.y, a: a, ka: a, tx: P.x + cos(a) * dist, ty: P.y + sin(a) * dist,
-    hx: P.x, hy: P.y - 6, spin: 0, away: false, land: false, hit: {}, hitN: 0, retS: false,
+    hx: P.x, hy: P.y - 6, spin: 0, away: false, land: false, hit: {}, hitN: 0, retS: false, beat: false, jump: false, ft: [],
     o: { tier: tr, rc: false, pal: { cA: U.cA, cB: U.cB, c1: 'ic', c2: 'eb', d: 'bl', hx: U.hx }, tin: KY_IN, aoe: 1 },
-    T: { tEnd: tL, tBoom: tK, tDone: tK + 1.0 + tr * .2 } };
+    T: { tEnd: tL, tJ: tJ, tBoom: tK, tDone: tK + 1.25 + tr * .2 } };
   cuts.length = 0;
   sfx(hasSfx('kyraUlt') ? 'kyraUlt' : 'ultCharge', 0); addTrauma(.3); punch(.35 + tr * .1, .5 + tr * .2, tr * .3, .3);
   if (tr === 2) { flashC = max(flashC, .3); flashCK = 'eb'; }
 }
 function kyraLift() {
-  var t = ult.t, tL = ult.T.tEnd, tK = ult.T.tBoom;
+  var t = ult.t, T = ult.T;
   if (t < KY_IN) return easeOut(t / KY_IN) * 3;
-  if (t >= tL && t < tK) return sin((t - tL) / KY_LEAP * PI) * 30 + 3 * (1 - (t - tL) / KY_LEAP);
+  if (t >= T.tJ && t < T.tBoom) { var q = (t - T.tJ) / KY_LEAP; return sin(q * PI * .5 + .15) * 34 * (q < .85 ? 1 : 1 - (q - .85) / .15 * .6); } // hoch hinaus, Tritt kommt von oben
+  if (t >= T.tBoom && t < T.tBoom + KY_HOLD) return 13 * (1 - easeIn((t - T.tBoom) / KY_HOLD));                   // hängt kurz in der Luft
   return 0;
 }
-function kyHit(e, dmg, ang, kb, stun) {
+function kyPose() { // −1 = normales Sprite, sonst Frame von 'kyra_kick' (0 Kammer, 1 Tritt, 2 Landung)
+  if (!ult || !ult.kyra) return -1;
+  var t = ult.t, T = ult.T;
+  if (t < T.tEnd + .05) return -1;
+  if (t < T.tJ + KY_LEAP * .55) return 0;
+  if (t < T.tBoom + KY_HOLD) return 1;
+  if (t < T.tBoom + KY_HOLD + KY_LAND) return 2;
+  return -1;
+}
+function kyKickRot() { var d = P.fl ? wrapA(ult.ka - PI) : wrapA(ult.ka); return clamp(d, -.8, .8); }
+var kfp = [0, 0];
+function kyFoot(out) { // Weltposition der Ferse im Tritt-Frame
+  var sc = KY_KSC * pScale(), s = P.fl ? -1 : 1, r = kyKickRot(), hx = 13 * s * sc, hy = -1 * sc, cr = cos(r), sr = sin(r);
+  var hipY = apuDrawY() + 10 - 8 * sc;
+  out[0] = P.x + hx * cr - hy * sr; out[1] = hipY + hx * sr + hy * cr; return out;
+}
+function drawKyraKick(kf) { // Tritt-Posen (größer), im Tritt um die Hüfte Richtung Ziel gedreht, Einschlag-Frame weiß
+  var wh = kf === 1 && ult.boom && ult.t - ult.tb < .08, img = sget('kyra_kick', kf, P.fl, wh), sc = KY_KSC * pScale();
+  var hipY = apuDrawY() + 10 - 8 * sc, r = kf === 1 ? kyKickRot() : 0;
+  ctx.save(); ctx.translate(round(P.x), round(hipY)); if (r) ctx.rotate(r);
+  ctx.drawImage(img, round(-15 * sc), round(-14 * sc), round(img.width * sc), round(img.height * sc));
+  ctx.restore();
+}
+function kyHit(e, dmg, ang, kb, stun, key) {
   roll(dmg, .25, 1); hitEnemy(e, rD, rC, ang, kb, true);
   if (stun && !e.boss) { e.stn = G.t + stun; e.slow = max(e.slow || 0, stun); }
   if (!ult.hit[e.id]) { ult.hit[e.id] = 1; ult.hitN++; }
-  if (e.boss || e.elite) ultBossBonus(e);
+  if (e.boss || e.elite) ultBossBonus(e, key === 'b' ? KY_BON_B : KY_BON_A, key || 'a');
 }
 function kyTrail() { var tr = ult.trail || (ult.trail = []); tr.unshift(ult.hx, ult.hy); if (tr.length > 16) tr.length = 16; }
+function kyAim() { // Trittrichtung: Cursor (Desktop) / nächstes Ziel (Touch) / Wurfrichtung
+  var ka = ult.a;
+  if (kyMouseWorld(kmw)) ka = atan2(kmw[1] - P.y, kmw[0] - P.x);
+  else if (TOUCH) { var nt = nearest(P.x, P.y, 300, ult.hit) || nearest(P.x, P.y, 300, null); if (nt) ka = atan2(nt.y - P.y, nt.x - P.x); }
+  return ka;
+}
 function updateKyraUlt(dt) {
   ult.t += dt;
   var U = KYR_TIERS[ult.tier], t = ult.t, T = ult.T, base = (380 + 30 * G.level) * U.dmg;
@@ -6669,62 +6709,76 @@ function updateKyraUlt(dt) {
     var f = clamp((t - KY_IN) / KY_FLY, 0, 1), ox = ult.hx, oy = ult.hy;
     ult.hx = lerp(ult.sx, ult.tx, f); ult.hy = lerp(ult.sy, ult.ty, f) - sin(f * PI) * 14 - 6 * (1 - f); ult.spin += dt * 26; kyTrail();
     var mx = (ox + ult.hx) / 2, my = (oy + ult.hy) / 2, seg = sqrt((ult.hx - ox) * (ult.hx - ox) + (ult.hy - oy) * (ult.hy - oy)), w = 20 * U.R;
-    query(mx, my + 6, seg / 2 + w, function (e) { if (ult.hit[e.id]) return; if (segDist2(e.x, e.y, ox, oy + 6, ult.hx, ult.hy + 6) > (w + e.r) * (w + e.r)) return; kyHit(e, base * .45, ult.a, 120, 2.5); burst(e.x, e.y, 5, 'ic', 140, .3); });
+    query(mx, my + 6, seg / 2 + w, function (e) { if (ult.hit[e.id]) return; if (segDist2(e.x, e.y, ox, oy + 6, ult.hx, ult.hy + 6) > (w + e.r) * (w + e.r)) return; kyHit(e, base * .45, ult.a, 120, 2.5, 'a'); burst(e.x, e.y, 5, 'ic', 140, .3); });
     for (var q = 0; q < 2; q++) part(ult.hx + rr(-3, 3), ult.hy + rr(-3, 3), -cos(ult.a) * 60 + rr(-20, 20), -sin(ult.a) * 60 + rr(-20, 20), .35, q ? 'ic' : 'wh', 1, 1, 3);
   }
-  if (!ult.land && t >= T.tEnd) { // Einschlag des Hammers
+  if (!ult.land && t >= T.tEnd) { // Einschlag des Hammers (Ende Teil 1)
     ult.land = true; ult.trail = null; ult.hx = ult.tx; ult.hy = ult.ty;
     var r1 = 44 * U.R;
-    query(ult.tx, ult.ty, r1, function (e, dx, dy) { kyHit(e, base * .6, atan2(dy, dx), 260, 2.5); });
+    query(ult.tx, ult.ty, r1, function (e, dx, dy) { kyHit(e, base * .6, atan2(dy, dx), 260, 2.5, 'a'); });
     ring(ult.tx, ult.ty, r1, 'ic', .4); ring(ult.tx, ult.ty, r1 * .6, 'wh', .25); burst(ult.tx, ult.ty, 26, 'ic', 240, .6, 2); hamDust(ult.tx, ult.ty, 18, 220);
     groundCrack(ult.tx, ult.ty, r1, 10, U.hx); if (U.volt) skyBolts(ult.tx, ult.ty, 1 + ult.tier, 'ic');
-    addTrauma(.45); punch(.4, .6, .3, .4); flashC = max(flashC, .2); flashCK = 'ic';
+    addTrauma(.45); punch(.4, .6, .3, .4); flashC = max(flashC, .2); flashCK = 'ic'; hitstop = max(hitstop, .07);
     sfx(hasSfx('kyraUlt') ? 'kyraUlt' : 'boom', hasSfx('kyraUlt') ? 1 : true);
   }
-  if (t >= T.tEnd && t < T.tBoom) { // Teil 2: Sprung hinterher
-    var g = easeOut(clamp((t - T.tEnd) / KY_LEAP, 0, 1)), ex = ult.tx - cos(ult.a) * 14, ey = ult.ty - sin(ult.a) * 10;
-    P.x = lerp(ult.sx, ex, g); P.y = lerp(ult.sy, ey, g); P.fl = cos(ult.a) < 0;
+  if (t >= T.tEnd && t < T.tJ) { // Beat: kurzer Freeze + Zoom, zweites Cut-in, Kyra geht in die Kammer
+    if (!ult.beat) { ult.beat = true; ult.ka = kyAim(); P.fl = cos(ult.ka) < 0; if (hasSfx('kyraUlt')) sfx('kyraUlt', 2); }
+    zoomP = max(zoomP, .55 + .45 * easeOut(min(1, (t - T.tEnd) / .18))); chroma = max(chroma, .25);
+    if (rnd() < .5) part(P.x + rr(-10, 10), P.y + rr(-2, 6), rr(-20, 20), rr(-60, -25), .4, rnd() < .5 ? U.cA : 'wh', 1, 0, 2, -20); // Energie sammelt sich
+  }
+  if (t >= T.tJ && t < T.tBoom) { // Sprung zum Hammer, Bein schnellt in den Seittritt
+    if (!ult.jump) { ult.jump = true; ult.ka = kyAim(); P.fl = cos(ult.ka) < 0; if (hasSfx('hammerSwing')) sfx('hammerSwing'); }
+    var g = easeOut(clamp((t - T.tJ) / KY_LEAP, 0, 1)), ex = ult.tx - cos(ult.a) * 14, ey = ult.ty - sin(ult.a) * 10;
+    P.x = lerp(ult.sx, ex, g); P.y = lerp(ult.sy, ey, g);
     for (var s2 = 0; s2 < 3; s2++) part(P.x + rr(-5, 5), P.y - kyraLift() + rr(-8, 8), -cos(ult.a) * 160, -sin(ult.a) * 160, .22, s2 ? 'ic' : 'wh', 1, 1, 2);
   }
+  if (kyPose() === 1 && t < T.tBoom + .2) { kyFoot(kfp); ult.ft.unshift(kfp[0], kfp[1]); if (ult.ft.length > 20) ult.ft.length = 20; } // Bein-Spur
   if (!ult.boom && t >= T.tBoom) { // der Karatekick
     ult.boom = true; ult.tb = t;
-    var ka = ult.a;
-    if (kyMouseWorld(kmw)) ka = atan2(kmw[1] - P.y, kmw[0] - P.x);
-    else if (TOUCH) { var nt = nearest(P.x, P.y, 230, ult.hit) || nearest(P.x, P.y, 230, null); if (nt) ka = atan2(nt.y - P.y, nt.x - P.x); }
+    var ka = kyAim();
     ult.ka = ka; P.fl = cos(ka) < 0;
-    var R0 = 110 * ST.area * U.R, L = 270 * U.L, dirs = U.fan ? [ka, ka - .62, ka + .62] : [ka];
+    var R0 = 110 * KY_KR * ST.area * U.R, L = 270 * KY_KL * U.L, cone = U.cone, dirs = U.fan ? [ka, ka - .78, ka + .78] : [ka], kb = base * KY_KD;
     ult.dirs = dirs; ult.L = L; ult.R0 = R0;
     var hitK = {};
-    query(P.x, P.y, R0, function (e, dx, dy) { var d = sqrt(dx * dx + dy * dy); hitK[e.id] = 1; kyHit(e, base * (1 - .35 * clamp(d / R0, 0, 1)), atan2(dy, dx), 440, 0); });
+    query(P.x, P.y, R0, function (e, dx, dy) { var d = sqrt(dx * dx + dy * dy); hitK[e.id] = 1; kyHit(e, kb * (1 - .35 * clamp(d / R0, 0, 1)), atan2(dy, dx), 520, 0, 'b'); });
     query(P.x, P.y, L, function (e, dx, dy) {
       var d = sqrt(dx * dx + dy * dy) || 1, ea = atan2(dy, dx);
       for (var j = 0; j < dirs.length; j++) {
         var Lj = j ? L * .75 : L; if (d > Lj) continue;
-        if (abs(wrapA(ea - dirs[j])) > U.cone + Math.asin(min(1, e.r / d))) continue;
-        kyHit(e, base * (hitK[e.id] ? .55 : 1.1) * (1 - .3 * d / Lj), dirs[j], 560, 0); return;
+        if (abs(wrapA(ea - dirs[j])) > cone + Math.asin(min(1, e.r / d))) continue;
+        kyHit(e, kb * (hitK[e.id] ? .55 : 1.1) * (1 - .3 * d / Lj), dirs[j], 680, 0, 'b'); return;
       }
     });
-    if (U.volt) for (var b2 = 0, nb = 3 + 2 * ult.tier; b2 < nb; b2++) { // Donnerhammer: Blitze entlang des Kegels
-      var bd = L * (b2 + 1) / (nb + 1), ba = dirs[b2 % dirs.length] + rr(-U.cone, U.cone) * .6, bx = P.x + cos(ba) * bd, by = P.y + sin(ba) * bd;
-      query(bx, by, 30 * U.R, function (e, dx, dy) { kyHit(e, base * .3, atan2(dy, dx), 200, 0); });
+    if (U.volt) for (var b2 = 0, nb = 4 + 2 * ult.tier; b2 < nb; b2++) { // Donnerhammer: Blitze entlang des Kegels
+      var bd = L * (b2 + 1) / (nb + 1), ba = dirs[b2 % dirs.length] + rr(-cone, cone) * .6, bx = P.x + cos(ba) * bd, by = P.y + sin(ba) * bd;
+      query(bx, by, 34 * U.R, function (e, dx, dy) { kyHit(e, kb * .3, atan2(dy, dx), 220, 0, 'b'); });
       skyBolts(bx, by, 1, 'ic', true);
     }
     ebul.length = 0;
     sfx(hasSfx('karateKick') ? 'karateKick' : 'ultBoom', ult.tier);
-    flashW = .35; flashC = .45; flashCK = U.cA; addTrauma(1); trauma = 1; punch(1.1 + ult.tier * .2, 1.3 + ult.tier * .3, 1 + ult.tier * .3, 2);
-    flashD = .7; flashDK = 1; slowMo = .5 + ult.tier * .15;
-    ring(P.x, P.y, R0, 'ic', .6); ring(P.x, P.y, R0 * .65, 'wh', .45); part(P.x, P.y, 0, 0, .4, U.cA, R0 * 1.1, 3);
+    flashW = .75; flashC = .5; flashCK = U.cA; addTrauma(1); trauma = 1; punch(1.25 + ult.tier * .2, 1.5 + ult.tier * .3, 1.2 + ult.tier * .3, 2.2);
+    hitstop = max(hitstop, .09); flashD = .7; flashDK = 1; slowMo = .55 + ult.tier * .15;
+    kyFoot(kfp); var fx = kfp[0], fy = kfp[1];
+    ring(fx, fy, 30, 'wh', .25); ring(fx, fy, 56, U.cA, .35); burst(fx, fy, 24, 'wh', 380, .35, 2); // Einschlag an der Ferse
+    ring(P.x, P.y, R0, 'ic', .6); ring(P.x, P.y, R0 * .65, 'wh', .45); ring(P.x, P.y, R0 * 1.25, U.cB, .8); part(P.x, P.y, 0, 0, .4, U.cA, R0 * 1.1, 3);
     shockRings(P.x, P.y, R0, 'ic', ult.tier === 2 ? 'mg' : 'eb');
-    burst(P.x, P.y, 40, 'ic', 300, .8, 2); burst(P.x, P.y, 16, 'wh', 340, .5, 2); hamDust(P.x, P.y, 26, 300);
-    for (var j2 = 0; j2 < dirs.length; j2++) for (var k2 = 0; k2 < (j2 ? 14 : 26); k2++) { // Trümmer im Kegel
-      var ca = dirs[j2] + rr(-U.cone, U.cone), cv = rr(200, 520);
-      part(P.x + cos(ca) * 12, P.y + sin(ca) * 12, cos(ca) * cv, sin(ca) * cv, rr(.3, .7), k2 % 3 ? 'sv' : (k2 % 2 ? 'ic' : 'am'), k2 % 4 ? 1 : 2, k2 % 2, 2);
+    burst(P.x, P.y, 46, 'ic', 340, .8, 2); burst(P.x, P.y, 20, 'wh', 380, .5, 2); hamDust(P.x, P.y, 34, 360);
+    for (var j2 = 0; j2 < dirs.length; j2++) { // Trümmer + Risse im Kegel
+      for (var k2 = 0; k2 < (j2 ? 18 : 36); k2++) {
+        var ca = dirs[j2] + rr(-cone, cone) * rr(.3, 1), cv = rr(240, 720), cd0 = rr(10, L * .5);
+        part(P.x + cos(ca) * cd0 * .3, P.y + sin(ca) * cd0 * .3, cos(ca) * cv, sin(ca) * cv - rr(0, 60), rr(.35, .85), k2 % 3 ? 'sv' : (k2 % 2 ? 'ic' : 'am'), k2 % 4 ? 1 : 2, k2 % 2, 2, k2 % 3 ? 0 : 180);
+      }
+      var nc = QG < .75 ? 2 : 4;
+      for (var c2 = 1; c2 <= nc; c2++) { var cd = (j2 ? L * .75 : L) * c2 / (nc + 1.4); groundCrack(P.x + cos(dirs[j2]) * cd, P.y + sin(dirs[j2]) * cd, 36 + 20 * c2, 4 + c2, U.hx); }
     }
-    groundCrack(P.x, P.y, R0 * .9, 14 + ult.tier * 3, U.hx);
+    groundCrack(P.x, P.y, R0 * .9, 16 + ult.tier * 3, U.hx);
   }
-  if (ult.boom && t >= ult.tb + .3) { // Hammer kehrt zurück
+  if (ult.boom && !ult.landed && t >= ult.tb + KY_HOLD) { // Landung: Bodenstoß
+    ult.landed = true; hamDust(P.x, P.y + 6, 16, 180); ring(P.x, P.y + 4, 26, 'sv', .3); addTrauma(.25); if (hasSfx('hammerHit')) sfx('hammerHit', 4, true);
+  }
+  if (ult.boom && t >= ult.tb + .45) { // Hammer kehrt zurück
     if (!ult.retS) { ult.retS = true; if (hasSfx('hammerThrow')) sfx('hammerThrow'); }
-    var rf = clamp((t - ult.tb - .3) / (T.tDone - ult.tb - .45), 0, 1);
+    var rf = clamp((t - ult.tb - .45) / (T.tDone - ult.tb - .6), 0, 1);
     ult.hx = lerp(ult.tx, P.x, easeIn(rf)); ult.hy = lerp(ult.ty, P.y - 6, easeIn(rf)) - sin(rf * PI) * 18; ult.spin -= dt * 24; kyTrail();
     if (rf >= 1) ult.away = false;
     if (rnd() < .6) part(ult.hx, ult.hy, rr(-15, 15), rr(-15, 15), .25, 'ic', 1, 0);
@@ -6737,7 +6791,7 @@ function updateKyraUlt(dt) {
 function drawKyraUltCin() {
   var U = KYR_TIERS[ult.tier], t = ult.t, T = ult.T;
   drawCutIn(t / (KY_IN + .05), charImg('por'), U.n, U.sub, U.cA, U.cB, ult.tier === 2 ? '#ffffff' : '#e8f8ff', U.hx, U.hx);
-  var s0 = T.tEnd - .05, s1 = T.tBoom + .4; // Speed-Lines (Bildschirm) während Sprung und Tritt
+  var s0 = T.tJ - .05, s1 = T.tBoom + .45; // Speed-Lines (Bildschirm) während Sprung und Tritt
   if (t > s0 && t < s1) {
     var k = t < T.tBoom ? (t - s0) / (T.tBoom - s0) : 1 - (t - T.tBoom) / (s1 - T.tBoom), cx = P.x - camX, cy = P.y - camY - kyraLift(), R = max(VW, VH) * .75;
     ctx.globalAlpha = .55 * k; ctx.strokeStyle = '#e8f8ff'; ctx.lineWidth = 1;
@@ -6745,6 +6799,20 @@ function drawKyraUltCin() {
     for (var i = 0; i < 34; i++) { var a = i * 2.39996 + floor(realT * 30) * .7, r0 = R * (.35 + .25 * ((i * 7) % 5) / 5); ctx.moveTo(cx + cos(a) * r0, cy + sin(a) * r0); ctx.lineTo(cx + cos(a) * R, cy + sin(a) * R); }
     ctx.stroke(); ctx.globalAlpha = 1;
   }
+  if (t > T.tEnd && t < T.tJ + .12) { // Beat: Kino-Balken + zweites Cut-in (spiegelverkehrt, Tritt-Porträt)
+    var bp = (t - T.tEnd) / (T.tJ + .12 - T.tEnd), bh = VH * .09 * min(1, bp * 5) * (bp > .85 ? (1 - bp) / .15 : 1);
+    ctx.globalAlpha = .92; ctx.fillStyle = '#05000c'; ctx.fillRect(0, 0, VW, bh); ctx.fillRect(0, VH - bh, VW, bh); ctx.globalAlpha = 1;
+    drawCutIn(bp, sprCanvas('portraitKyraKick') || sget('kyra_kick', 1, false, false), ult.tier === 2 ? 'STURMTRITT!' : 'KARATEKICK!', VW < 400 ? 'KIAI!' : 'KIAI! · FLIEGENDER SEITTRITT', U.cB, U.cA, '#ffffff', U.hx, '#ff2bd6', true);
+  }
+}
+function kyCone(x, y, a, Lj, c, col, fa) { // weicher Schockwellen-Kegel: radialer Verlauf + gestaffelte Kanten
+  var cc = COL[col] || COL.wh, rgb = cc[0] + ',' + cc[1] + ',' + cc[2];
+  var gr = ctx.createRadialGradient(x, y, 0, x, y, Lj);
+  gr.addColorStop(0, 'rgba(255,255,255,' + (.75 * fa) + ')'); gr.addColorStop(.12, 'rgba(' + rgb + ',' + (.7 * fa) + ')');
+  gr.addColorStop(.7, 'rgba(' + rgb + ',' + (.32 * fa) + ')'); gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+  ctx.fillStyle = gr;
+  var st = QG < .75 ? [1.2, .7] : [1.3, 1.1, .9, .65, .4];
+  for (var i = 0; i < st.length; i++) { ctx.globalAlpha = (QG < .75 ? .5 : .3); ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, Lj, a - c * st[i], a + c * st[i]); ctx.closePath(); ctx.fill(); }
 }
 function drawKyraUltLight() {
   if (!ult || !ult.kyra) return;
@@ -6755,29 +6823,45 @@ function drawKyraUltLight() {
       for (var q = 2; q < tr2.length; q += 2) { var qa = 1 - q / tr2.length; ctx.globalAlpha = .6 * qa; ctx.strokeStyle = cstr(q < 6 ? 'wh' : 'ic', 1); ctx.lineWidth = 10 * qa + 2; ctx.beginPath(); ctx.moveTo(tr2[q - 2], tr2[q - 1]); ctx.lineTo(tr2[q], tr2[q + 1]); ctx.stroke(); }
       ctx.lineCap = 'butt';
     }
-    glowAt('ic', ult.hx, ult.hy, 30, .75); glowAt('wh', ult.hx, ult.hy, 9, .9);
+    var hq = ult.land && !ult.retS ? .4 : 1; // steckt der Hammer im Boden, leuchtet er schwächer (Kyras Tritt-Pose bleibt lesbar)
+    glowAt('ic', ult.hx, ult.hy, 30 * hq, .75 * hq); glowAt('wh', ult.hx, ult.hy, 9 * hq, .9 * hq);
   }
-  if (ult.land && !ult.boom) { var lk = min(1, (t - T.tEnd) / .15); glowAt(U.cA, ult.tx, ult.ty, 50 * U.R, .5 * lk); }
+  if (ult.land && !ult.boom) { var lk = min(1, (t - T.tEnd) / .15) * max(.35, 1 - (t - T.tEnd) / .4); glowAt(U.cA, ult.tx, ult.ty, 50 * U.R, .5 * lk); }
   if (t < KY_IN) glowAt('ic', P.x, apuDrawY() - 12, 18 + 14 * t / KY_IN, .6);
-  if (!ult.boom || t - ult.tb > 1) { ctx.globalAlpha = 1; return; }
-  var p = (t - ult.tb) / .75, fa = max(0, 1 - p), L = ult.L, dirs = ult.dirs;
-  if (fa > 0) {
-    for (var j = 0; j < dirs.length; j++) { // Tritt-Kegel
-      var a = dirs[j], Lj = (j ? L * .75 : L) * easeOut(min(1, p * 2.4)), c = U.cone;
-      ctx.globalAlpha = (j ? .24 : .32) * fa; ctx.fillStyle = cstr(j ? U.cB : U.cA, 1);
-      ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.arc(P.x, P.y, Lj, a - c, a + c); ctx.closePath(); ctx.fill();
-      ctx.globalAlpha = .32 * fa; ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.arc(P.x, P.y, Lj * .9, a - c * .3, a + c * .3); ctx.closePath(); ctx.fill();
-      ctx.globalAlpha = .9 * fa; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
-      for (var s = 0; s < 3; s++) { var ra = Lj * (.4 + .3 * s + .3 * ((p * 3) % 1)); if (ra < Lj) { ctx.beginPath(); ctx.arc(P.x, P.y, ra, a - c * .95, a + c * .95); ctx.stroke(); } }
-      glowAt(U.cA, P.x + cos(a) * Lj * .55, P.y + sin(a) * Lj * .55, Lj * .45, .5 * fa);
+  var sc = KY_KSC * pScale(), hipY = apuDrawY() + 10 - 8 * sc, side = P.fl ? -1 : 1;
+  if (t >= T.tEnd && t < T.tJ) { // Beat: Kammer lädt auf (Knie glüht)
+    var bk = (t - T.tEnd) / KY_BEAT; glowAt(U.cA, P.x + side * 5 * sc, hipY - 3 * sc, (14 + 16 * bk) * sc * .6, .5 + .4 * bk); glowAt('wh', P.x + side * 5 * sc, hipY - 3 * sc, 5 * sc * .6, .8);
+  }
+  var sw0 = T.tJ + KY_LEAP * .45, sw1 = T.tBoom + .3; // Bein-Schwung: Sichel-Bögen um die Hüfte + Fersen-Spur
+  if (t > sw0 && t < sw1) {
+    var sp = clamp((t - sw0) / (T.tBoom - sw0), 0, 1), sf = t < T.tBoom ? 1 : 1 - (t - T.tBoom) / (sw1 - T.tBoom), kr = kyKickRot();
+    var aEnd = (P.fl ? PI : 0) + kr, aSt = aEnd + side * 2.4, aCur = lerp(aSt, aEnd, easeOut(sp)), Rk = 17 * sc;
+    for (var m = 0; m < 3; m++) {
+      var rm = Rk * (1 - m * .12); ctx.globalAlpha = (.4 - m * .1) * sf; ctx.strokeStyle = m ? cstr(m === 1 ? U.cA : U.cB, 1) : '#ffffff'; ctx.lineWidth = (4 - m) * sf + 1;
+      ctx.beginPath(); ctx.arc(P.x, hipY, rm, min(aSt, aCur), max(aSt, aCur)); ctx.stroke();
     }
-    var rr2 = ult.R0 * easeOut(min(1, p * 1.5)); // Rund-Explosion
-    ctx.globalAlpha = .6 * fa; ctx.strokeStyle = cstr('ic', 1); ctx.lineWidth = 20 * fa + 2; ctx.beginPath(); ctx.arc(P.x, P.y, rr2, 0, TAU); ctx.stroke();
-    ctx.globalAlpha = fa; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(P.x, P.y, rr2, 0, TAU); ctx.stroke();
-    var ka = ult.ka, kx = P.x + cos(ka) * 10, ky = P.y + sin(ka) * 10 - 4; // Fuß-Blitz
-    glowAt('wh', kx, ky, 16 * fa + 4, fa); glowAt(U.cA, kx, ky, 34 * fa, .8 * fa);
-    if (p < .6) { ctx.globalAlpha = 1 - p / .6; ctx.font = '8px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#05001a'; ctx.fillText('KIAI!', P.x + 1, P.y - 27 - p * 12); ctx.fillStyle = '#e8f8ff'; ctx.fillText('KIAI!', P.x, P.y - 28 - p * 12); ctx.textAlign = 'left'; }
+    var ft = ult.ft;
+    if (ft.length >= 4) { ctx.lineCap = 'round'; for (var q2 = 2; q2 < ft.length; q2 += 2) { var fq = 1 - q2 / ft.length; ctx.globalAlpha = .5 * fq * sf; ctx.strokeStyle = q2 < 6 ? '#ffffff' : cstr(U.cA, 1); ctx.lineWidth = 6 * fq + 1; ctx.beginPath(); ctx.moveTo(ft[q2 - 2], ft[q2 - 1]); ctx.lineTo(ft[q2], ft[q2 + 1]); ctx.stroke(); } ctx.lineCap = 'butt'; }
+    if (kyPose() === 1) { kyFoot(kfp); glowAt('wh', kfp[0], kfp[1], 4 * sf + 2, .7 * sf); glowAt(U.cA, kfp[0], kfp[1], 13 * sf, .5 * sf); }
+  }
+  if (!ult.boom || t - ult.tb > 1.1) { ctx.globalAlpha = 1; return; }
+  var p = (t - ult.tb) / .85, fa = max(0, 1 - p), L = ult.L, dirs = ult.dirs, c = U.cone;
+  if (fa > 0) {
+    for (var j = 0; j < dirs.length; j++) { // Tritt-Kegel (weiche Kanten) + Druckwellen-Bögen
+      var a = dirs[j], Lj = (j ? L * .75 : L) * easeOut(min(1, p * 2.6));
+      kyCone(P.x, P.y, a, Lj, c, j ? U.cB : U.cA, fa);
+      ctx.globalAlpha = .9 * fa; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+      for (var s = 0; s < 4; s++) { var ra = Lj * (.3 + .23 * s + .23 * ((p * 3) % 1)); if (ra < Lj) { ctx.globalAlpha = .9 * fa * (1 - ra / Lj * .6); ctx.beginPath(); ctx.arc(P.x, P.y, ra, a - c * .9, a + c * .9); ctx.stroke(); } }
+      ctx.globalAlpha = .7 * fa; ctx.strokeStyle = cstr(U.cA, 1); ctx.lineWidth = 6 * fa + 1; ctx.beginPath(); ctx.arc(P.x, P.y, Lj, a - c, a + c); ctx.stroke(); // Wellenfront
+      glowAt(U.cA, P.x + cos(a) * Lj * .55, P.y + sin(a) * Lj * .55, Lj * .5, .45 * fa);
+    }
+    var rr2 = ult.R0 * easeOut(min(1, p * 1.6)); // Rund-Explosion
+    ctx.globalAlpha = .6 * fa; ctx.strokeStyle = cstr('ic', 1); ctx.lineWidth = 24 * fa + 2; ctx.beginPath(); ctx.arc(P.x, P.y, rr2, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = fa; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(P.x, P.y, rr2, 0, TAU); ctx.stroke();
+    if (p < .5) { var r3 = ult.R0 * .55 * easeOut(p * 2); ctx.globalAlpha = (1 - p * 2) * .8; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(P.x, P.y, r3, 0, TAU); ctx.stroke(); }
+    kyFoot(kfp); // Fersen-Einschlag
+    glowAt('wh', kfp[0], kfp[1], 9 * fa + 3, fa); glowAt(U.cA, kfp[0], kfp[1], 30 * fa, .7 * fa);
+    if (p < .7) { var kp = p / .7; ctx.globalAlpha = 1 - kp; ctx.font = '10px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#05001a'; ctx.fillText('KIAI!', P.x + 1, hipY - 23 - kp * 14); ctx.fillStyle = '#e8f8ff'; ctx.fillText('KIAI!', P.x, hipY - 24 - kp * 14); ctx.textAlign = 'left'; }
   }
   ctx.globalAlpha = 1;
 }

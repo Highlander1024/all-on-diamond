@@ -1637,29 +1637,40 @@
         ffm: function (fp, t0) { for (var k = 0; k * 0.07 < D; k++) { fp.setTargetAtTime(900, t0 + k * 0.07, 0.012); fp.setTargetAtTime(260, t0 + k * 0.07 + 0.035, 0.012); } } });
       voice({ type: 'sine', f: 64, f2: 52, g: D, a: 0.05, h: D * 0.5, d: D * 0.4, v: 0.1, t: t, out: soft });
     },
-    karateKick: function () { // scharfer Luftzug, riesiger Wumm, Druckwelle + Geroell
-      if (!thr('kKick', 400)) return; var t = ctx.currentTime, h = t + 0.085;
-      voice({ noise: 1, ft: 'bandpass', ff: 1400, ff2: 5200, fg: 0.08, q: 1.2, a: 0.07, d: 0.025, v: 0.22, t: t });
-      voice({ noise: 1, ft: 'highpass', ff: 1800, a: 0.0004, d: 0.012, v: 0.2, t: h });
-      voice({ type: 'sine', f: 150, f2: 26, g: 0.32, a: 0.002, d: 0.55, v: 0.8, t: h, out: soft });
-      voice({ noise: 1, ft: 'lowpass', ff: 1700, ff2: 60, fg: 0.4, a: 0.002, d: 0.45, v: 0.42, t: h, out: crunch });
-      voice({ noise: 1, ft: 'lowpass', ff: 320, ff2: 70, fg: 0.7, q: 0.8, a: 0.05, h: 0.1, d: 0.6, v: 0.3, t: h + 0.01, out: soft, rv: 0.3 }); // Druckwelle
-      voice({ type: 'sine', f: 48, f2: 22, g: 0.8, a: 0.02, d: 0.9, v: 0.35, t: h });
-      for (var k = 0; k < (lowPower ? 4 : 10); k++)
-        voice({ noise: 1, ft: 'bandpass', ff: rnd(500, 2600), q: rnd(2, 5), a: 0.0006, d: rnd(0.01, 0.03), v: rnd(0.05, 0.11), t: h + 0.06 + Math.pow(Math.random(), 1.4) * 0.6, pan: rnd(-0.8, 0.8) });
+    karateKick: function () { // Runde 12: haerter – langer scharfer Luftzug ins Ziel, Peitschen-Knall, tiefer Sub-Boom, Druckwelle + Geroell
+      if (!thr('kKick', 400)) return; var t = ctx.currentTime, h = t + 0.1;
+      voice({ noise: 1, ft: 'bandpass', ff: 700, ff2: 6400, fg: 0.1, q: 1.6, a: 0.09, d: 0.03, v: 0.32, t: t });            // Whoosh (steigt in den Treffer)
+      voice({ noise: 1, ft: 'highpass', ff: 3000, a: 0.06, d: 0.02, v: 0.12, t: t + 0.03, pan: 0.3 });
+      voice({ noise: 1, ft: 'highpass', ff: 1500, a: 0.0003, d: 0.016, v: 0.36, t: h });                                    // Peitschen-Knall
+      voice({ type: 'square', f: 2200, f2: 300, g: 0.03, a: 0.0005, d: 0.04, v: 0.08, t: h, out: crunch });
+      voice({ type: 'sine', f: 170, f2: 30, g: 0.3, a: 0.002, d: 0.6, v: 0.95, t: h, out: soft });                           // Wumm
+      voice({ type: 'sine', f: 62, f2: 24, g: 1.0, a: 0.004, h: 0.1, d: 1.2, v: 0.6, t: h + 0.005 });                         // tiefer Sub-Boom
+      voice({ type: 'triangle', f: 95, f2: 36, g: 0.25, a: 0.002, d: 0.35, v: 0.45, t: h, out: crunch });
+      voice({ noise: 1, ft: 'lowpass', ff: 2200, ff2: 60, fg: 0.45, a: 0.002, d: 0.5, v: 0.5, t: h, out: crunch });
+      voice({ noise: 1, ft: 'lowpass', ff: 340, ff2: 60, fg: 0.8, q: 0.8, a: 0.05, h: 0.14, d: 0.8, v: 0.38, t: h + 0.01, out: soft, rv: 0.35 }); // Druckwelle
+      if (!lowPower) { crackAt(h + 0.02, 0.45, 0); rumble(h + 0.05, 1.3, 0.3); }
+      for (var k = 0; k < (lowPower ? 4 : 12); k++)
+        voice({ noise: 1, ft: 'bandpass', ff: rnd(500, 2600), q: rnd(2, 5), a: 0.0006, d: rnd(0.01, 0.03), v: rnd(0.05, 0.12), t: h + 0.08 + Math.pow(Math.random(), 1.4) * 0.7, pan: rnd(-0.8, 0.8) });
     },
-    kyraUlt: function (stage) { // Ulti "Kyra's Karatekick": 0 = Ausholen + Wurf, 1 = Hammer schlaegt ein (Strom-Knall)
-      var S = ((+stage) | 0) >= 1 ? 1 : 0;
+    kyraUlt: function (stage) { // Ulti "Kyra's Karatekick": 0 = Ausholen + Wurf, 1 = Hammer schlaegt ein (Strom-Knall), 2 = Beat vor dem Tritt ("KIAI!"-Stinger)
+      var S = Math.max(0, Math.min(2, (+stage) | 0));
       if (!thr('ky' + S, 600)) return; var t = ctx.currentTime;
       if (S === 0) {
         voice({ type: 'sawtooth', f: 55, f2: 220, g: 0.45, ft: 'lowpass', ff: 200, ff2: 2200, fg: 0.45, q: 6, a: 0.45, d: 0.06, v: 0.07, t: t, rv: 0.4 });
         voice({ noise: 1, ft: 'bandpass', ff: 300, ff2: 4000, fg: 0.45, q: 2, a: 0.45, d: 0.05, v: 0.12, t: t, rv: 0.3 });
         voice({ type: 'sine', f: 45, f2: 70, g: 0.45, a: 0.3, h: 0.1, d: 0.1, v: 0.3, t: t, out: soft });
         for (var k = 0; k < 3; k++) zapAt(t + 0.1 + k * 0.11, 0.05, rnd(-0.6, 0.6));
-      } else {
+      } else if (S === 1) {
         crackAt(t, 0.5, rnd(-0.2, 0.2));
         voice({ type: 'sine', f: 120, f2: 30, g: 0.3, a: 0.002, d: 0.5, v: 0.7, t: t, out: soft });
         voice({ noise: 1, ft: 'lowpass', ff: 1400, ff2: 70, fg: 0.35, a: 0.002, d: 0.4, v: 0.36, t: t, out: crunch });
+      } else { // Taiko-Schlag + kurzer Kiai-Schrei (Formant-Saegezahn) + Spannungs-Riser in den Tritt
+        voice({ type: 'sine', f: 110, f2: 52, g: 0.12, a: 0.002, d: 0.32, v: 0.6, t: t, out: soft });
+        voice({ noise: 1, ft: 'lowpass', ff: 700, ff2: 120, fg: 0.1, a: 0.001, d: 0.12, v: 0.3, t: t, out: soft });
+        voice({ type: 'sawtooth', f: 330, f2: 470, g: 0.14, ft: 'bandpass', ff: 900, q: 4, a: 0.01, h: 0.08, d: 0.12, v: 0.12, t: t + 0.06 });
+        voice({ type: 'sawtooth', f: 332, f2: 474, g: 0.14, ft: 'bandpass', ff: 2400, q: 6, a: 0.01, h: 0.08, d: 0.1, v: 0.06, t: t + 0.06 });
+        voice({ noise: 1, ft: 'bandpass', ff: 400, ff2: 5000, fg: 0.5, q: 2.5, a: 0.45, d: 0.04, v: 0.14, t: t + 0.05, rv: 0.3 });
+        voice({ type: 'sawtooth', f: 70, f2: 280, g: 0.5, ft: 'lowpass', ff: 300, ff2: 2600, fg: 0.5, q: 5, a: 0.48, d: 0.04, v: 0.06, t: t + 0.05 });
       }
     },
     /* ---- Map-Stinger ---- */
