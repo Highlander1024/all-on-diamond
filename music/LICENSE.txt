@@ -1,0 +1,26 @@
+Music for "All on Diamond: Neon Survivors"
+==========================================
+
+All tracks in this folder are ORIGINAL compositions written for "All on Diamond: Neon Survivors".
+They were synthesized entirely from scratch by a custom offline Python/numpy synthesizer
+(band-limited oscillators, envelopes, resonant filters, FM, formant "choir", sidechain,
+reverb, delay, limiter). They contain no samples, loops, melodies, lyrics or recordings
+taken from any other work.
+
+Files (44.1 kHz stereo MP3, 160 kbps, ~-11 LUFS, peaks <= -1 dBFS):
+  menu.mp3     "Neon Survivors - Menu"     brooding darksynth, 100 BPM, D minor, 48 bars, 115.20 s
+  airport.mp3  "Neon Survivors - Airport"  cold aggressive darksynth, 136 BPM, E minor/phrygian, 96 bars, 169.41 s
+  karaoke.mp3  "Neon Survivors - Karaoke"  darksynth with cheesy ballad organ hooks + key change, 126 BPM, F minor, 56 bars, 106.67 s
+  disco.mp3    "Neon Survivors - Disco"    dark italo-disco, four-on-the-floor, octave bass, 124 BPM, G minor, 64 bars, 123.87 s
+  casino.mp3   "Neon Survivors - Casino"   noir darksynth, jazzy minor chords, swung hats, 120 BPM, C minor, 56 bars, 112.00 s
+  boss.mp3     "Neon Survivors - Boss"     intense darksynth, distorted reese bass, choir pads, 145 BPM, D minor, 64 bars, 105.93 s
+
+Seamless loops: each file holds the loop plus 2048 samples of wrap-around padding at both
+ends (the last 2048 loop samples before the start, the first 2048 after the end).
+Loop region = [2048, 2048 + loop samples) at 44.1 kHz; js/audio.js sets loopStart/loopEnd accordingly.
+
+License: CC0 1.0 Universal (Public Domain Dedication)
+To the extent possible under law, the author(s) have waived all copyright and related
+or neighboring rights to these works. You may copy, modify, distribute and perform them,
+even for commercial purposes, all without asking permission.
+Full text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
