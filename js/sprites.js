@@ -2225,22 +2225,13 @@
     }
     return T.done();
   }
-  var DISCO_LIT = [
-    function (x, y) { return (x + y) & 1; },
-    function (x, y) { return 1 - ((x + y) & 1); },
-    function (x, y) { return (x + y) % 4 === 0 ? 1 : ((x + y) % 4 === 1 ? 0.35 : 0); },
-    function (x, y) { return (x + y) % 4 === 2 ? 1 : ((x + y) % 4 === 3 ? 0.35 : 0); },
-    function (x, y) { var d = Math.max(Math.abs(x - 3.5), Math.abs(y - 3.5)); return d === 3.5 || d === 1.5 ? 1 : 0; },
-    function (x, y) { var d = Math.max(Math.abs(x - 3.5), Math.abs(y - 3.5)); return d === 2.5 || d === 0.5 ? 1 : 0; },
-    function (x) { return x & 1; },
-    function (x, y) { return hash2(x * 7 + 1, y * 5 + 2) % 5 < 2 ? 1 : 0; }
-  ];
-  var DISCO_FRAMES = [], discoTileUsed = -1e9;
-  function discoTile(phase) {
+  // Runde 10: Tanzfläche ist STATISCH – keine Farbwechsel im Takt. Feste, dezente LED-Akzente.
+  var DISCO_STATIC_LIT = function (x, y) { var h = hash2(x * 7 + 1, y * 5 + 2) % 9; return h === 0 ? 0.26 : (h === 1 || h === 2 ? 0.11 : 0); };
+  var DISCO_STATIC = null, discoTileUsed = -1e9;
+  function discoTile() {
     discoTileUsed = Date.now();
-    var n = DISCO_LIT.length, i = (((Math.floor(+phase || 0)) % n) + n) % n;
-    if (!DISCO_FRAMES[i]) DISCO_FRAMES[i] = safe(function () { return tileDisco(DISCO_LIT[i]); }, null) || SPR.tiles.disco;
-    return DISCO_FRAMES[i];
+    if (!DISCO_STATIC) DISCO_STATIC = safe(function () { return tileDisco(DISCO_STATIC_LIT); }, null) || SPR.tiles.disco;
+    return DISCO_STATIC;
   }
 
   /* ---------- Casino: Harlekin-Teppich rot/grün mit Gold-Rauten, Goldbordüre, Jetons ---------- */
@@ -2728,27 +2719,7 @@
   function drawDisco(ctx, camX, camY, vw, vh, t) {
     if (!DD) buildDiscoDecor();
     var beat = beatOf(t), bi = Math.floor(beat), env = 1 - (beat - bi); env *= env;
-    // pulsierende Tanzfläche (nur wenn das Spiel nicht selbst SPR.discoTile benutzt)
-    if (Date.now() - discoTileUsed > 600) {
-      var gx0 = Math.floor((camX - vw * 0.5) / 32), gx1 = Math.floor((camX + vw + 8) / 32);
-      var gy0 = Math.floor((camY - vh * 0.5) / 32), gy1 = Math.floor((camY + vh + 8) / 32);
-      if ((gx1 - gx0) * (gy1 - gy0) < 4000) {
-        var pat = Math.floor(beat / 8) % 4, prevOp = ctx.globalCompositeOperation;
-        ctx.globalCompositeOperation = 'lighter';
-        for (var yy = gy0; yy <= gy1; yy++) for (var xx = gx0; xx <= gx1; xx++) {
-          var on;
-          if (pat === 0) on = (((xx + yy + bi) % 3) + 3) % 3 === 0;
-          else if (pat === 1) on = (((xx + yy - bi) % 4) + 4) % 4 === 0;
-          else if (pat === 2) on = (Math.max(Math.abs(xx), Math.abs(yy)) - bi % 4 + 400) % 4 === 0;
-          else on = hash2(xx * 7 + bi, yy * 3 - bi) % 3 === 0;
-          if (!on) continue;
-          var col = discoCellCol(((xx % 8) + 8) % 8, ((yy % 8) + 8) % 8);
-          ctx.fillStyle = rgbS(col, 0.04 + 0.17 * env); ctx.fillRect(xx * 32 + 3, yy * 32 + 3, 28, 28);
-          ctx.fillStyle = rgbS(col, 0.1 * env); ctx.fillRect(xx * 32 + 10, yy * 32 + 10, 14, 14);
-        }
-        ctx.globalCompositeOperation = prevOp;
-      }
-    }
+    // Runde 10: kein Boden-Pulsieren mehr (statische LED-Tanzfläche)
     decorCells(camX, camY, vw, vh, function (h, bx, by) {
       var type = (h >>> 8) % 12, spr, i, wx, wy;
       if (type <= 1) { // DJ-Pult
@@ -3627,7 +3598,7 @@
   function buildPreview(id) {
     var W = 96, H = 54, c = mk(W, H), g = gx(c), p = painter(g), i;
     var tiles = SPR.tiles || {}, tile = tiles[id] || SPR.tile, col = { airport: YE, karaoke: MG, disco: '#b45aff', casino: '#ffc21a' }[id] || CY;
-    if (id === 'disco') tile = discoTile(4) || tile;
+    if (id === 'disco') tile = discoTile() || tile;
     var off = { airport: [40, 120], karaoke: [20, 150], disco: [16, 16], casino: [30, 70] }[id] || [0, 0];
     if (tile) g.drawImage(tile, -off[0], -off[1]);
     function spr(n, x, y, fr, fl) { var s = SPR.get(n, fr || 0, fl, false); g.drawImage(s, x, y); }
@@ -3684,7 +3655,7 @@
   SPR.tiles = {
     airport: SPR.tile,
     karaoke: safe(tileKaraoke, null) || SPR.tile,
-    disco: safe(function () { return tileDisco(null); }, null) || SPR.tile,
+    disco: safe(function () { return tileDisco(DISCO_STATIC_LIT); }, null) || SPR.tile,
     casino: safe(tileCasino, null) || SPR.tile
   };
   SPR.discoTile = function (phase) { try { return discoTile(phase) || SPR.tiles.disco; } catch (e) { return SPR.tiles.disco; } };

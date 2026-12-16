@@ -1507,6 +1507,41 @@
         voice({ noise: 1, ft: 'bandpass', ff: rnd(300, 1500), q: 3, a: 0.0005, d: rnd(0.01, 0.025), v: rnd(0.12, 0.22), t: h + Math.random() * 0.3, out: crunch });
       voice({ noise: 1, ft: 'lowpass', ff: 1400, ff2: 70, fg: 0.5, a: 0.003, d: 0.5, v: 0.32, t: h, rv: 0.4 });
     },
+    fireFistCharge: function () { // Ulti Phase 2: Faust entzuendet sich – Feuer saugt sich an, Fauchen schwillt, tiefes Grollen (~0.7 s)
+      if (!thr('ffCharge', 600)) return; var t = ctx.currentTime, D = 0.72;
+      voice({ noise: 1, ft: 'bandpass', ff: 250, ff2: 2600, fg: D, q: 1.4, a: D * 0.9, d: 0.08, v: 0.2, t: t, rv: 0.35 });   // Ansaugen
+      voice({ noise: 1, ft: 'lowpass', ff: 300, ff2: 1400, fg: D, a: D * 0.8, d: 0.1, v: 0.22, t: t, out: soft });            // Fauchen
+      voice({ type: 'sawtooth', f: 41, f2: 82, g: D, ft: 'lowpass', ff: 160, ff2: 700, fg: D, q: 4, a: D * 0.7, d: 0.12, v: 0.14, t: t, out: evil });
+      voice({ type: 'sine', f: 38, f2: 58, g: D, a: D * 0.6, h: D * 0.3, d: 0.15, v: 0.42, t: t, out: soft });              // Grollen
+      crackle(t + 0.05, D, lowPower ? 10 : 22, 0.1);
+      voice({ noise: 1, ft: 'highpass', ff: 3000, a: 0.002, d: 0.05, v: 0.12, t: t + 0.04 });                                  // Zuend-Funke
+    },
+    fireFist: function (stage) { // 0 = Feuerfaust donnert los (Feuerwalze, Brausen), 1 = kolossale Explosion am Ende (tiefer Boom)
+      var S = ((+stage) | 0) >= 1 ? 1 : 0;
+      if (!thr('ff' + S, 500)) return; var t = ctx.currentTime;
+      if (S === 0) {
+        var D = 0.75;
+        voice({ noise: 1, ft: 'lowpass', ff: 3200, ff2: 260, fg: D, q: 0.9, a: 0.015, h: 0.12, d: D, v: 0.42, t: t, out: crunch, rv: 0.35 }); // brausende Flammenwand
+        voice({ noise: 1, ft: 'bandpass', ff: 600, ff2: 180, fg: D, q: 1.2, a: 0.01, h: 0.2, d: D, v: 0.32, t: t, out: soft,
+          ffm: function (fp, t0) { for (var s = 0.03; s < D; s += rnd(0.03, 0.07)) fp.setTargetAtTime(rnd(150, 700), t0 + s, 0.03); } }); // Flackern
+        voice({ noise: 1, ft: 'bandpass', ff: 900, ff2: 3200, fg: 0.12, q: 1.6, a: 0.06, d: 0.25, v: 0.18, t: t });         // Luftzug
+        voice({ type: 'sine', f: 95, f2: 34, g: 0.4, a: 0.003, d: 0.55, v: 0.7, t: t, out: soft });                           // Abstoss-Wumm
+        voice({ type: 'sawtooth', f: 62, f2: 31, g: D, det: -10, ft: 'lowpass', ff: 900, ff2: 120, fg: D, q: 2, a: 0.01, d: D, v: 0.2, t: t, out: evil });
+        crackle(t + 0.05, D, lowPower ? 12 : 30, 0.12);
+        return;
+      }
+      voice({ noise: 1, ft: 'highpass', ff: 2200, a: 0.0006, d: 0.03, v: 0.3, t: t });                                          // Einschlag-Kante
+      boomAt(true, t);
+      voice({ type: 'sine', f: 70, f2: 20, g: 1.0, a: 0.004, d: 1.4, v: 0.7, t: t + 0.01, out: soft });                       // tiefer Boom
+      voice({ noise: 1, ft: 'lowpass', ff: 1500, ff2: 120, fg: 1.0, a: 0.01, h: 0.15, d: 1.1, v: 0.4, t: t + 0.02, out: crunch, rv: 0.4 }); // Feuerball-Brausen
+      crackle(t + 0.1, 1.3, lowPower ? 12 : 30, 0.1);
+      rumble(t + 0.12, 1.4, 0.32);
+    },
+    burnTick: function () { // Verbrennen: leises Zischen/Knistern
+      if (!thr('burnT', 260)) return; var t = ctx.currentTime;
+      voice({ noise: 1, ft: 'highpass', ff: 2600, a: 0.004, d: 0.06, v: 0.05, t: t });
+      crackle(t, 0.1, 3, 0.05);
+    },
     lighthouse: function (stage) { // Ulti "Leuchtturm-Sturz": 0 = Riesen-Energiekugel laedt (~1.6 s), 1 = kolossaler Einschlag
       var S = ((+stage) | 0) >= 1 ? 1 : 0;
       if (!thr('lh' + S, 700)) return; var t = ctx.currentTime;
@@ -1698,7 +1733,7 @@
   var SFX_P = {
     hit: { K: 0.67 }, daggerHit: { K: 0.67 }, punch: { K: 0.67, H: 1 }, jab: { K: 0.8 }, greatHit: { K: 1.5, H: 1 },
     light: { K: 1.8, H: 1 }, zap: { K: 1.4, H: 1 }, spellHit: { K: 1.1, H: 1 }, lightning: { K: 1.1, H: 1 },
-    greatSwing: { K: 0.8 }, slash: {}, slashBig: {}, daggerSlash: {}, gem: {}, bookCast: {}, toxic: {}, rage: {}, voice: {}, bossVoice: {}
+    greatSwing: { K: 0.8 }, burnTick: { K: 0.8 }, slash: {}, slashBig: {}, daggerSlash: {}, gem: {}, bookCast: {}, toxic: {}, rage: {}, voice: {}, bossVoice: {}
   };
   var SFX_HI = { thunderStrike: { K: 0.8 } }; // nicht verwerfbar, nur leiser
   SFX_P.hammerHit = { K: 0.67, H: 1 }; SFX_P.hammerSwing = { K: 0.8 }; // Kyra: Treffer/Schwung verwerfbar wie Faust-Treffer
