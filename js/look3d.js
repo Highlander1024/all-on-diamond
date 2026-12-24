@@ -135,9 +135,9 @@
     'float k=smoothstep(-.25,.35,d)*.62+smoothstep(.35,.8,d)*.42;' +
     'vec3 amb=mix(vec3(.36,.22,.52),vec3(.46,.56,.92),N.y*.5+.5);' +
     'float ao=vM.z*mix(.62,1.,clamp(vY/uH,0.,1.));' +
-    'vec3 b=vC*uT;vec3 c=b*(amb*.95+vec3(1.12,1.05,1.)*k)*ao;' +
+    'vec3 b=vC*uT;vec3 c=(b*1.06+.018)*(amb*1.12+vec3(1.3,1.22,1.16)*k)*ao;' +
     'float sp=pow(max(dot(N,H),0.),mix(14.,46.,vM.y));c+=sp*(.10+vM.y*.95)*mix(vec3(1.),b+.35,.5);' +
-    'float f=pow(1.-nv,2.2);c+=uRA*f*smoothstep(-.1,.75,dot(N,normalize(vec3(.95,.25,-.35))))*.8;c+=uRB*f*smoothstep(-.1,.75,dot(N,normalize(vec3(-.95,.15,-.35))))*.75;' +
+    'float f=pow(1.-nv,2.2);c+=uRA*f*smoothstep(-.1,.75,dot(N,normalize(vec3(.95,.25,-.35))))*1.1;c+=uRB*f*smoothstep(-.1,.75,dot(N,normalize(vec3(-.95,.15,-.35))))*1.05;' +
     'c=mix(c,vC*1.25+vec3(.12)+.35*nv*nv,vM.x);' +
     'c=mix(c,uFC,uF);gl_FragColor=vec4(c,1.);}';
   function shader(t, s) { var h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); return h; }
@@ -295,9 +295,9 @@
     }
     L3.atlas[name] = A;
   }
-  L3.tick = function (cnt) { // höchstens cnt Atlanten je Aufruf
-    if (!L3.ok || lost) return; cnt = cnt || 1;
-    while (cnt-- > 0 && queue.length) { var n = queue.shift(); try { bake(n); } catch (e) { (L3.err = L3.err || []).push(n + ': ' + (e && e.stack || e)); delete L3.defs[n]; } }
+  L3.tick = function (ms) { // backt weitere Atlanten, bis das Zeitbudget (ms) verbraucht ist (mindestens einen)
+    if (!L3.ok || lost) return; var t0 = performance.now(), one = true;
+    while (queue.length && (one || performance.now() - t0 < ms)) { one = false; var n = queue.shift(); try { bake(n); } catch (e) { (L3.err = L3.err || []).push(n + ': ' + (e && e.stack || e)); delete L3.defs[n]; } }
   };
   L3.has = function (n) { return !!L3.atlas[n]; };
   function dirOf(A, a) { var d = M.round(a / TAU * A.dirs) % A.dirs; return d < 0 ? d + A.dirs : d; }

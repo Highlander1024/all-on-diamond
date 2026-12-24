@@ -5010,7 +5010,7 @@ function drawWorld(cx, cy) {
   pfMark('parts');
   drawCuts();
   ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1;
-  drawKatana(true); if (R3) r3Over();
+  drawKatana(true);
   pfMark('cuts');
   drawNumbers(cx, cy);
   pfMark('nums');
@@ -5368,7 +5368,7 @@ function drawKatana(top) { if (R3) return; // top=false: Scheide (+ eingesteckte
 function drawKatanaFx() {
   if (R3 && katTier() !== 3) return; // Runde 16: Schweif kommt aus den Sichel-Texturen
   if (!G || !katLv() || G.dead) return;
-  if (katTier() === 3) { drawGreatFx(); return; }
+  if (katTier() === 3) { if (R3) drawGreat3(); else drawGreatFx(); return; }
   var k = G.kan, B = bladeInfo(), tr = katVisTier();
   if (ult && ult.idx > 0 && !ult.boom) {
     katPivot({ a: P.aim, e: 1 }, kpv); glowAt(tr === 3 ? 'rd' : 'cy', kpv[0] + cos(P.aim) * 16, kpv[1] + sin(P.aim) * 16, 16, .5);
@@ -7883,7 +7883,7 @@ function skAimPt(D, out) { // Zielpunkt: Desktop-Cursor (auf D begrenzt), Touch:
   out[0] = a; out[1] = d; return out;
 }
 var SKA = [0, 0];
-function skStroke(ax, ay, bx, by, w, col, al) { ctx.globalAlpha = al; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
+function skStroke(ax, ay, bx, by, w, col, al) { if (R3) { var cn = r3ColN(col); if (cn) { r3Line(ax, ay, bx, by, max(2.4, w * 1.1), cn, al * (cn === 'wh' ? 1 : 1.5)); return; } } ctx.globalAlpha = al; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
 var SKILLS = {
   /* ---- Leertaste: Neon-Dash (alle Charaktere) ---- */
   dash: { id: 'dash', name: 'Neon-Dash', icon: 'servo', cd: 3, cdScale: false, desc: 'Blitzschneller Sprint in Lauf- bzw. Zielrichtung, 0,25 s unverwundbar.',
@@ -7904,7 +7904,7 @@ var SKILLS = {
     },
     dark: function (S) { // Nachbilder (weiße Silhouetten, verblassen)
       if (S.t < 0 || S.t > .3 || !S.st.gh) return; var gh = S.st.gh, f = 1 - S.t / .3, spr = sget(pSprName(), 0, cos(S.st.a) < 0, true);
-      for (var i = 0; i < gh.length; i += 2) { ctx.globalAlpha = .22 * f * (i + 2) / gh.length; dImg(spr, gh[i], gh[i + 1] - 1); }
+      for (var i = 0; i < gh.length; i += 2) { ctx.globalAlpha = .22 * f * (i + 2) / gh.length; if (R3) r3Ghost(gh[i], gh[i + 1], 1.5 * f * (i + 2) / gh.length); else dImg(spr, gh[i], gh[i + 1] - 1); }
       ctx.globalAlpha = 1;
     },
     draw: function (S) { // Leuchtspur: breiter Farbschweif + dünner weißer Kern, läuft dem Spieler nach
@@ -8150,7 +8150,7 @@ registerSkill({ id: 'sturm', name: 'Sturmklinge', icon: 'katana', cd: 9, up: tru
     var s = S.st, c = s && s.act, i;
     if (c && c.k === 1 && c.gh.length) {
       var spr = sget(pSprName(), 0, cos(c.a) < 0, true), fa = 1 - c.t / .36;
-      for (i = 0; i < c.gh.length; i += 2) { ctx.globalAlpha = .25 * fa * (i + 2) / c.gh.length; dImg(spr, c.gh[i], c.gh[i + 1] - 1); }
+      for (i = 0; i < c.gh.length; i += 2) { ctx.globalAlpha = .25 * fa * (i + 2) / c.gh.length; if (R3) r3Ghost(c.gh[i], c.gh[i + 1], 1.5 * fa * (i + 2) / c.gh.length); else dImg(spr, c.gh[i], c.gh[i + 1] - 1); }
     }
     if (s && s.tor) for (i = 0; i < s.tor.length; i++) {
       var T = s.tor[i], f = T.t > T.d ? max(0, 1 - (T.t - T.d) / .35) : min(1, T.t / .15);
@@ -10170,15 +10170,14 @@ var PF = { on: false, flush: false, u: [], r: [], f: [], dt: [], sec: false, st:
    Etappe 1: aktiv auf dem Flughafen mit Apu (und im Menü). Andere Maps/Charaktere und Geräte ohne WebGL behalten die Pixel-Grafik.
    Mit ?pixel in der Adresse lässt sich der alte Look erzwingen. */
 var R3T = 0, r3Dt = 0, r3Prev = 0, r3Up = 0, r3Baked = false;
-var R3AIR = ['drone', 'junkie', 'gem1', 'dog', 'bag', 'gem2', 'gem3', 'bomb', 'snake', 'snakeS', 'tdrone', 'spider', 'cyborg', 'brute', 'ghost', 'koloss', 'android', 'r_gun', 'r_snip', 'turret', 'mech', 'hmech', 'heal', 'magnet', 'core', 'chest', 'book',
-  'p_cart', 'p_tug', 'p_cone', 'p_barrier', 'p_box', 'p_box2', 'p_lamp', 'p_seat', 'p_engine'];
+var R3AIR = ['drone', 'junkie', 'gem1', 'p_lamp', 'p_cart', 'p_cone', 'p_box', 'p_box2', 'p_barrier', 'p_tug', 'p_seat', 'p_engine', 'dog', 'bag', 'gem2', 'gem3', 'heal', 'magnet', 'core', 'chest', 'bomb', 'snake', 'snakeS', 'tdrone', 'spider', 'cyborg', 'brute', 'ghost', 'koloss', 'android', 'r_gun', 'r_snip', 'turret', 'mech', 'hmech', 'book'];
 function r3Can() { return !R3OFF && !!W.L3 && W.L3.ok && W.L3.alive(); }
 function r3Sync(dt) {
   var on = r3Can() && (mode !== 'play' || !G || (G.map === 'airport' && G.char === 'apu'));
   if (on !== R3) { R3 = on; resize(); if (on && !r3Baked) { r3Baked = true; R3AIR.forEach(W.L3.want); } }
   r3Dt = paused || levelOpen || evoOpen ? 0 : dt;
   R3T += r3Dt;
-  if (on && W.L3.busy()) W.L3.tick(mode === 'play' && !paused && !levelOpen ? 1 : 3);
+  if (on && W.L3.busy()) W.L3.tick(mode === 'play' && !paused && !levelOpen ? (G.t < 3 ? 14 : 5) : 24);
   if (on) { fx3Step(hitstop > 0 ? r3Dt * .15 : r3Dt); }
 }
 function r3Hash(x, y, s) { var h = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return h - floor(h); }
@@ -10200,13 +10199,13 @@ function r3Noise(n, lo, hi, seed) { // nahtloses Graurauschen
 function r3Tile() {
   var k = MOB || lowQ ? 2 : 3; if (r3TileC && r3TileK === k) return r3TileC;
   var n = R3TW * k, c = mk(n, n), g = c.getContext('2d'), i, j, x, y; r3TileK = k;
-  g.fillStyle = '#1b1d2b'; g.fillRect(0, 0, n, n); g.scale(k, k); g.imageSmoothingEnabled = true;
+  g.fillStyle = '#262a40'; g.fillRect(0, 0, n, n); g.scale(k, k); g.imageSmoothingEnabled = true;
   var U = R3TW, sl = U / 4; SEEDR = 4711;
   for (i = 0; i < 4; i++) for (j = 0; j < 4; j++) { var v = sr(); g.globalAlpha = .5; g.fillStyle = v < .5 ? 'rgb(18,19,31)' : 'rgb(34,36,54)'; g.globalAlpha = .1 + .35 * abs(v - .5); g.fillRect(i * sl, j * sl, sl, sl); }
   // Flecken: große, weiche Helligkeitsunterschiede (nahtlos: je 9 Kopien)
   for (i = 0; i < 26; i++) {
     x = sr() * U; y = sr() * U; var r = 26 + sr() * 70, dark = sr() < .55;
-    for (var ox = -1; ox < 2; ox++) for (var oy = -1; oy < 2; oy++) { var px = x + ox * U, py = y + oy * U; if (px + r < 0 || px - r > U || py + r < 0 || py - r > U) continue; var gr = g.createRadialGradient(px, py, 0, px, py, r); gr.addColorStop(0, dark ? 'rgba(6,6,14,.34)' : 'rgba(84,92,140,.15)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 1; g.fillStyle = gr; g.fillRect(px - r, py - r, r * 2, r * 2); }
+    for (var ox = -1; ox < 2; ox++) for (var oy = -1; oy < 2; oy++) { var px = x + ox * U, py = y + oy * U; if (px + r < 0 || px - r > U || py + r < 0 || py - r > U) continue; var gr = g.createRadialGradient(px, py, 0, px, py, r); gr.addColorStop(0, dark ? 'rgba(8,7,20,.32)' : i % 3 ? 'rgba(92,100,170,.2)' : i % 2 ? 'rgba(255,60,200,.10)' : 'rgba(0,220,255,.10)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 1; g.fillStyle = gr; g.fillRect(px - r, py - r, r * 2, r * 2); }
   }
   // Körnung in zwei Größen
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -10218,7 +10217,7 @@ function r3Tile() {
   // Fugen: dunkler Spalt + Lichtkante
   for (i = 0; i < 4; i++) {
     g.fillStyle = 'rgba(4,4,10,.85)'; g.fillRect(i * sl - .7, 0, 1.4, U); g.fillRect(0, i * sl - .7, U, 1.4);
-    g.fillStyle = 'rgba(130,150,210,.2)'; g.fillRect(i * sl + .8, 0, .5, U); g.fillRect(0, i * sl + .8, U, .5);
+    g.fillStyle = 'rgba(140,165,235,.28)'; g.fillRect(i * sl + .8, 0, .5, U); g.fillRect(0, i * sl + .8, U, .5);
   }
   // feine Risse
   g.lineWidth = .5; g.lineCap = 'round';
@@ -10240,14 +10239,15 @@ function r3Puddle(v) { // Pfütze mit Neon-Spiegelung (3 Formen × 3 Farbpaare)
   return tx3('pud' + v, 300, 168, function (g, w, h) {
     var i, sh = mk(w, h), s = sh.getContext('2d'); s.fillStyle = '#fff';
     for (i = 0; i < 13; i++) { var x = w / 2 + (r3Hash(i, v, 3) - .5) * w * .62, y = h / 2 + (r3Hash(i, v, 4) - .5) * h * .42, r = 16 + r3Hash(i, v, 5) * 26; s.beginPath(); s.ellipse(x, y, r * 1.5, r * .8, 0, 0, TAU); s.fill(); }
-    var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0c1226'); gr.addColorStop(1, '#070914'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#101a38'); gr.addColorStop(1, '#090c1c'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     var P2 = [[[0, 240, 255], [255, 43, 214]], [[255, 43, 214], [255, 150, 40]], [[60, 120, 255], [0, 240, 255]]][v % 3];
-    g.globalCompositeOperation = 'lighter';
-    for (i = 0; i < 9; i++) { var c = P2[i % 2], xx = w * (.1 + .8 * r3Hash(i, v, 6)), ww = 5 + r3Hash(i, v, 7) * 22, yy = h * .1 + r3Hash(i, v, 8) * 40, l = g.createLinearGradient(0, yy, 0, h); l.addColorStop(0, rgba(c, 0)); l.addColorStop(.25, rgba(c, .5)); l.addColorStop(1, rgba(c, 0)); g.fillStyle = l; g.fillRect(xx - ww / 2, yy, ww, h - yy); }
-    for (i = 0; i < 34; i++) { g.fillStyle = 'rgba(190,225,255,' + (.05 + .13 * r3Hash(i, v, 9)) + ')'; g.fillRect(r3Hash(i, v, 10) * w, r3Hash(i, v, 11) * h, 10 + r3Hash(i, v, 12) * 46, .9); }
+    // Spiegelung des Neonhimmels: weicher Farbverlauf, von feinen Wellen durchbrochen
+    g.globalCompositeOperation = 'lighter'; var l = g.createLinearGradient(w * .1, 0, w * .9, h); l.addColorStop(0, rgba(P2[0], .05)); l.addColorStop(.45, rgba(P2[0], .2)); l.addColorStop(.62, rgba(P2[1], .2)); l.addColorStop(1, rgba(P2[1], .04)); g.fillStyle = l; g.fillRect(0, 0, w, h);
+    for (i = 0; i < 46; i++) { var c = P2[i % 2], ry = r3Hash(i, v, 8) * h, rx = w * (i % 2 ? .62 : .32) + (r3Hash(i, v, 6) - .5) * w * .34, rl = 12 + r3Hash(i, v, 7) * 46, al = .1 + .22 * r3Hash(i, v, 13), q = g.createLinearGradient(rx - rl, 0, rx + rl, 0); q.addColorStop(0, rgba(c, 0)); q.addColorStop(.5, rgba(mixC(c, [255, 255, 255], .25), al)); q.addColorStop(1, rgba(c, 0)); g.fillStyle = q; g.fillRect(rx - rl, ry, rl * 2, 1 + r3Hash(i, v, 14) * 1.6); }
+    for (i = 0; i < 22; i++) { g.fillStyle = 'rgba(190,225,255,' + (.03 + .08 * r3Hash(i, v, 9)) + ')'; g.fillRect(r3Hash(i, v, 10) * w, r3Hash(i, v, 11) * h, 10 + r3Hash(i, v, 12) * 46, .9); }
     g.globalCompositeOperation = 'destination-in'; g.drawImage(sh, 0, 0); g.globalCompositeOperation = 'source-over';
     // heller Rand: Form versetzt darunter
-    g.globalCompositeOperation = 'destination-over'; var ed = sh.getContext('2d'); ed.globalCompositeOperation = 'source-in'; ed.fillStyle = 'rgba(150,185,255,.5)'; ed.fillRect(0, 0, w, h); g.drawImage(sh, 0, 1.6); g.globalCompositeOperation = 'source-over';
+    g.globalCompositeOperation = 'destination-over'; var ed = sh.getContext('2d'); ed.globalCompositeOperation = 'source-in'; ed.fillStyle = 'rgba(150,185,255,.34)'; ed.fillRect(0, 0, w, h); g.drawImage(sh, 0, 1.6); g.globalCompositeOperation = 'source-over';
   });
 }
 var R3CELL = 150, r3Props = []; // sichtbare Deko-Figuren dieses Frames {n, x, y, sc}
@@ -10261,12 +10261,25 @@ function r3Floor(cx, cy) {
   var LX = 768, LY = 960; ctx.globalAlpha = .9;
   for (x = floor((cx - 10) / LX) * LX + 192; x < cx + VW + 10; x += LX) for (y = floor(cy / 192) * 192; y < cy + VH; y += 192) ctx.drawImage(M.line, x - 5, y, 10, 192);
   for (y = floor((cy - 20) / LY) * LY + 288; y < cy + VH + 20; y += LY) for (x = floor(cx / 192) * 192; x < cx + VW; x += 192) ctx.drawImage(M.hold, x, y - 9, 192, 18);
+  // Pistenbefeuerung: grüne Mittellinie, blaue Randlichter – laufende Lichtwelle
+  var ph3 = R3T * 1.6, n3 = QG >= .55 ? 1 : 0;
+  ctx.globalCompositeOperation = 'lighter';
+  for (x = floor((cx - 40) / LX) * LX + 192; x < cx + VW + 40; x += LX) for (y = floor((cy - 20) / 64) * 64 + 32; y < cy + VH + 20; y += 64) for (i = -1; i <= 1; i++) {
+    var lx = x + i * 38; if (i && (floor(y / 64) & 1)) continue; if (lx < cx - 14 || lx > cx + VW + 14) continue;
+    var w3 = Math.pow(.5 + .5 * sin(y / 64 * .8 - ph3 * 2), 6), ck0 = i ? 'bl' : 'gr'; glowW(COL[ck0] ? ck0 : 'cy', lx, y, i ? 9 : 7, .35 + .5 * w3); if (n3) glowW('wh', lx, y, 2.2, .7);
+  }
+  for (y = floor((cy - 20) / LY) * LY + 288; y < cy + VH + 20; y += LY) for (x = floor((cx - 20) / 96) * 96 + 48; x < cx + VW + 20; x += 96) { glowW('rd', x, y - 12, 8, .35 + .35 * sin(x * .02 + ph3 * 2)); glowW('wh', x, y - 12, 2, .6); }
+  // große, weiche Neonflächen: Widerschein der Werbetafeln
+  if (n3) for (i = floor((cx - 150) / 300); i <= floor((cx + VW + 150) / 300); i++) for (j = floor((cy - 120) / 240); j <= floor((cy + VH + 120) / 240); j++) {
+    var hq = r3Hash(i, j, 21); ctx.globalAlpha = .1 + .07 * r3Hash(i, j, 22); ctx.drawImage(glowSpr(hq < .4 ? 'mg' : hq < .75 ? 'cy' : 'vi'), (i + r3Hash(i, j, 23)) * 300 - 170, (j + r3Hash(i, j, 24)) * 240 - 115, 340, 230);
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true;
   r3Props.length = 0;
   var gx0 = floor((cx - 60) / R3CELL), gx1 = floor((cx + VW + 60) / R3CELL), gy0 = floor((cy - 50) / R3CELL), gy1 = floor((cy + VH + 70) / R3CELL), lights = [];
   for (i = gx0; i <= gx1; i++) for (j = gy0; j <= gy1; j++) {
     var h = r3Hash(i, j, 1), wx = (i + .2 + .6 * r3Hash(i, j, 2)) * R3CELL, wy = (j + .2 + .6 * r3Hash(i, j, 3)) * R3CELL, h4 = r3Hash(i, j, 4);
     ctx.globalAlpha = 1;
-    if (h < .3) { ctx.globalAlpha = .82; var pw = 62 + 46 * h4; ctx.drawImage(r3Puddle(floor(h4 * 2.99)), wx - pw / 2, wy - pw * .28, pw, pw * .56); }
+    if (h < .26) { ctx.globalAlpha = .7; var pw = 62 + 52 * h4; ctx.drawImage(r3Puddle(floor(h4 * 2.99)), wx - pw / 2, wy - pw * .28, pw, pw * .56); }
     else if (h < .38) ctx.drawImage(M.oil, wx - 26, wy - 20, 52, 40);
     else if (h < .44) ctx.drawImage(M.hatch, wx - 40, wy - 25, 80, 50);
     else if (h < .5) { ctx.save(); ctx.translate(wx, wy); ctx.rotate(floor(h4 * 4) * PI / 2); ctx.drawImage(M.arrow, -13, -30, 26, 60); ctx.restore(); }
@@ -10361,7 +10374,7 @@ function r3Enemy(e, t) {
   e.q3 += (R3HOV[ty] ? r3Dt * (ty === 'turret' ? .5 : 1.6) : min(md, 3) / (R3ST[ty] || 17)) + (md < .05 ? r3Dt * .25 : 0);
   var want = ty === 'turret' && e.ls ? e.la : ty === 'r_snip' && e.ls ? e.la : e.js && e.tx != null ? atan2(e.ty - e.y, e.tx - e.x) : atan2(P.y - e.y, P.x - e.x), df = wrapA(want - e.yw);
   if (abs(df) > R3DIR * .68) e.yw = round(want / R3DIR) * R3DIR;
-  var h3 = e.h3 ? t - e.h3 : 9, st = h3 < .045 ? 2 : h3 < .17 ? 1 : 0, sc = 1, fy = e.y + e.r * .75 + 2 - (e.hz || 0), x = e.x;
+  var h3 = e.h3 ? t - e.h3 : 9, st = h3 < .045 ? 2 : h3 < .17 ? 1 : 0, sc = 1.12, fy = e.y + e.r * .75 + 2 - (e.hz || 0), x = e.x;
   if (h3 < .17) { var kq = 1 - h3 / .17; sc *= 1 + .13 * kq; x += cos(e.ha3 || 0) * 2.4 * kq; fy += sin(e.ha3 || 0) * 1.6 * kq; }
   if (e.small) sc *= .7;
   if (e.hz) { ctx.globalAlpha = .35; ctx.fillStyle = '#04030c'; ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r, e.r, e.r * .45, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
@@ -10437,7 +10450,7 @@ function r3HeroPrep(t) {
   H.yaw += wrapA(want - H.yaw) * min(1, dt * fastY);
   if (s.ba == null && o) s.ba = wrapA(o.a - H.yaw);
   var bk = 'blade_' + kind; if (H.bm !== m || H.k !== kind) { H.bm = m; H.k = kind; m.geo.blade = L.model(bk).geo.blade; if (dag) m.geo.blade2 = m.geo.blade; m.buf = null; }
-  var E = r3H || {}, b = L.apuBones(m, s), sc = pScale() * 1.04; E.m = m; E.b = b; E.yaw = H.yaw; E.px = S * min(1.5, sc); E.sc3 = sc; E.lift = 0; E.fc = [1, 1, 1]; E.flash = P.inv > 0 && P.inv < 1.5 && !ult && !(P.skI > 0) && floor(realT * 14) % 2 ? .35 : 0;
+  var E = r3H || {}, b = L.apuBones(m, s), sc = pScale() * 1.16; E.m = m; E.b = b; E.yaw = H.yaw; E.px = S * min(1.5, sc); E.sc3 = sc; E.lift = 0; E.fc = [1, 1, 1]; E.flash = P.inv > 0 && P.inv < 1.5 && !ult && !(P.skI > 0) && floor(realT * 14) % 2 ? .35 : 0;
   if (lvViolet()) { E.ra = [.75, .35, 1]; E.rb = [.5, .1, 1]; }
   r3H = E; r3L.push(E);
   // Kopf- und Klingenspitzen-Position in der Welt (für Augen, Licht, Schweif)
@@ -10466,7 +10479,41 @@ function r3Player() {
   if (H.face) { eyePos(epv); drawOniEyes(true); drawEyeSmoke(); }
   if (G.wep.darm) { bookPos(bkp); var N = G.nova; W.L3.draw(ctx, 'book', bkp[0], bkp[1] + 6, 0, realT * (G.bk ? 2.6 : .7), 0, N ? 1.7 : 1.05); }
 }
-function r3Over() {}
+function r3Ghost(x, y, al) { // Nachbild des Helden (Dash, Sturmklinge)
+  if (!r3H || !r3H.rect) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = clamp(al * .4, 0, .6); W.L3.put(ctx, r3H, x, y + 7, r3H.sc3); ctx.restore();
+}
+var R3CN = null;
+function r3ColN(s) { // CSS-Farbe → Farbkürzel (für die Leuchtstrich-Texturen)
+  if (!R3CN) { R3CN = { '#ffffff': 'wh', '#fff': 'wh' }; for (var k in COL) if (!R3CN[cstr(k, 1)]) R3CN[cstr(k, 1)] = k; } return R3CN[s];
+}
+function drawGreat3() { // Zweihänder: riesige Sichel, Glutklinge, Aura-Farm-Licht
+  var o = greatPose(), H = r3P, g = G.gs, A = G.aura, t = realT, i, L = greatInfo().len, hx, hy, tx, ty; if (!H.tip) return;
+  hx = P.x + H.hand[0]; hy = H.fy + H.hand[1]; tx = P.x + H.tip[0]; ty = H.fy + H.tip[1];
+  r3Line(hx, hy, tx + (tx - hx) * .08, ty + (ty - hy) * .08, 5 + sin(t * 7), 'rd', .3 + .1 * sin(t * 6));
+  if (g && (o.ph === 2 || o.ph === 3)) {
+    var f = o.ph === 3 ? 1 - o.f : 1, sw = abs(o.a - g.a0), R = (L + 12) * 1.3, x = P.x, y = P.y - 1, si = abs(g.a1 - g.a0) > 4 ? 3 : 2, al = f * min(1, .3 + sw / 1.6);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(o.a); if (g.dir < 0) ctx.scale(1, -1);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al * .75; ctx.drawImage(txSlash('rd', si, true), -R, -R, R * 2, R * 2);
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al; ctx.drawImage(txSlash('rd', si), -R * 1.04, -R * 1.04, R * 2.08, R * 2.08); ctx.globalAlpha = al * .7; ctx.rotate(-.08); ctx.drawImage(txSlash('or', max(1, si - 1)), -R * .9, -R * .9, R * 1.8, R * 1.8);
+    ctx.restore(); ctx.globalAlpha = f; var sz = 22; ctx.drawImage(txSpike('or'), x + cos(o.a) * R * .92 - sz, y + sin(o.a) * R * .92 - sz, sz * 2, sz * 2);
+  }
+  if (A && !A.slam) {
+    var k = min(1, A.t / AURA_UP), w = lerp(8, 46, easeOut(k)) * (.92 + .08 * sin(t * 40)), top = camY - 10, h = P.y - 24 - pLift() - top;
+    ctx.globalAlpha = .75 * k; ctx.drawImage(txBeam('rd'), P.x - w * 1.5, top, w * 3, h); ctx.globalAlpha = k; ctx.drawImage(txBeam('au'), P.x - w * .55, top, w * 1.1, h); glowAt('ye', P.x, P.y - 44, 60 * k, .6 * k); r3Line(hx, hy, tx, ty, 11, 'au', k);
+  } else if (A) {
+    var p = (A.t - A.ts) / .6; if (!A.fx3) { A.fx3 = 1; r3Shock(A.x, A.y, A.R * 1.08, 'au', .5); r3Shock(A.x, A.y, A.R * .85, 'rd', .6, .07); r3Shock(A.x, A.y, A.R * .5, 'wh', .3); fx3('spike', A.x, A.y - 4, .2, 40, A.R * .8, .22, 'au', 1, { must: 1 }); for (i = 0; i < 8; i++) { var a = i / 8 * TAU; fx3('fire', A.x + cos(a) * A.R * .35, A.y + sin(a) * A.R * .3, a, 14, 40, .5, i % 2 ? 'rd' : 'or', .9, { dl: .03 + i * .01, v: i % 3, vy: -20 }); } fx3('scorch', A.x, A.y, 0, A.R * .7, A.R * .74, 4, 'wh', .95, { g: 1, n: 1, flat: .75, must: 1 }); debris3Add(A.x, A.y, 34, 260, '#ff5a3a'); groundCrack(A.x, A.y, A.R * .8, 12, cstr('rd', 1)); }
+    var hp = max(0, 1 - p * 2.2); if (hp > 0) { ctx.globalAlpha = hp; ctx.drawImage(txBeam('au'), A.x - 80 * hp, camY - 10, 160 * hp, A.y - camY + 10); }
+  }
+  ctx.globalAlpha = 1;
+}
+var R3POR = {};
+function r3Por(id, w, h, pose) { // 3D-Porträt (Menü, Cut-in); null, solange nicht möglich
+  var L = W.L3, k = id + w + 'x' + h + pose, m, s, c; if (R3POR[k]) return R3POR[k]; if (!r3Can() || !L.defs[id] || !(m = L.model(id))) return null;
+  if (!m.geo.blade) { m.geo.blade = L.model('blade_kat').geo.blade; m.buf = null; }
+  s = pose === 'back' ? { q: .1, t: 1.2, run: 0, dash: 0, sw: .3, dir: 1, e: 1, ba: -.7 } : pose === 'cut' ? { q: .2, t: .7, run: .5, dash: .6, sw: .4, dir: 1, e: 1, ba: -1.1 } : { q: .1, t: .4, run: 0, dash: 0, sw: .2, dir: 1, e: 1, ba: .9 };
+  try { c = L.shot(id, w, h, pose === 'cut' ? { b: L.apuBones(m, s), yaw: .75, el: .2, bw: 26, bh: 26 * h / w, fy: .98 * (w / h) * .9 + .55, noShadow: true, ra: [.1, 1, 1], rb: [1, .2, .85] } : { b: L.apuBones(m, s), yaw: pose === 'back' ? -2.2 : 1.15, el: .38, bw: 30, bh: 30 * h / w, fy: .87, ra: [.1, 1, 1], rb: [1, .2, .85] }); } catch (e) { return null; }
+  if (c) R3POR[k] = c; return c;
+}
 function r3Menu(cx, cy) { // Menü-Hintergrund: Flughafen bei Nacht mit patrouillierenden Drohnen
   ctx.imageSmoothingEnabled = true; var i, L = W.L3;
   r3Props.sort(r3YSort); for (i = 0; i < r3Props.length; i++) L.draw(ctx, r3Props[i].n, r3Props[i].x, r3Props[i].y + 6, 0, 0, 0, r3Props[i].sc);
@@ -10637,7 +10684,7 @@ function r3Kill(e, a) {
   var heavy = realT - (e.h3 || 0) < .2, A = a == null ? rnd() * TAU : a + rr(-.35, .35);
   if (L.has(e.type) && corpses3.length < (MOB ? 16 : 54) * max(.35, QG)) {
     var v = (big ? 70 : 190) * rr(.65, 1.15), z = big ? rr(60, 95) : rr(95, 190);
-    corpses3.push({ n: e.type, x: e.x, y: e.y + e.r * .75 + 2, z: 1 + (e.hz || 0), vx: cos(A) * v, vy: sin(A) * v * .8, vz: z, rot: 0, vr: (cos(A) < 0 ? -1 : 1) * (big ? rr(1, 2) : rr(5, 13)), t: 0, d: big ? .95 : rr(.5, .72), yaw: e.yw || 0, sc: e.small ? .7 : e.elite ? 1.25 : 1, r: e.r, big: big, b: 0 });
+    corpses3.push({ n: e.type, x: e.x, y: e.y + e.r * .75 + 2, z: 1 + (e.hz || 0), vx: cos(A) * v, vy: sin(A) * v * .8, vz: z, rot: 0, vr: (cos(A) < 0 ? -1 : 1) * (big ? rr(1, 2) : rr(5, 13)), t: 0, d: big ? .95 : rr(.5, .72), yaw: e.yw || 0, sc: (e.small ? .7 : e.elite ? 1.25 : 1) * 1.12, r: e.r, big: big, b: 0 });
   }
   if (r3HitN > 18) return;
   if (big) { r3Boom(e.x, e.y, e.r * 2.6, e.col, false); r3Shock(e.x, e.y, e.r * 4, e.col, .34); debris3Add(e.x, e.y, 14, 170, c); }

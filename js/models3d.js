@@ -101,7 +101,7 @@
     // Klinge: Richtung = Klingenwinkel, leicht nach unten geneigt; im Schwung flach
     var bd = [cos(ba), lerp(-.12, 1.6, up), sin(ba)]; if (s.pray > 0) bd = K.add(K.mul(bd, 1 - s.pray), [0, s.pray, 0]);
     b.blade2 = s.dual ? dirM(b.hL, [cos(ba - .5), -.1, sin(ba - .5)], [0, 1, 0]) : null;
-    b.blade = e > .02 || s.great ? dirM(b.hR, bd, [sin(ba) * .3 * (s.dir || 1), 1, 0]) : null;
+    b.blade = e > .02 || s.great ? dirM(b.hR, bd, [-sin(ba) * .8, .6, cos(ba) * .8].map(function (v) { return v * (s.dir || 1); })) : null; // Klinge liegt flach: die breite Seite zeigt zur Kamera
     if (s.great && e < .5) b.blade = dirM(K.add(b.hR, [0, 0, 0]), [-.75, .62, .25], [0, 1, 0]);
     var hipL = mp(b.pel, [.6, .9, -2.9]); b.saya = s.great || s.bare ? null : dirM(hipL, [.92, .3 + br * .02 - .12 * r, -.18], [0, 1, 0]);
     if (e <= .02 && b.saya) b.hilt = dirM(mp(b.saya, [.9, 0, 0]), [-.92, -.3 + .12 * r, .18], [0, 1, 0]);
