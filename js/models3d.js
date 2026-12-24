@@ -269,9 +269,8 @@
   }
   function boss(o) { var h = hum(o), R = h.R; if (o.fn) o.fn(h.geo, R); var m = { geo: h.geo, R: R, bw: 84, bh: 78, fy: .7, sc: o.sc || 1.4, hh: 14, boss: true, noHit: true }; m.bones = function (s) { var b = rig(R, bossPose(R, s)); if (o.post) o.post(b, s); return b; }; m.pose = function (q) { return m.bones({ q: q, t: q * 5 }); }; return m; }
   function wepBone(b, s) { var w = s.wind || 0, sl = s.slam || 0, d = [lerp(lerp(.12, -.5, w), .95, sl), lerp(lerp(.86, .85, w), -.12, sl), lerp(.5, .05, max(w, sl))]; b.wep = dirM(b.hR, d, [0, 0, 1]); }
-  BJ.forEach(function (C, i) {
-    def(i === 5 ? 'bjorn4r' : 'bjorn' + i, function () {
-      var f = C.fat; return boss({ sc: [1.62, 1.6, 1.55, 1.8, 1.8, 1.8][i], skin: 0xd9a07c, top: C.arm, sleeve: C.dk, fore: C.arm, pants: C.dk, shin: C.helm, boots: 0x1a1a26, glove: C.helm, metal: .55, arm: 1.55 + f * .15, leg: 1.6 + f * .15, fat: f, dim: { hipY: 10.4, th: 5.4, sh: 5.4, shW: 3 + f * 1.5, hipW: 1.4 + f * .7, shY: 6.6, nk: 9.2, ua: 5.2, fa: 5.2, ft: 1.2 },
+  function bjorn(C, sc, ex, px) { // BjörN-Grundkörper; ex(g) ergänzt Teile, px(b, s) deren Knochen
+      var f = C.fat; return boss({ sc: sc, skin: 0xd9a07c, top: C.arm, sleeve: C.dk, fore: C.arm, pants: C.dk, shin: C.helm, boots: 0x1a1a26, glove: C.helm, metal: .55, arm: 1.55 + f * .15, leg: 1.6 + f * .15, fat: f, dim: { hipY: 10.4, th: 5.4, sh: 5.4, shW: 3 + f * 1.5, hipW: 1.4 + f * .7, shY: 6.6, nk: 9.2, ua: 5.2, fa: 5.2, ft: 1.2 },
         fn: function (g) {
           var j, z; g.head.sph([-.1, 2.9, 0], 2.9, C.helm, { m: .95 }).tor([0, 2.3, 0], 2.75, .42, C.hi, { m: .8, e: .35 }).box([2.2, 2.3, 0], .8, .75, 2, 0x0a0b14).box([2.95, 2.3, 0], .2, .4, 1.7, C.vis, EM).box([2.7, 1.6, 0], .4, 1.2, .35, C.helm, MT);
           horn(g.head, 0, 3.8, 2.2, 1, 0xf0e4c8, 1.05); horn(g.head, 0, 3.8, -2.2, -1, 0xf0e4c8, 1.05); if (C.horn4) { horn(g.head, -1.2, 4.6, 1.5, 1, 0xf0e4c8, .7); horn(g.head, -1.2, 4.6, -1.5, -1, 0xf0e4c8, .7); }
@@ -285,13 +284,14 @@
           if (C.wep === 'blades') { g.wep.limb([-2.4, 0, 0], [1, 0, 0], .6, .6, INK).ext([0, 0, 0], [[1, 1.2], [13, 2.2], [17, 0], [13, -.6], [1, -1]], .5, MG, EM); g.haL.ext([0, 0, 0], [[-1, 0], [1.2, 0], [2, -12], [0, -16], [-.6, -12]], .5, CY, EM); }
           if (C.wep === 'jet') { g.chest.cyl([-4, 1.4, 2], 1.5, 1.7, 6.4, C.helm, { m: 1 }).cyl([-4, 1.4, -2], 1.5, 1.7, 6.4, C.helm, { m: 1 }).cone([-4, 1.6, 2], 1.3, 4.6, MG, em({ r: [0, PI, 0] })).cone([-4, 1.6, -2], 1.3, 4.6, MG, em({ r: [0, PI, 0] })); g.wep.limb([-2, 0, 0], [5, 0, 0], .8, .8, C.helm, MT).cyl([4, 0, 0], 1.6, 1.9, 6, C.helm, { m: 1, r: [0, -PI / 2, 0] }).cyl([9.6, 0, 0], 1.4, 1.4, .8, C.hi, em({ r: [0, -PI / 2, 0] })); }
           if (C.wep === 'radar') { g.wep.limb([-9, 0, 0], [15, 0, 0], .65, .55, C.helm, MT).ext([13, 0, 0], [[-1, .5], [0, 5], [3, 1.4], [9, 0], [3, -1.4], [0, -5], [-1, -.5]], .8, C.hi, EM); g.dish = new Geo(); g.dish.cyl([0, 0, 0], .5, .5, 3, STEEL, MT).lathe([0, 3, 0], [[0, 0], [3, .5], [6, 2.4], [5.7, 2.6], [2.8, .9], [0, .5]], 16, 0xa8b8dc, { m: .8, r: [0, -.9, 0], flat: 1 }).sph([2.6, 5.6, 0], .7, C.hi, EM); }
+          if (ex) ex(g, f);
           if (C.cape) { g.cape = new Geo(); g.cape.ext([0, 0, 0], [[-5.4, 0], [5.4, 0], [7.6, -15.6], [3.6, -14.4], [0, -16.6], [-3.6, -14.4], [-7.6, -15.6]], .5, C.cape).ext([0, 0, -.1], [[-7.6, -15.6], [-3.6, -14.4], [0, -16.6], [3.6, -14.4], [7.6, -15.6], [7.4, -14.6], [3.5, -13.4], [0, -15.6], [-3.5, -13.4], [-7.4, -14.6]], .56, C.hi, EM); }
         },
-        post: function (b, s) { wepBone(b, s); var t = s.t || 0; b.dish = mm(b.head, trs(-.4, 5.2, 0, t * 2.4)); if (C.cape) b.cape = mm(b.chest, trs(-3.2, 8.2, 0, PI / 2, sin(t * 3) * .04, .22 + sin(t * 4) * .07 + .2 * (s.move || 0))); } })
-    });
-  });
+        post: function (b, s) { wepBone(b, s); if (px) px(b, s); var t = s.t || 0; b.dish = mm(b.head, trs(-.4, 5.2, 0, t * 2.4)); if (C.cape) b.cape = mm(b.chest, trs(-3.2, 8.2, 0, PI / 2, sin(t * 3) * .04, .22 + sin(t * 4) * .07 + .2 * (s.move || 0))); } })
+  }
+  BJ.forEach(function (C, i) { def(i === 5 ? 'bjorn4r' : 'bjorn' + i, function () { return bjorn(C, [1.62, 1.6, 1.55, 1.8, 1.8, 1.8][i]); }); });
   function R0(f) { return 3.6 + f * 1.5; }
-  L3.mk.boss = boss; L3.mk.wepBone = wepBone; L3.mk.horn = horn; L3.mk.quadLegs = quadLegs;
+  L3.mk.boss = boss; L3.mk.bjorn = bjorn; L3.mk.prop = prop; L3.mk.wepBone = wepBone; L3.mk.horn = horn; L3.mk.quadLegs = quadLegs;
   /* ---- Zufallsbosse ---- */
   def('rb0', function () { return boss({ sc: 1.45, skin: 0xe0a47c, top: 0x2c4a92, sleeve: 0x2c4a92, pants: 0x1c2a58, boots: INK, glove: 0xffffff, arm: 1.9, leg: 1.85, fat: 1.75, dim: { shW: 5.4, hipW: 2.4, hipY: 10.6, th: 5.4, sh: 5.4 }, // Koffer-Kalle / Zollchef
     fn: function (g) { officer(g, 0x2c4a92); g.head.box([2, 2, .85], .25, .32, .5, YE, EM).box([2, 2, -.85], .25, .32, .5, YE, EM).box([2, .6, 0], .6, .42, 1.6, 0x4a2a1c); for (var i = 0; i < 4; i++) g.chest.sph([4 - i * .1, 6 - i * 1.7, 0], .45, YE, { m: 1, e: .3 }); for (i = -1; i < 2; i += 2) g.chest.box([0, 7.8, i * 5.4], 2.2, .6, 1.9, YE, { m: 1, e: .3 }); g.pel.cyl([0, .3, 0], 4.6, 4.5, 1.4, INK, { s: [.86, 1, 1.05] }); g.wep = new Geo(); g.wep.limb([-3, 0, 0], [5, 0, 0], .6, .6, INK).cyl([9, 0, -.4], 4.4, 4.4, .8, OR, em({ r: [0, 0, PI / 2] })).cyl([9, 0, -.6], 3.2, 3.2, 1.2, 0xffffff, em({ r: [0, 0, PI / 2] })); g.haL.box([0, -4, 0], 3, 3.2, 1.6, 0x7a3a1c).box([0, -4, 0], 3.1, .4, 1.7, YE, { m: 1 }); }, post: wepBone }); });
