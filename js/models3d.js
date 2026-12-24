@@ -28,7 +28,7 @@
         for (i = 0; i < 5; i++) g.head.cone([1.05, 4.3, -1.3 + i * .65], .5, 1.25, i % 2 ? C.hair : 0x5a3c86, { r: [0, -1.5 - .1 * i, 0] });
         g.head.box([1.1, .15, 0], 1.02, .62, 1.12, 0x5e4234, { b: .5 });
       }
-      g.head.box([2.2, 2.1, .88], .24, .36, .62, C.helm ? CY : 0x7ff4ff, EM).box([2.2, 2.1, -.88], .24, .36, .62, C.helm ? CY : 0x7ff4ff, EM);
+      g.head.box([2.2, 2.05, .95], .2, .22, .5, C.helm ? CY : 0x7ff4ff, em({ r: [0, 0, -.28] })).box([2.2, 2.05, -.95], .2, .22, .5, C.helm ? CY : 0x7ff4ff, em({ r: [0, 0, .28] })); if (!C.helm) g.head.box([2.2, 1.35, 0], .32, .5, .26, C.skin || 0xe0a882, { b: .6 }); // schmale Augen + Nase
       if (C.hat) { g.head.cyl([-.2, 4.1, 0], 2.7, 3.1, 1.5, 0x1c2f6a).cyl([-.2, 3.8, 0], 2.62, 2.62, .6, 0x0c0d16).box([2.1, 3.7, 0], 1.3, .16, 2, 0x0c0d16).sph([2.7, 4.8, 0], .62, YE, em({ s: [.4, 1, 1.3] })); }
       if (C.helm) { g.head.sph([0, 2.2, 0], 2.75, 0xa8b4d8, { m: 1 }).box([1.9, 1.95, 0], .8, .42, 1.9, 0x05060c).cone([-1.2, 4.2, 0], 1, 4, MG, { r: [0, .9, 0], e: .5 }).box([1.9, .4, 0], .9, .8, 1.2, 0x7a86ac, { m: 1 }); g.head.box([2.62, 1.95, 0], .1, .24, 1.5, CY, EM); }
       // Jacke: Neon-Kanten, Kragen, Gurt, 10/24-Abzeichen auf dem Rücken

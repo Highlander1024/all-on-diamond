@@ -180,6 +180,7 @@
     if (o.out !== 0) { gl.cullFace(gl.FRONT); gl.uniform1f(U.uO, o.out || max(.32, bw / w * 1.1)); pass(m, bones, root); }
     gl.cullFace(gl.BACK); gl.uniform1f(U.uO, 0); pass(m, bones, root);
   }
+  function size(w, h) { if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
   function glBegin() { gl.useProgram(prog); gl.enable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.depthFunc(gl.LEQUAL); for (var i = 0; i < 4; i++) gl.enableVertexAttribArray(i); }
 
   /* ================= Rig: Humanoide mit IK ================= */
@@ -281,6 +282,7 @@
     if (cw * ss * cols > GLW) ss = max(1, GLW / (cw * cols));
     var A = { c: mk(cw * cols, ch * dirs), cw: cw, ch: ch, n: n, cols: cols, dirs: dirs, bw: m.bw, bh: m.bh, ox: m.bw / 2, oy: m.bh * m.fy, k: k }, g = A.c.getContext('2d');
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    size(GLW, GLH);
     var pw = M.floor(cw * ss), ph = M.floor(ch * ss), perCol = max(1, M.floor(GLH / ph)), d, f;
     glBegin();
     for (d = 0; d < dirs; d += perCol) {
@@ -311,24 +313,31 @@
   };
 
   /* ================= Live-Figuren (Held, Bosse) ================= */
-  var live = [], lost = false;
+  var lost = false, lc = null, small = 0;
   L3.live = function (list) { // [{m: Modell, b: Knochen, yaw, px (Pixel je Welteinheit), …Optionen}] → setzt e.rect
-    if (!L3.ok || lost || !list.length) return; glBegin();
-    var x = 0, y = 0, rowH = 0;
+    if (!L3.ok || lost || !list.length) return;
+    // GL-Fläche so klein wie nötig (jede Kopie in die Spielfläche kostet Fläche); während noch gebacken wird, bleibt sie groß
+    var sw = 0, sh = 0, j; for (j = 0; j < list.length; j++) { sw += M.ceil((list[j].bw || list[j].m.bw) * list[j].px); sh = max(sh, M.ceil((list[j].bh || list[j].m.bh) * list[j].px)); }
+    var tw = GLW, th = GLH; if (!queue.length) { tw = 256; while (tw < sw && tw < GLW) tw *= 2; th = 256; while (th < sh && th < GLH) th *= 2; tw = min(tw, GLW); th = min(th, GLH); if (sw > tw) th = GLH; }
+    if (tw > cv.width || th > cv.height || tw * th * 2 < cv.width * cv.height && ++small > 40) { size(max(tw, small > 40 ? 0 : cv.width), max(th, small > 40 ? 0 : cv.height)); small = 0; } else if (tw * th * 2 >= cv.width * cv.height) small = 0;
+    glBegin();
+    var LW = cv.width, LH = cv.height, x = 0, y = 0, rowH = 0, mx = 0;
     for (var i = 0; i < list.length; i++) {
-      var e = list[i], bw = e.bw || e.m.bw, bh = e.bh || e.m.bh, px = e.px, w = M.ceil(bw * px), h = M.ceil(bh * px), mxw = GLW, mxh = GLH, q = min(1, mxw / w, mxh / h);
+      var e = list[i], bw = e.bw || e.m.bw, bh = e.bh || e.m.bh, px = e.px, w = M.ceil(bw * px), h = M.ceil(bh * px), mxw = LW, mxh = LH, q = min(1, mxw / w, mxh / h);
       w = M.floor(w * q); h = M.floor(h * q);
-      if (x + w > GLW) { x = 0; y += rowH; rowH = 0; }
-      if (y + h > GLH) { var q2 = max(.2, (GLH - y) / h); if (q2 < .35) { e.rect = null; continue; } w = M.floor(w * q2); h = M.floor(h * q2); }
+      if (x + w > LW) { x = 0; y += rowH; rowH = 0; }
+      if (y + h > LH) { var q2 = max(.2, (LH - y) / h); if (q2 < .35) { e.rect = null; continue; } w = M.floor(w * q2); h = M.floor(h * q2); }
       cell(e.m, e.b, e.yaw, x, y, w, h, e); e.rect = [x, y, w, h, bw, bh, bw / 2, bh * (e.fy == null ? e.m.fy : e.fy)];
-      x += w; rowH = max(rowH, h);
+      x += w; rowH = max(rowH, h); mx = max(mx, x);
     }
-    gl.flush();
+    gl.flush(); // genau eine Kopie je Bild; alle weiteren Zeichner (Figur, Nachbilder) nutzen die 2D-Kopie
+    if (!lc) lc = mk(8, 8); y += rowH; if (lc.width < mx || lc.height < y || lc.width * lc.height > mx * y * 6) { lc.width = M.ceil(mx * 1.1); lc.height = M.ceil(y * 1.1); } else lc.getContext('2d').clearRect(0, 0, lc.width, lc.height);
+    if (mx && y) lc.getContext('2d').drawImage(cv, 0, 0, mx, y, 0, 0, mx, y);
   };
-  L3.put = function (ctx, e, x, y, sc) { var r = e.rect; if (!r) return false; sc = sc || 1; ctx.drawImage(cv, r[0], r[1], r[2], r[3], x - r[6] * sc, y - r[7] * sc, r[4] * sc, r[5] * sc); return true; };
+  L3.put = function (ctx, e, x, y, sc) { var r = e.rect; if (!r) return false; sc = sc || 1; ctx.drawImage(lc, r[0], r[1], r[2], r[3], x - r[6] * sc, y - r[7] * sc, r[4] * sc, r[5] * sc); return true; };
   // Einzelbild auf eine 2D-Leinwand (Menü, Porträts)
   L3.shot = function (name, w, h, o) {
-    var m = L3.model(name); if (!L3.ok || lost || !m) return null; o = o || {}; glBegin();
+    var m = L3.model(name); if (!L3.ok || lost || !m) return null; o = o || {}; size(GLW, GLH); glBegin();
     var ss = min(2, GLW / w, GLH / h), pw = M.floor(w * ss), ph = M.floor(h * ss), oe = [CE, SE];
     if (o.el != null) { CE = cos(o.el); SE = sin(o.el); }
     cell(m, o.b || m.pose(o.q || 0, false), o.yaw || 0, 0, 0, pw, ph, o); gl.flush(); CE = oe[0]; SE = oe[1];
