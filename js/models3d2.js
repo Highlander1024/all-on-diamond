@@ -13,19 +13,25 @@
   function ez(t) { return t * t * (3 - 2 * t); }
 
   /* Grundhaltung der Kämpfer (Urek, Kyra): Stand mit Atmung, Lauf, Dash · gibt {p, chY, r, low} zurück */
+  /* Sprint: Fußbahn aus Schlüsselposen (Phase, vor/zurück, Höhe, Fußneigung) – Aufsetzen, Abdruck, Anfersen, Kniehub */
+  var GAIT = [[0, 4.8, 0, .12], [.12, 1.5, 0, 0], [.25, -2.2, 0, -.08], [.36, -5.4, .6, -.75], [.48, -6.8, 4.4, -1.35], [.62, -2.6, 5.8, -1.05], [.76, 3.0, 5.2, -.4], [.9, 6.4, 2.6, .22], [1, 4.8, 0, .12]];
+  function gait(q, z) { q = ((q % 1) + 1) % 1; var i = 0; while (i < 7 && GAIT[i + 1][0] <= q) i++; var A = GAIT[i], B = GAIT[i + 1], Z = i ? GAIT[i - 1] : [GAIT[7][0] - 1, 6.4, 2.6, .22], C = i < 7 ? GAIT[i + 2] : [1.12, 1.5, 0, 0], h = B[0] - A[0], t = (q - A[0]) / h, o = [0, 0, z, 0];
+    [1, 2, 3].forEach(function (k) { var m0 = (B[k] - Z[k]) / (B[0] - Z[0]) * h, m1 = (C[k] - A[k]) / (C[0] - A[0]) * h, t2 = t * t, t3 = t2 * t, v = (2 * t3 - 3 * t2 + 1) * A[k] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * B[k] + (t3 - t2) * m1; o[k === 1 ? 0 : k === 2 ? 1 : 3] = k === 2 ? max(0, v) : v; }); return o; }
+  /* s.ly: Laufrichtung relativ zum Oberkörper – die Beine rennen dorthin, während oben zugeschlagen wird */
   function stance(R, s, o) {
-    var r = s.run || 0, a = s.q * TAU, sn = sin(a), cs = cos(a), br = sin(s.t * 2.4), dash = s.dash || 0, p = {}, ac = s.act || 0, k = max(r * (1 - ac * .7), dash);
-    var bob = abs(cs) * .9 * r + (1 - r) * abs(sin(s.t * 3.1)) * (o.hop || 0), low = lerp(o.low || .9, 1.2, r) + ac * (o.alow || 1.2) + dash * 2.2;
-    p.pel = [0, bob - low, 0, -sn * .12 * r, -.05 * r - dash * .35, 0];
-    p.ch = [sn * .26 * r * (1 - ac), -(.12 + .3 * r + dash * .5), sn * .05 * r]; p.hd = [-sn * .13 * r * (1 - ac), .1 + .26 * r + dash * .45 + br * .015, 0];
-    var fR = K.step(s.q, 5.2, 4, o.hw), fL = K.step(s.q + .5, 5.2, 4, -o.hw), iR = [-2.2 - ac * 1.8, 0, o.hw + .7, 0, -.35], iL = [2.4 + ac * 2.4, 0, -o.hw - .5, 0, 0];
+    var r = s.run || 0, br = sin(s.t * 2.4), dash = s.dash || 0, p = {}, ac = s.act || 0, k = max(r, dash), c = cos((s.q - .93) * TAU), ly = (s.ly || 0) * r;
+    var bob = (-.35 - .85 * cos((s.q - .17) * 2 * TAU)) * r + (1 - r) * abs(sin(s.t * 3.1)) * (o.hop || 0), low = lerp((o.low || .9) + ac * (o.alow || 1.2), .15, r) + dash * 2.2, cl = cos(ly), sl = sin(ly);
+    p.pel = [0, bob - low, 0, c * .2 * r - ly * .85, -.15 * r - dash * .35, c * .06 * r];
+    p.ch = [-c * .5 * r * (1 - ac * .8) + ly * .85, -(.12 + .3 * r * (1 - ac * .4) + dash * .5), -c * .07 * r]; p.hd = [c * .3 * r * (1 - ac * .8), .1 + .32 * r + dash * .45 + br * .015, 0];
+    var fR = gait(s.q, o.hw * .8), fL = gait(s.q + .5, -o.hw * .8), iR = [-2.2 - ac * 1.8, 0, o.hw + .7, 0, -.35], iL = [2.4 + ac * 2.4, 0, -o.hw - .5, 0, 0];
     if (dash > 0) { fR = [6.5, 1.2, 1.6, .3]; fL = [-8.5, 1.8, -1.6, -.9]; }
     p.fR = [0, 1, 2, 3].map(function (i) { return lerp(iR[i], fR[i], k); }); p.fL = [0, 1, 2, 3].map(function (i) { return lerp(iL[i], fL[i], k); });
-    return { p: p, y: R.hipY + R.chY - low + bob, r: r, sn: sn, cs: cs, br: br, dash: dash };
+    if (ly) { [p.fR, p.fL].forEach(function (f) { var x = f[0], z = f[2]; f[0] = x * cl - z * sl; f[2] = x * sl + z * cl; f[4] = -ly; }); p.kR = [cl - .2 * sl, .15, sl + .2 * cl]; p.kL = [cl + .2 * sl, .15, sl - .2 * cl]; }
+    return { p: p, y: R.hipY + R.chY - low + bob, r: r, sn: -c, cs: c, br: br, dash: dash, c: c };
   }
 
   /* ===================================================== UREK ===================================================== */
-  var USK = 0x99603a, USD = 0x6e3e22;
+  var USK = 0x99603a, USD = 0x6e3e22, OBS = 0x211c3c;
   def('urek', function () {
     var h = hum({ top: USK, sleeve: USK, fore: USK, skin: USK, pants: 0x241142, boots: 0x17131f, glove: USK, arm: 1.42, leg: 1.55, fat: 1.12, dim: { hipY: 12.2, th: 6.2, sh: 6.3, shW: 4.25, hipW: 1.75, ua: 5.1, fa: 5.2, nk: 7.9 } }), g = h.geo, R = h.R, i, j, a;
     ['bl1', 'bl2', 'fx'].forEach(function (n) { g[n] = new Geo(); });
@@ -57,8 +63,9 @@
     SD.forEach(function (q) { var k = q[0], z = q[1], n;
       g['ua' + k].sph([.35, -2.2, 0], 1.62, USK, { s: [1, 1.25, .95] }).sph([0, .1, z * .35], 1.95, USK); g['fa' + k].sph([.1, -1.3, 0], 1.45, USK, { s: [1, 1.3, 1] });
       if (z > 0) for (n = 0; n < 16; n++) { a = n * .62; g.uaR.box([cos(a) * (1.72 - n * .02), -.2 - n * .27, sin(a) * (1.68 - n * .02)], .2, .3, .2, n % 3 ? VI : 0xffc21f, em({ r: [0, 0, .7] })); } else { g.uaL.tor([0, -3.3, 0], 1.5, .16, 0xffc21f, em({ e: .8 })).tor([0, -3.9, 0], 1.42, .12, VI, EM); }
-      for (n = 0; n < 6; n++) g['fa' + k].tor([0, -2.3 - n * .46, 0], 1.16 - n * .03, .26, n % 2 ? 0xe9e3d4 : 0xcfc7b4, { r: [.14 * (n % 2 ? 1 : -1), 0, 0] }); g['fa' + k].box([-.5, -4.9, z * 1.1], .14, .9, .3, 0xe9e3d4, { r: [.3, 0, 0] });
-      g['ha' + k].box([.35, -.75, 0], 1.0, .85, 1.05, USK, { b: .5 }).box([.2, -.1, 0], 1.16, .42, 1.18, 0xe9e3d4, { b: .4 }); for (n = -1.5; n < 2; n++) g['ha' + k].box([1.15, -1.05, n * .5], .36, .4, .22, USD, { b: .6 }).box([.72, -1.62, n * .5], .55, .26, .24, 0xffc21f, { m: 1, e: .35, b: .4 });
+      // Panzerhandschuhe: Obsidianplatten, Goldkanten, violette Adern, vier Knöcheldorne, Finne am Unterarm
+      g['fa' + k].cyl([0, -4.9, 0], 1.35, 1.95, 3.8, OBS, { m: .75, s: [1, 1, .94] }).tor([0, -1.5, 0], 1.72, .26, 0xffc21f, { m: 1, e: .35 }).tor([0, -4.75, 0], 1.3, .24, 0xffc21f, { m: 1, e: .35 }).box([1.6, -3, 0], .28, 1.3, .2, VI, em({ b: .4 })).ext([-1.5, -1.6, 0], [[0, .4], [-1.5, 2.7], [-1.1, .2], [-.5, -1.6], [0, -1.8]], .3, 0x3a3466, { m: .9 }).ext([-1.5, -1.6, 0], [[-1.0, .9], [-1.6, 2.9], [-1.25, .2], [-.6, -1.4]], .18, 0xffc21f, em({ e: .7 }));
+      g['ha' + k].box([.3, -.8, 0], 1.22, 1.08, 1.3, OBS, { m: .75, b: .35 }).box([1.15, -.35, 0], .42, .8, 1.05, 0x3a3466, { m: .9, b: .5 }).box([1.42, -.3, 0], .2, .5, .5, VI, EM); for (n = -1.5; n < 2; n++) g['ha' + k].box([.55, -1.85, n * .62], .62, .42, .26, 0x4a4282, { m: .9, b: .5 }).cone([.85, -2.2, n * .62], .32, 1.7, 0xffc21f, em({ r: [0, PI, 0], n: 5, e: .75, m: 1 }));
     });
     // Hose, Schärpe, Schuhe
     g.pel.cyl([0, .1, 0], 3.05, 2.9, 1.8, 0x36196a, { s: [.86, 1, 1.08] }).tor([0, 1.6, 0], 2.95, .3, 0xffc21f, { m: .9, s: [.87, 1, 1.08] }).tor([0, .3, 0], 3.0, .22, 0xffc21f, { m: .9, s: [.87, 1, 1.08] }).box([2.55, .95, 0], .35, .8, 1.0, 0xffc21f, { m: 1, e: .3 }).box([2.9, .95, 0], .1, .4, .5, VI, em({ r: [PI / 4, 0, 0] }));
@@ -73,14 +80,14 @@
   function urekBones(m, s) {
     var R = m.R, st = stance(R, s, { hw: 1.9, low: 1, alow: 1.3, hop: .35 }), p = st.p, y = st.y, r = st.r, pn = s.pn || 0, sd = s.side || 1, i, up = s.up || 0, sl = s.sl || 0, pa = clamp(s.pa || 0, -1.2, 1.2);
     // Deckung: Fäuste vor dem Kinn, wippend; Lauf: Arme pumpen
-    var gR = [4.6 + st.br * .2, y + 5.6 + st.br * .25, 2.3], gL = [6.2 - st.br * .2, y + 6 - st.br * .25, -1.9], wR = [1.6 - st.sn * 4.8, y + .6 + abs(st.sn) * 2.4, 5], wL = [1.6 + st.sn * 4.8, y + .6 + abs(st.sn) * 2.4, -5], k = r * (1 - (s.act || 0));
+    var gR = [4.6 + st.br * .2, y + 5.6 + st.br * .25, 2.3], gL = [6.2 - st.br * .2, y + 6 - st.br * .25, -1.9], u0 = .5 - st.c * .5, wR = [lerp(-4.2, 6.2, u0), y + lerp(.9, 5.6, u0 * u0), lerp(5.6, 2.4, u0)], wL = [lerp(6.2, -4.2, u0), y + lerp(5.6, .9, 1 - (1 - u0) * (1 - u0)), lerp(-2.4, -5.6, u0)], k = r * (1 - (s.act || 0));
     p.hR = lerp3(gR, wR, k); p.hL = lerp3(gL, wL, k); p.eR = [-.6, -.8, .9]; p.eL = [-.6, -.8, -.9];
     if (st.dash > 0) { p.hR = lerp3(p.hR, [-4, y + 2, 5], st.dash); p.hL = lerp3(p.hL, [6.5, y + 6, -2], st.dash); }
     if (pn) { // Schlag: Hüfte und Schulter drehen ein, Gegenarm zieht zurück
       var ext = max(0, pn), wb = max(0, -pn) * 2, S = [0, y + R.shY - .6, sd * R.shW], T = [cos(pa) * 13 + 2, y + 5.2 + (s.big ? .8 : 0), sin(pa) * 10 + sd * .9], G0 = sd > 0 ? p.hR : p.hL, bk = [-3.4, y + 2.4, sd * 5.6];
       var hh = lerp3(lerp3(G0, bk, wb), T, ext); if (sd > 0) { p.hR = hh; p.hL = lerp3(p.hL, [1.2, y + 4.6, -4.6], ext); } else { p.hL = hh; p.hR = lerp3(p.hR, [1.2, y + 4.6, 4.6], ext); }
       p.ch[0] += (sd * .62 * ext - sd * .5 * wb) * -1 * -1 + pa * .35 * ext; p.ch[1] -= .16 * ext; p.pel[0] += 2.4 * ext - 1.2 * wb; p.pel[3] += sd * .3 * ext; p.hd[0] -= p.ch[0] * .8;
-      p.pel[1] -= .5 * ext; if (sd > 0) p.fL[0] += 1.4 * ext; else { var t0 = p.fR; p.fR = [p.fL[0] + 1.4 * ext, p.fL[1], -p.fL[2], p.fL[3]]; p.fL = [t0[0], t0[1], -t0[2], t0[3], .35]; }
+      p.pel[1] -= .5 * ext; if (r > .5) { } else if (sd > 0) p.fL[0] += 1.4 * ext; else { var t0 = p.fR; p.fR = [p.fL[0] + 1.4 * ext, p.fL[1], -p.fL[2], p.fL[3]]; p.fL = [t0[0], t0[1], -t0[2], t0[3], .35]; }
     }
     if (up) { p.hR = lerp3(p.hR, [1.2, y + 17, 3], up); p.hL = lerp3(p.hL, [1.2, y + 17, -3], up); p.ch[1] = lerp(p.ch[1], .22, up); p.hd[1] = lerp(p.hd[1], .5, up); p.eR = [-.3, .1, 1]; p.eL = [-.3, .1, -1]; }
     if (sl) { p.hR = lerp3(p.hR, [8.4, 2.4, 1.6], sl); p.hL = lerp3(p.hL, [8.2, 2.6, -1.6], sl); p.pel[1] -= 4.4 * sl; p.pel[0] += 1.4 * sl; p.ch[1] = lerp(p.ch[1], -.95, sl); p.hd[1] = lerp(p.hd[1], .6, sl); p.fR = [-4.4 * sl + p.fR[0] * (1 - sl), 0, 3, 0]; p.fL = [3.6 * sl + p.fL[0] * (1 - sl), 0, -3, 0]; }
@@ -184,14 +191,15 @@
   L3.mk2 = { spin: spin, tumble: tumble };
 
   /* ---- Energiefaust (Urek): goldene Geisterfaust und Lavafaust, zeigen nach +X ---- */
-  function fistGeo(fire) {
-    var g = new Geo(), j, i, A = fire ? 0x3a140c : 0xd08a1c, B = fire ? 0x24100c : 0xa8640c, H = fire ? 0xff7a18 : 0xffe48a, T = fire ? 0xffc23a : 0xfff6d0, o = fire ? { m: .4 } : { m: .6, e: .35 };
-    g.box([1.6, 0, 0], 7.4, 5.4, 8.2, A, { b: .32, m: o.m, e: o.e }).box([1, 2.6, 0], 5.2, .8, 5.6, B, { b: .4, m: .6 });
-    for (j = 0; j < 4; j++) { var z = -3 + j * 2, k = j === 1 || j === 2 ? .7 : 0; g.limb([4.6, 1.9, z], [7.4 + k, 1.7, z], 1.25, 1.3, A, o).sph([7.6 + k, 1.6, z], 1.42, fire ? 0x4a1a0e : 0xe8a830, o).limb([7.8 + k, 1.4, z], [7.4 + k, -1.8, z], 1.2, 1.05, B, o).box([7.7 + k, 2.7, z], 1.5, .5, 1.1, H, em({ b: .4 })); }
-    g.limb([.6, -.4, 4.3], [4.4, .2, 5.2], 1.4, 1.35, A, o).limb([4.4, .2, 5.2], [7.4, -.2, 3.8], 1.3, 1.05, B, o);
-    g.limb([-2, 0, 0], [-15, 0, 0], 2.7, 3.7, A, o); for (i = 0; i < 4; i++) g.tor([-3 - i * 2.6, 0, 0], 3 + i * .16, .55, i % 2 ? B : H, i % 2 ? { r: [0, PI / 2, 0], n: 12 } : em({ r: [0, PI / 2, 0], n: 12 }));
-    [[-1, 2.9, 1.6, 4.6, .5, .5], [1.6, 3.1, -1.4, 3.4, .5, -.6], [-6, 3.3, .6, 6, .45, .2], [-9.6, 3.6, -1.2, 5, .45, -.3], [3, 3, 2.4, 2.4, .4, 1]].forEach(function (q) { g.box([q[0], q[1], q[2]], q[3], .5, q[4], T, em({ r: [q[5], 0, 0] })); });
-    for (j = -1; j < 2; j++) g.cone([-4 - abs(j) * 1.5, 2.6, j * 3], 1, fire ? 6 : 4.4, H, em({ r: [j * .3, 0, 1.15], n: 5, e: .8 }));
+  function fistGeo(fire) { // Drachenklaue: gepanzerte Hand mit gespreizten Klingenfingern, Zeigerichtung +X
+    var g = new Geo(), j, i, A = fire ? 0x2a100c : OBS, B = fire ? 0x45170e : 0x3a3466, H = fire ? 0xff7a18 : 0xffc21f, T = fire ? 0xffd45a : 0xb45aff, o = { m: .75 };
+    g.sph([1.4, .2, 0], 3.1, A, { m: .75, s: [1.15, .8, 1.2] }).ext([1.4, 2.5, 0], [[-3, 0], [0, 1.4], [3.4, .2], [2, -.5], [-2.4, -.5]], 1.5, B, { m: .9 }).sph([1.5, 3, 0], 1, T, em({ s: [1.3, .6, .9] }));
+    for (j = 0; j < 4; j++) { var z = -3.3 + j * 2.2, k = j === 1 || j === 2 ? 1.3 : 0, sp = 1.42, x1 = 7 + k, x2 = 10.8 + k;
+      g.limb([3.4, .8, z * .85], [x1, 2.4, z * sp], 1.15, .95, A, o).sph([x1, 2.5, z * sp], 1.2, B, { m: .9 }).limb([x1, 2.4, z * sp], [x2, .8, z * sp * 1.04], .92, .66, B, { m: .9 }).box([(x1 + 3.4) / 2, 2.7, z * 1.15], 1.6, .3, .42, H, em({ b: .4, r: [-(z * sp - z * .85) / (x1 - 3.4), .35, 0] })).cone([x2 - .2, .8, z * sp * 1.04], .8, 5.2, H, em({ r: [0, -PI / 2 - .3, 0], n: 6, e: .85 })); }
+    g.limb([.6, -.6, 3.2], [4, -.6, 6.4], 1.2, .95, A, o).limb([4, -.6, 6.4], [6.6, -1.2, 6.4], .85, .6, B, o).cone([6.4, -1.2, 6.4], .7, 3.6, H, em({ r: [0, -PI / 2 - .2, 0], n: 6, e: .85 }));
+    g.limb([-1.4, 0, 0], [-13, 0, 0], 2.3, 3.6, A, o); for (i = 0; i < 4; i++) g.tor([-2.6 - i * 2.9, 0, 0], 2.7 + i * .34, .42, i % 2 ? B : H, i % 2 ? { m: .9, r: [0, PI / 2, 0], n: 12 } : em({ r: [0, PI / 2, 0], n: 12 }));
+    for (j = -1; j < 2; j++) g.ext([-4 - abs(j), 2.2, j * 2.7], [[2, 0], [-6.4, 3.6], [-4.2, .4], [-7, .2], [-4.4, -.8], [0, -.8]], .4, B, { m: .9, r: [j * .22, 0, 0] }).ext([-4 - abs(j), 2.3, j * 2.7], [[1.4, .1], [-6.7, 3.9], [-4.6, 1.2]], .24, H, em({ r: [j * .22, 0, 0], e: .8 }));
+    g.box([-6.4, 3.1, 0], 4, .3, .4, T, EM);
     return g;
   }
   [['w_fist', false], ['w_firefist', true]].forEach(function (q) { def(q[0], function () { return { geo: { f: fistGeo(q[1]) }, bw: 44, bh: 30, fy: .5, n: 1, dirs: 1, noHit: true, sc: 1, hh: 0, pose: function () { return { f: trs(0, 0, 0, 0, 0, 0) }; } }; }); });

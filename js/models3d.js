@@ -140,17 +140,19 @@
   /* Apu-Haltung. s: {run 0..1, q Laufphase, t Zeit, yaw Körperdrehung (Welt), aim Klingenwinkel relativ zum Körper, e 0..1 gezogen, ph, up Klingenhöhe, dash, air, ult, great, hx/hy Schal-Trägheit} */
   function apuBones(m, s) {
     var R = m.R, r = s.run || 0, a = s.q * TAU, sn = sin(a), cs = cos(a), br = sin(s.t * 2.2), e = s.e || 0, ba = clamp(s.ba || 0, -2.9, 2.9), p = {}, dash = s.dash || 0;
-    var bob = abs(cs) * .9 * r, low = lerp(.5, 1.3, r) + e * 1.5 + dash * 2.4, lunge = e * (1 - r * .6);
-    p.pel = [lunge * 1.2, bob - low + br * .1 * (1 - r), 0, ba * .22 * e - sn * .12 * r, -.05 * r - dash * .35, 0];
-    p.ch = [ba * .42 * e + sn * .28 * r * (1 - e), -(.1 + .34 * r + .2 * e + dash * .5), sn * .05 * r]; p.hd = [-ba * .4 * e - sn * .14 * r * (1 - e), .08 + .3 * r + .16 * e + dash * .45, 0];
-    var fR = K.step(s.q, 5.2, 4, 1.7), fL = K.step(s.q + .5, 5.2, 4, -1.7), iR = [1.6 + lunge * 4.4, 0, 2.2 + lunge * .6, 0], iL = [-1.2 - lunge * 4.6, 0, -2.2 - lunge * .8, 0, 0];
-    if (dash > 0) { fR = [6.5, 1.2, 1.6, .3]; fL = [-8.5, 1.8, -1.6, -.9]; }
-    var k = max(r, dash); p.fR = [0, 1, 2, 3].map(function (i) { return lerp(iR[i], fR[i], k); }); p.fL = [0, 1, 2, 3].map(function (i) { return lerp(iL[i], fL[i], k); });
-    var chY = R.hipY + R.chY + 4.4 - low + bob, up = s.up || 0;
-    // Ruhe: rechte Hand am Griff der Scheide (links), Lauf: Arme pendeln
-    var rest = [lerp(3.2, 1.4 - sn * 4.6, r), lerp(chY - 3.2, chY - 2.4 + abs(sn) * 1.6, r), lerp(.6, 4.4, r)], restL = [lerp(1.4, 1 + sn * 4.2, r), lerp(chY - 3.6, chY - 2.6 + abs(sn) * 1.4, r), -4.2];
-    if (dash > 0) { rest = [-4, chY + 1, 5]; restL = [-3, chY, -5]; }
-    var reach = 8.4, hp = [cos(ba) * reach + 1 + lunge * 1.2, chY + .6 + up * 7 - low * .1, sin(ba) * reach * .86];
+    // Apu schwebt: kein Laufzyklus. Der Körper liegt im Flug nach vorn, die Beine ziehen gestreckt nach, im Stand hängt ein Knie locker an.
+    var fx = (s.vx == null ? 1 : s.vx) * r, fz = (s.vz || 0) * r, w1 = sin(s.t * 2.5), w2 = sin(s.t * 2.5 - .9), w3 = sin(s.t * 1.7 + .6), sw0 = s.sw || 0;
+    var L = (3 + w1 * .75) * (1 - dash * .5), lunge = e * (1 - r * .5), chY = R.hipY + R.chY + 4.4 + L, up = s.up || 0;
+    p.pel = [lunge * 1.3 + fx * .8, L - e * .5, fz * .6, ba * .22 * e, -.34 * fx - .1 * e - dash * .35, .26 * fz - sw0 * .34 * r + w3 * .035 * (1 - r)];
+    p.ch = [ba * .42 * e, -(.03 + .2 * max(0, fx) + .14 * e + dash * .4) + w2 * .03, .1 * fz - sw0 * .1 * r]; p.hd = [-ba * .4 * e, .05 + .5 * fx * (1 - e * .3) + .16 * e + dash * .55 - w2 * .02, -.2 * fz];
+    var fR = [lerp(.9 + w2 * .3, -8.4 * fx, r), lerp(L + .5 + w2 * .3, L + 1.1 + w2 * .8, r), 1.25 - fz * 6, lerp(-.62, -1.12, r), 0], fL = [lerp(-1.5 - w2 * .2, -9.6 * fx - 1.4 * abs(fz), r), lerp(L + 3 + w3 * .3, L + 3.4 - w2 * .9, r), -1.2 - fz * 6.4, lerp(-.95, -1.3, r), 0];
+    var aR = [4.6, L + 1.5, 2.6, -.35, 0], aL = [-5.2, L + 1.1, -2.4, -1, 0], ae = e * (1 - r * .75);
+    if (dash > 0) { fR = fR.map(function (v, i) { return lerp(v, [-6.2, L + 3.4, 1.2, -1.2, 0][i], dash); }); fL = fL.map(function (v, i) { return lerp(v, [-8.4, L + 4.4, -1.2, -1.4, 0][i], dash); }); }
+    p.fR = fR.map(function (v, i) { return lerp(v, aR[i], ae); }); p.fL = fL.map(function (v, i) { return lerp(v, aL[i], ae); }); p.kR = [1, .1, .22]; p.kL = [1, .1, -.22];
+    // Ruhe: rechte Hand locker am Griff der Scheide; im Flug ziehen beide Arme nach hinten
+    var rest = [lerp(3.2, -1.6 - fx * 1.6, r), lerp(chY - 3.2 + w2 * .3, chY - 3.2 + w2 * .5, r), lerp(.6, 5.4 - fz, r)], restL = [lerp(1.2, -1.4 - fx * 2, r), lerp(chY - 3.8 + w3 * .3, chY - 2.8 - w2 * .5, r), lerp(-4.4, -5.6 - fz, r)];
+    if (dash > 0) { rest = [-4, chY + .5, 5]; restL = [-3.4, chY - .4, -5]; }
+    var reach = 8.4, hp = [cos(ba) * reach + 1 + lunge * 1.2, chY + .6 + up * 7, sin(ba) * reach * .86];
     if (s.great) { hp = [cos(ba) * 6.6 + 1, chY - .4 + up * 9, sin(ba) * 6.6]; }
     p.hR = [0, 1, 2].map(function (i) { return lerp(rest[i], hp[i], e); }); p.eR = [-.5, -.7 + up, 1];
     p.hL = s.great ? [0, 1, 2].map(function (i) { return lerp(restL[i], hp[i] - [cos(ba), .1, sin(ba)][i] * 3.2, max(e, .6)); }) : [0, 1, 2].map(function (i) { return lerp(restL[i], [-1.6 - e, chY + .6, -6.2][i], e); });
