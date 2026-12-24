@@ -888,10 +888,10 @@ function nearest(x, y, maxD, exclude) {
 /* ======================= Werte berechnen ======================= */
 function pl(id) { return (G && G.pas[id]) | 0; }
 function wl(id) { return (G && G.wep[id]) | 0; }
-/* Runde 17 (Playtest): Spielerschaden wächst im späteren Lauf mit – ab Stufe 12 +1,2 % je Stufe (max. +72 %), dazu +8 % je legendärer und +20 % für eine rote Waffe */
+/* Runde 17 (Playtest): Spielerschaden wächst im späteren Lauf mit – ab Stufe 10 je Stufe +1,3 % (Apu +1,8 %, er fiel in der Simulation ab Minute 5 zurück), dazu +10 % je legendärer und +20 % für eine rote Waffe */
 function lateDmgK() {
   if (!G) return 1; var n = 0, r = 0, k; for (k in G.wep) { if (WEAPONS[k].rar === 2) n++; else if (WEAPONS[k].rar === 3) r = 1; }
-  return (1 + .012 * clamp((G.level | 0) - 12, 0, 60)) * (1 + .08 * min(n, 5) + .2 * r);
+  return (1 + (G.char === 'apu' ? .018 : .013) * clamp((G.level | 0) - 10, 0, 60)) * (1 + .1 * min(n, 5) + .2 * r);
 }
 function recalc() {
   var oldMax = ST.maxHp || 0, C = charDef(), ov = (G && G.ovN) | 0;

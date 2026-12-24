@@ -67,22 +67,23 @@
       }
       return this;
     },
-    sph: function (at, r, c, o) { var p = [], n = (o && o.n) || 12, k = M.ceil(n / 2) + 1; for (var i = 0; i <= k; i++) { var a = -PI / 2 + i / k * PI; p.push([max(0, r * cos(a)), r * sin(a)]); } return this.lathe(at, p, n, c, o); },
-    cyl: function (at, r0, r1, h, c, o) { var b = min(r0 || 9, r1 || 9, h) * .18; return this.lathe(at, [[0, 0], [max(0, r0 - b), 0], [r0, b], [r1, h - b], [max(0, r1 - b), h], [0, h]], (o && o.n) || 12, c, o); },
-    cone: function (at, r, h, c, o) { return this.lathe(at, [[0, 0], [r, 0], [r * .5, h * .55], [0, h]], (o && o.n) || 8, c, o); },
+    sph: function (at, r, c, o) { var p = [], n = lod(r, (o && o.n) || 12), k = M.ceil(n / 2) + 1; for (var i = 0; i <= k; i++) { var a = -PI / 2 + i / k * PI; p.push([max(0, r * cos(a)), r * sin(a)]); } return this.lathe(at, p, n, c, o); },
+    cyl: function (at, r0, r1, h, c, o) { var b = min(r0 || 9, r1 || 9, h) * .18; return this.lathe(at, [[0, 0], [max(0, r0 - b), 0], [r0, b], [r1, h - b], [max(0, r1 - b), h], [0, h]], lod(max(r0, r1), (o && o.n) || 12), c, o); },
+    cone: function (at, r, h, c, o) { return this.lathe(at, [[0, 0], [r, 0], [r * .5, h * .55], [0, h]], lod(r, (o && o.n) || 8), c, o); },
     // Gliedmaße: Kapsel zwischen zwei Punkten mit zwei Radien
     limb: function (a, b, ra, rb, c, o) {
       var d = sub(b, a), l = len(d) || .001, y = mul(d, 1 / l), x = nrm(abs(y[1]) < .9 ? cross([0, 1, 0], y) : cross([1, 0, 0], y)), z = cross(x, y), p = [], i;
-      for (i = 0; i <= 3; i++) { var t = -PI / 2 + i / 3 * PI / 2; p.push([max(0, ra * cos(t)), ra * sin(t)]); }
-      for (i = 0; i <= 3; i++) { t = i / 3 * PI / 2; p.push([max(0, rb * cos(t)), l + rb * sin(t)]); }
+      var m3 = max(ra, rb) < .5 ? 1 : max(ra, rb) < .9 ? 2 : 3; for (i = 0; i <= m3; i++) { var t = -PI / 2 + i / m3 * PI / 2; p.push([max(0, ra * cos(t)), ra * sin(t)]); }
+      for (i = 0; i <= m3; i++) { t = i / m3 * PI / 2; p.push([max(0, rb * cos(t)), l + rb * sin(t)]); }
       var q = {}; for (var k in o || {}) q[k] = o[k]; q.mt = basis(a, x, y, z);
-      return this.lathe(null, p, (o && o.n) || 10, c, q);
+      return this.lathe(null, p, lod(max(ra, rb), (o && o.n) || 10), c, q);
     },
     // abgerundeter Quader (halbe Kantenlängen)
     box: function (at, hx, hy, hz, c, o) {
       var q = this._o(at, o), col = rgb(c), H = [hx, hy, hz], r = min(hx, hy, hz) * ((o && o.b) == null ? .3 : o.b), self = this;
       var G = [0, 1, 2].map(function (i) { return [-H[i], -H[i] + r, H[i] - r, H[i]]; });
       function P(ax, s, u, v) { var p = [0, 0, 0], a = (ax + 1) % 3, b = (ax + 2) % 3; p[ax] = s * H[ax]; p[a] = G[a][u]; p[b] = G[b][v]; var inn = p.map(function (x, i) { return clamp(x, -H[i] + r, H[i] - r); }), n = nrm(sub(p, inn)); return [add(inn, mul(n, r)), n]; }
+      if (r < .13) { for (ax = 0; ax < 3; ax++) for (s = -1; s <= 1; s += 2) { var nf = [0, 0, 0], F = [[0, 0], [3, 0], [3, 3], [0, 3]].map(function (e) { var p = [0, 0, 0]; p[ax] = s * H[ax]; p[(ax + 1) % 3] = G[(ax + 1) % 3][e[0]]; p[(ax + 2) % 3] = G[(ax + 2) % 3][e[1]]; return p; }); nf[ax] = s; self.quad(F[0], F[1], F[2], F[3], nf, nf, nf, nf, col, q); } return this; } // Kleinteile: Rundung wäre unsichtbar
       for (var ax = 0; ax < 3; ax++) for (var s = -1; s <= 1; s += 2) for (var u = 0; u < 3; u++) for (var v = 0; v < 3; v++) {
         var a = P(ax, s, u, v), b = P(ax, s, u + 1, v), cc = P(ax, s, u + 1, v + 1), d = P(ax, s, u, v + 1);
         self.quad(a[0], b[0], cc[0], d[0], a[1], b[1], cc[1], d[1], col, q);
@@ -102,7 +103,7 @@
       return this;
     },
     tor: function (at, R, r, c, o) {
-      var q = this._o(at, o), col = rgb(c), n = (o && o.n) || 16, k = 6, arc = (o && o.arc) || TAU;
+      var q = this._o(at, o), col = rgb(c), n = r < .3 ? min((o && o.n) || 16, max(10, M.ceil(R * 6))) : (o && o.n) || 16, k = r < .3 ? 4 : 6, arc = (o && o.arc) || TAU;
       for (var i = 0; i < n; i++) for (var j = 0; j < k; j++) {
         var f = function (a, b) { var A = a / n * arc, B = b / k * TAU; return [[(R + r * cos(B)) * cos(A), r * sin(B), (R + r * cos(B)) * sin(A)], [cos(B) * cos(A), sin(B), cos(B) * sin(A)]]; };
         var a = f(i, j), b = f(i + 1, j), cc = f(i + 1, j + 1), d = f(i, j + 1);
@@ -111,6 +112,7 @@
       return this;
     }
   };
+  function lod(r, n) { return r < .22 ? min(n, 5) : r < .45 ? min(n, 6) : r < .8 ? min(n, 8) : n; } // Runde 17: Segmentzahl nach Größe, damit detailreiche Figuren schlank bleiben
   // Dreiecke einheitlich nach außen drehen (Außenkontur braucht korrekte Wicklung)
   function fixWinding(v) {
     for (var i = 0; i < v.length; i += 36) {
