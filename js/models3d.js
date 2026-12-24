@@ -45,7 +45,7 @@
       }
       if (C.logo) { g.chest.cyl([-2.28, 4.7, 0], 1.95, 1.95, .34, 0xe8e8f0, { r: [0, PI / 2, 0] }).cyl([-2.42, 4.7, 0], 1.7, 1.7, .36, 0xd0142c, { r: [0, PI / 2, 0], e: .35 }).ext([-2.88, 4.7, 0], [[0, 1.2], [.95, .1], [.3, -.2], [0, -1.2], [-.3, -.2], [-.95, .1]], .1, 0x0a0a10, { r: [PI / 2, 0, 0] }); }
       // Mantelschöße + Schal (hängen als eigene Knochen nach)
-      ['ct1', 'ct2', 'sc1', 'sc2', 'sc3', 'saya', 'blade', 'hilt'].forEach(function (n) { g[n] = new Geo(); });
+      ['ct1', 'ct2', 'sc1', 'sc2', 'sc3', 'saya', 'blade', 'blade2', 'hilt'].forEach(function (n) { g[n] = new Geo(); });
       if (C.coat) [['ct1', 1], ['ct2', -1]].forEach(function (q) { g[q[0]].ext([0, 0, 0], [[.7, .6], [-1.9, .5], [-2.7, -6.6], [-.5, -7.6], [.9, -3]], .42, C.coat).ext([0, -.05, q[1] * .28], [[-2, .2], [-2.35, .2], [-3.05, -6.7], [-2.6, -6.9]], .16, C.line2, EM); });
       if (C.scarf) { g.chest.tor([.1, 8.6, 0], 1.95, .92, C.scarf); ['sc1', 'sc2', 'sc3'].forEach(function (n, j) { g[n].box([-1.7, 0, 0], 2, .5 - j * .06, 1.05 - j * .15, C.scarf, { b: .8 }); }); }
       // Scheide
@@ -63,6 +63,10 @@
       g.limb([-7, 0, 0], [0, 0, 0], .62, .62, 0x2a0d16).sph([-7.6, 0, 0], 1.15, 0xffc21f, { m: 1 }).box([.6, 0, 0], .8, 5, .9, 0xffc21f, { m: 1 }).sph([.7, 0, 0], 1.5, 0xff2038, EM);
       g.ext([0, 0, 0], [[1, 2], [31, 2.5], [38, 0], [31, -2.5], [1, -2]], .9, 0x3a0a16, { m: .8 }).ext([0, 0, 0], [[2, .7], [31, .8], [35, 0], [31, -.8], [2, -.7]], 1.15, 0xff2a45, EM);
       g.ext([0, 0, 0], [[1, 2.05], [31, 2.6], [38.4, 0], [31, 2]], .5, 0xffd0d6, em()).ext([0, 0, 0], [[1, -2.05], [31, -2.6], [38.4, 0], [31, -2]], .5, 0xffd0d6, em());
+      return g;
+    }
+    if (kind === 'dag') { // Henk's Hass: gezackte Zwillingsdolche
+      g.limb([-3.4, 0, 0], [0, 0, 0], .5, .5, 0x2a0d16).box([0, 0, 0], .5, 1.7, .5, 0xffc21f, { m: 1 }).ext([0, 0, 0], [[.4, .9], [8, 1.5], [12.5, 0], [9, -.5], [7, -.9], [6, -.4], [4, -1], [3, -.5], [.4, -.9]], .4, 0x5a0a1c, { m: .8 }).ext([0, 0, 0], [[.4, 1.25], [8.2, 1.85], [12.8, 0], [8, 1.2], [.4, .7]], .28, 0xff4a62, EM);
       return g;
     }
     var L = kind === 'mond' ? 22 : 19.5, body = kind === 'kuro' ? 0x181422 : 0xeaf6ff, edge = kind === 'kuro' ? MG : kind === 'mond' ? 0xbfe6ff : 0x5cf0ff;
@@ -96,10 +100,11 @@
     var b = rig(R, p);
     // Klinge: Richtung = Klingenwinkel, leicht nach unten geneigt; im Schwung flach
     var bd = [cos(ba), lerp(-.12, 1.6, up), sin(ba)]; if (s.pray > 0) bd = K.add(K.mul(bd, 1 - s.pray), [0, s.pray, 0]);
+    b.blade2 = s.dual ? dirM(b.hL, [cos(ba - .5), -.1, sin(ba - .5)], [0, 1, 0]) : null;
     b.blade = e > .02 || s.great ? dirM(b.hR, bd, [sin(ba) * .3 * (s.dir || 1), 1, 0]) : null;
     if (s.great && e < .5) b.blade = dirM(K.add(b.hR, [0, 0, 0]), [-.75, .62, .25], [0, 1, 0]);
-    var hipL = mp(b.pel, [.6, .9, -2.9]); b.saya = s.great ? null : dirM(hipL, [.92, .3 + br * .02 - .12 * r, -.18], [0, 1, 0]);
-    if (e <= .02 && !s.great) b.hilt = dirM(mp(b.saya, [.9, 0, 0]), [-.92, -.3 + .12 * r, .18], [0, 1, 0]);
+    var hipL = mp(b.pel, [.6, .9, -2.9]); b.saya = s.great || s.bare ? null : dirM(hipL, [.92, .3 + br * .02 - .12 * r, -.18], [0, 1, 0]);
+    if (e <= .02 && b.saya) b.hilt = dirM(mp(b.saya, [.9, 0, 0]), [-.92, -.3 + .12 * r, .18], [0, 1, 0]);
     // Stoff: Schöße und Schal wehen gegen die Laufrichtung
     var w = r * .85 + dash * .9 + e * .25, fl = sin(s.t * 13 + 1) * (.06 + .12 * r), f2 = sin(s.t * 11 + 2.4) * (.07 + .14 * r);
     b.ct1 = mm(b.pel, trs(-1.5, .9, 1.5, -.12, -.12 - w - fl, .16 + .1 * w)); b.ct2 = mm(b.pel, trs(-1.5, .9, -1.5, .12, -.12 - w - f2, -.16 - .1 * w));
@@ -108,7 +113,7 @@
   }
   L3.apuBones = apuBones;
   for (var sk in SKIN) def(sk === 'default' ? 'apu' : 'apu_' + sk, apu(sk));
-  ['kat', 'mond', 'kuro', 'great'].forEach(function (k) { def('blade_' + k, function () { return { geo: { blade: bladeGeo(k) }, bw: 10, bh: 10, fy: .5, pose: function () { return { blade: trs(0, 0, 0) }; } }; }); });
+  ['kat', 'mond', 'kuro', 'great', 'dag'].forEach(function (k) { def('blade_' + k, function () { return { geo: { blade: bladeGeo(k) }, bw: 10, bh: 10, fy: .5, pose: function () { return { blade: trs(0, 0, 0) }; } }; }); });
   L3.bladeGeo = bladeGeo;
 
   /* ===================================================== FLUGHAFEN-GEGNER ===================================================== */
@@ -249,6 +254,10 @@
   def('core', spin(function (g) { g.sph([0, 0, 0], 2.2, 0xd8ffff, EM).tor([0, 0, 0], 3.7, .42, CY, EM).tor([0, 0, 0], 3.7, .42, MG, em({ r: [0, 0, PI / 2] })).tor([0, 0, 0], 3.2, .35, YE, em({ r: [0, PI / 2, 0] })); }, { sc: 1.1, y: 6 }));
   def('chest', function () { var g = { a: new Geo(), l: new Geo() }, i; g.a.box([0, 2.4, 0], 3.6, 2.4, 5, 0x4a2a9a, { b: .2 }); for (i = -1; i < 2; i++) g.a.box([0, 2.4, i * 3.6], 3.75, 2.5, .5, YE, { m: 1, e: .25 }); g.a.box([3.6, 4, 0], .5, 1.2, 1, YE, { m: 1, e: .5 }).box([4.1, 4, 0], .2, .5, .4, CY, EM); g.l.lathe([0, 0, -5], [[0, 0], [3.7, 0], [3.7, 10], [0, 10]], 14, 0x6238c8, { r: [0, 0, PI / 2], flat: 0 }); for (i = -1; i < 2; i++) g.l.tor([0, 0, i * 3.6], 3.75, .42, YE, { r: [0, 0, PI / 2], m: 1, e: .3 }); return { geo: g, bw: 24, bh: 24, fy: .68, n: 8, dirs: 1, noHit: true, hh: 4, res: 1.2, pose: function (q) { var y = abs(sin(q * PI)) * .5; return { a: trs(0, y, 0, .5 - PI / 2 + .9), l: mm(trs(0, y, 0, .5 - PI / 2 + .9), trs(0, 4.8, 0)) }; } }; });
 
+  def('book', function () { // Dean's Darmbakterien: schwebendes Zauberbuch
+    var g = { a: new Geo(), l: new Geo() }; ['a', 'l'].forEach(function (k, j) { var s = j ? -1 : 1; g[k].box([0, 0, s * 2.7], 3.6, .35, 2.6, 0x16321a, { b: .15 }).box([0, .5, s * 2.5], 3.3, .35, 2.3, 0xe8ffd0, { e: .35 }).box([0, .9, s * 2.4], 2.4, .06, 1.5, 0x7aff30, EM).box([3.3, .1, s * 4.8], .5, .5, .5, 0xffc21f, { m: 1, e: .4 }).box([-3.3, .1, s * 4.8], .5, .5, .5, 0xffc21f, { m: 1, e: .4 }); });
+    return { geo: g, bw: 22, bh: 20, fy: .6, n: 8, dirs: 1, noHit: true, hh: 3, res: 1.2, pose: function (q) { var o = .35 + .16 * sin(q * TAU), y = 3 + sin(q * TAU) * .5; return { a: trs(0, y, 0, .5, 0, -o), l: trs(0, y, 0, .5, 0, o) }; } };
+  });
   // Deko: einmalige Bilder (dirs = 1, n = 1)
   function prop(bw, bh, fy, fn, yaw) { return function () { var g = { a: new Geo() }; fn(g.a); return { geo: g, bw: bw, bh: bh, fy: fy, n: 1, dirs: 1, noHit: true, hh: 10, pose: function () { return { a: trs(0, 0, 0, yaw || 0) }; } }; }; }
   var CASE = [0x2f5cc0, 0xb83a5e, 0x2a9a7a, 0xc07a2a, 0x7a4ac0];

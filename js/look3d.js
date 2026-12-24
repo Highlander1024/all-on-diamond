@@ -277,7 +277,7 @@
   L3.busy = function () { return queue.length; };
   function bake(name) {
     var m = L3.model(name); if (!m) return;
-    var dirs = m.dirs || DIRS, n = m.n || 6, cols = n + (m.noHit ? 0 : 1), k = K * (m.res || 1), cw = M.ceil(m.bw * k), ch = M.ceil(m.bh * k), ss = SS;
+    var dirs = m.dirs || DIRS, n = m.n || 6, cols = n + (m.noHit ? 0 : 2), k = K * (m.res || 1), cw = M.ceil(m.bw * k), ch = M.ceil(m.bh * k), ss = SS;
     if (cw * ss * cols > GLW) ss = max(1, GLW / (cw * cols));
     var A = { c: mk(cw * cols, ch * dirs), cw: cw, ch: ch, n: n, cols: cols, dirs: dirs, bw: m.bw, bh: m.bh, ox: m.bw / 2, oy: m.bh * m.fy, k: k }, g = A.c.getContext('2d');
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
@@ -285,7 +285,7 @@
     glBegin();
     for (d = 0; d < dirs; d += perCol) {
       var rows = min(perCol, dirs - d);
-      for (var r = 0; r < rows; r++) for (f = 0; f < cols; f++) { var hit = f === n; cell(m, m.pose(hit ? 0 : f / n, hit), (d + r) / dirs * TAU, f * pw, r * ph, pw, ph, { flash: hit ? .18 : 0, tilt: hit && m.hitTilt ? m.hitTilt : 0 }); }
+      for (var r = 0; r < rows; r++) for (f = 0; f < cols; f++) { var hit = f >= n, fly = f > n; cell(m, m.pose(hit ? (fly ? .5 : 0) : f / n, hit), (d + r) / dirs * TAU, f * pw, r * ph, pw, ph, { flash: hit && !fly ? .18 : 0, noShadow: fly }); /* letzte Spalte: Wegflieg-Pose ohne Schatten */ }
       gl.flush(); g.drawImage(cv, 0, 0, pw * cols, ph * rows, 0, d * ch, cw * cols, ch * rows);
     }
     // heiße Variante (Treffer-Blitz) in halber Auflösung
@@ -301,12 +301,12 @@
   };
   L3.has = function (n) { return !!L3.atlas[n]; };
   function dirOf(A, a) { var d = M.round(a / TAU * A.dirs) % A.dirs; return d < 0 ? d + A.dirs : d; }
-  /* Gegner zeichnen: Füße bei (x, y); a = Blickwinkel in der Welt; q = Laufphase 0..1; st: 0 normal, 1 getroffen (Pose), 2 weißer Blitz */
+  /* Gegner zeichnen: Füße bei (x, y); a = Blickwinkel in der Welt; q = Laufphase 0..1; st: 0 normal, 1 getroffen (Pose), 2 weißer Blitz, 3 fliegt weg (ohne Schatten) */
   L3.draw = function (ctx, name, x, y, a, q, st, sc) {
     var A = L3.atlas[name]; if (!A) return false; sc = sc || 1;
     var d = dirOf(A, a), w = A.bw * sc, h = A.bh * sc;
     if (st === 2 && A.w) ctx.drawImage(A.w, 0, d * A.wh, A.ww, A.wh, x - A.ox * sc, y - A.oy * sc, w, h);
-    else { var f = st && A.cols > A.n ? A.n : (M.floor(q * A.n) % A.n + A.n) % A.n; ctx.drawImage(A.c, f * A.cw, d * A.ch, A.cw, A.ch, x - A.ox * sc, y - A.oy * sc, w, h); }
+    else { var f = st && A.cols > A.n ? A.n + (st === 3 ? 1 : 0) : (M.floor(q * A.n) % A.n + A.n) % A.n; ctx.drawImage(A.c, f * A.cw, d * A.ch, A.cw, A.ch, x - A.ox * sc, y - A.oy * sc, w, h); }
     return true;
   };
 
