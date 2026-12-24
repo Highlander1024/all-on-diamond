@@ -541,7 +541,7 @@ function shopCost(it) { var l = shopLv(it.id); return round(it.base * SHOP_K * 1
 
 /* ======================= Runde 8: Charaktere · Maps · Modi ======================= */
 var CHARS = {
-  apu: { id: 'apu', name: 'APU', spr: 'apu', wep: 'katana', hp: 130, spd: 115, crit: .08, dmg: 1, armor: 0, ult: 'Neon-Iaido', wname: 'Katana',
+  apu: { id: 'apu', name: 'APU', spr: 'apu', wep: 'katana', hp: 175, spd: 122, crit: .12, dmg: 1.45, armor: 2, ult: 'Neon-Iaido', wname: 'Katana',
     por: 'portrait', back: 'back', desc: 'Iaijutsu-Klinge, Neon-Iaido-Ulti.' },
   urek: { id: 'urek', name: 'UREK', spr: 'urek', wep: 'fist', hp: 160, spd: 124, crit: .12, dmg: 1.3, armor: 1, ult: 'Leuchtturm-Sturz', wname: 'Fäuste',
     por: 'portraitUrek', back: 'backUrek', desc: 'Faustkämpfer mit Leuchtturm-Tattoo. Hyper-DPS mit dickem Fell: schlägt Löcher in die Realität.' },
@@ -1108,7 +1108,7 @@ function bossPattern(e) {
   if (i === 4) return primePattern(e, c);
   if (i === 0) { e.chaseN = 1.75; return [['tele', .7], ['dash', .46, 360], ['wait', .42]].concat(c % 2 ? [['ring', 0, 12]] : []); }
   if (i === 1) { e.chaseN = 1.35; return (c % 2 ? [['tp'], ['wait', .22]] : []).concat([['ring', 0, 18], ['wait', .34], ['ring', 0, 18, .17], ['wait', .42]]); }
-  if (i === 2) { e.chaseN = 1.5; return [['tele', .4], ['dash', .25, 490], ['tele', .3], ['dash', .25, 490], ['tele', .3], ['dash', .25, 490], ['wait', .26], ['summon', 0, 8], ['wait', .42]]; }
+  if (i === 2) { e.chaseN = 1.5; return [['tele', .55], ['dash', .25, 430], ['tele', .45], ['dash', .25, 430], ['tele', .45], ['dash', .25, 430], ['wait', .5], ['summon', 0, 6], ['wait', .5]]; }
   e.chaseN = 1.1;
   var m = c % 3;
   if (m === 0) return [['ring', 0, 26], ['wait', .35], ['ring', 0, 26, .12], ['wait', .4], ['spiral', 2.2], ['wait', .4]];
