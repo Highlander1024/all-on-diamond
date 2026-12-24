@@ -4,6 +4,7 @@
  */
 (function () {
   'use strict';
+  var TX = window.I18N ? window.I18N.t : function (t) { return t; }; // Schilder in der gewählten Sprache (js/i18n.js)
 
   var DOC = document;
   var OUT = '#07060c'; // outline colour
@@ -1497,8 +1498,9 @@
     ['GATE 7', CY], ['10/24 AIR', MG], ['GATE 12', CY], ['EXIT', '#3dff7a'], ['TERMINAL B', YE],
     ['NO ENTRY', '#ff3355'], ['GATE 24', CY], ['10/24 AIR', MG], ['ZOLL', YE], ['GATE 10', CY]
   ];
+  function buildSigns() { DECOR.signs = SIGNS.map(function (s) { return signSprite(TX(s[0]), s[1]); }); }
   function buildDecor() {
-    DECOR.signs = SIGNS.map(function (s) { return signSprite(s[0], s[1]); });
+    buildSigns();
     DECOR.carts = [cartSprite(11), cartSprite(23), cartSprite(47)];
     DECOR.barrier = barrierSprite();
     DECOR.cone = coneSprite();
@@ -2384,7 +2386,7 @@
     R(17, 24, 2, 8, '#3a3e4a'); R(11, 32, 14, 2, '#22252e');
     R(1, 1, 34, 23, '#1a1a22'); R(1, 1, 34, 1, '#3e3e4c');
     R(3, 3, 30, 19, '#0a0a3a'); R(3, 3, 30, 6, '#10104a');
-    var s = TV_LINES[k % TV_LINES.length];
+    var s = TX(TV_LINES[k % TV_LINES.length]);
     drawText(g, s, 18 - (textW(s) >> 1), 7, '#ffffff');
     drawText(g, '~', 4, 15, MG); R(9, 17, 22, 1, '#2a2a6a'); R(9, 17, 6 + k * 3, 1, '#f5d000');
     P(33, 23, '#3dff7a');
@@ -2546,7 +2548,7 @@
     }
     R(0, 0, W, 2, '#3a1c0e');
     R(22, 3, 22, 5, '#1a1a22'); for (x = 0; x < 6; x++) R(23 + x * 3 + (x > 2 ? 1 : 0), 4, 2, 3, rgbS(CHIP_COLS[x][0]));   // Chip-Rack
-    drawText(g, 'ZAHLT 3:2', 33 - (textW('ZAHLT 3:2') >> 1), 9, '#d8a838');
+    var pay = TX('ZAHLT 3:2'); drawText(g, pay, 33 - (textW(pay) >> 1), 9, '#d8a838');
     var spots = [[12, 22], [22, 29], [33, 32], [44, 29], [54, 22]];
     for (var i = 0; i < spots.length; i++) {
       var sx = spots[i][0], sy = spots[i][1];
@@ -2558,7 +2560,7 @@
     return c;
   }
   function casinoSignSpr() { // großes "DIAMOND CASINO" mit Lauflicht-Glühbirnen
-    var t1 = 'DIAMOND CASINO', t2 = '10/24 - DAS HAUS GEWINNT IMMER';
+    var t1 = 'DIAMOND CASINO', t2 = TX('10/24 - DAS HAUS GEWINNT IMMER');
     var W = 30 + textW(t1) * 2 + 10, PH = 32, H = PH + 14, c = mk(W, H), g = gx(c), p = painter(g), R = p.R, x;
     R(10, PH, 2, 13, '#2a2e3a'); R(W - 12, PH, 2, 13, '#2a2e3a'); R(10, PH, 1, 13, '#454b5c'); R(W - 12, PH, 1, 13, '#454b5c');
     R(8, H - 1, 6, 1, '#14161e'); R(W - 14, H - 1, 6, 1, '#14161e');
@@ -2592,13 +2594,14 @@
   }
 
   var DK = null, DD = null, DC = null;
+  if (window.I18N) window.I18N.on(function () { DK = DD = DC = null; safe(buildSigns); }); // Schilder neu zeichnen
   function buildKaraokeDecor() {
     DK = {
       stage: stageSpr(), carpet: carpetSpr(196, 128, 'karaoke'), bar: barSpr(), tv: [0, 1, 2, 3, 4, 5].map(tvSpr),
       note: [noteSpr(MG), noteSpr(CY), noteSpr(YE)], tables: [barTableSpr(3), barTableSpr(9), barTableSpr(21)],
       signs: [['~ KARAOKE ~', MG, 2], ['FALSCHER TON', CY, 2], ['HAPPY HOUR 24/7', YE, 1], ['ZUGABE?', '#3dff7a', 1],
         ['BITTE NICHT SINGEN', '#ff3355', 1], ['LAUTER IST BESSER', MG, 1], ['MIKRO NICHT ABLECKEN', CY, 1], ['~ FALSCHER TON ~', MG, 1]]
-        .map(function (s) { return neonSign(s[0], s[1], s[2], true); }),
+        .map(function (s) { return neonSign(TX(s[0]), s[1], s[2], true); }),
       spots: [glowBlob(14, [255, 43, 214]), glowBlob(14, [0, 234, 255]), glowBlob(14, [245, 208, 0]), glowBlob(14, [150, 80, 255])],
       lampG: [glowBlob(6, [255, 43, 214]), glowBlob(6, [245, 208, 0]), glowBlob(6, [0, 234, 255])]
     };
@@ -2608,7 +2611,7 @@
       dj: djSpr(), stack: stackSpr(), ball: [mirrorBallSpr(0), mirrorBallSpr(1)], fix: fixtureSpr(), rope: ropeSpr(),
       signs: [['INFERNO 1024', '#ff5a1a', 2], ['~ DISCO ~', MG, 2], ['TANZPFLICHT!', YE, 1], ['KEINE SCHNULZEN', CY, 1],
         ['VIP', '#ffc21a', 2], ['DJ NIMMT KEINE WUENSCHE', '#ff3355', 1], ['NUR NOCH EIN LIED', '#3dff7a', 1]]
-        .map(function (s) { return neonSign(s[0], s[1], s[2], true); }),
+        .map(function (s) { return neonSign(TX(s[0]), s[1], s[2], true); }),
       glow: [glowBlob(9, [255, 43, 214]), glowBlob(9, [0, 234, 255]), glowBlob(9, [245, 208, 0]), glowBlob(9, [150, 80, 255])],
       dotG: glowBlob(5, [255, 255, 255])
     };
@@ -2621,7 +2624,7 @@
       atm: atmSpr(), piles: [chipPileSpr(5), chipPileSpr(8), chipPileSpr(13)], rope: ropeSpr(),
       signs: [['JACKPOT', YE, 2], ['ALL IN?', '#3dff7a', 1], ['KEIN KREDIT', '#ff3355', 1], ['GELDAUTOMAT >', CY, 1],
         ['DAS HAUS GEWINNT IMMER', '#ffc21a', 1], ['10/24 DIAMOND', CY, 1], ['NUR NOCH EINE RUNDE', MG, 1]]
-        .map(function (s) { return neonSign(s[0], s[1], s[2], true); }),
+        .map(function (s) { return neonSign(TX(s[0]), s[1], s[2], true); }),
       glowY: glowBlob(5, [245, 208, 0]), glowM: glowBlob(7, [255, 43, 214]), glowC: glowBlob(7, [0, 234, 255])
     };
   }
