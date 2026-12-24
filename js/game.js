@@ -10218,13 +10218,16 @@ var R3T = 0, r3Dt = 0, r3Prev = 0, r3Up = 0, r3Baked = false;
 var R3AIR = ['drone', 'junkie', 'gem1', 'p_lamp', 'p_cart', 'p_cone', 'p_box', 'p_box2', 'p_barrier', 'p_tug', 'p_seat', 'p_engine', 'dog', 'bag', 'gem2', 'gem3', 'heal', 'magnet', 'core', 'chest', 'bomb', 'snake', 'snakeS', 'tdrone', 'spider', 'cyborg', 'brute', 'ghost', 'koloss', 'android', 'r_gun', 'r_snip', 'turret', 'mech', 'hmech', 'book'];
 function r3Can() { return !R3OFF && !!W.L3 && W.L3.ok && W.L3.alive(); }
 var r3BkM = '', R3BKX = { karaoke: ['k_drunk', 'k_shot', 'k_mic', 'k_groupie', 'k_stool', 'k_bouncer', 'b_note', 'b_bottle', 'p_drop'], disco: ['d_zombie', 'd_roller', 'd_ball', 'd_influ', 'd_fog', 'd_bouncer', 'p_dfog', 'p_drop'], casino: ['c_chip', 'c_dice', 'c_dealer', 'c_shark', 'c_slot', 'c_vault', 'b_card', 'b_coin', 'p_cfount', 'p_cslot', 'p_drop'] };
-function r3BakeMap(mp) { var L = R3BKX[mp], q = {}; if (!L) return; L.forEach(W.L3.want); R3PKX[mp].forEach(function (p) { if (!q[p[0]]) { q[p[0]] = 1; W.L3.want(p[0]); } }); } // Figuren der gewählten Map backen
+function r3MapSet(mp) { var q = {}; (R3BKX[mp] || []).forEach(function (n) { q[n] = 1; }); (R3PKX[mp] || []).forEach(function (p) { q[p[0]] = 1; }); return q; }
+function r3BakeMap(mp) { var L = R3BKX[mp], q = r3MapSet(mp), m, n; for (m in R3BKX) if (m !== mp) for (n in r3MapSet(m)) if (!q[n] && W.L3.atlas[n]) delete W.L3.atlas[n]; // Speicher: nur die Figuren der aktuellen Map behalten
+  q = {}; if (!L) return; L.forEach(W.L3.want); R3PKX[mp].forEach(function (p) { if (!q[p[0]]) { q[p[0]] = 1; W.L3.want(p[0]); } }); } // Figuren der gewählten Map backen
 function r3Sync(dt) {
   var on = r3Can() && true;
   if (on !== R3) { R3 = on; resize(); if (on && !r3Baked) { r3Baked = true; R3AIR.forEach(W.L3.want); ['w_drone', 'w_axe', 'w_nade', 'w_ham', 'w_himham'].forEach(W.L3.want); } }
   r3Dt = paused || levelOpen || evoOpen ? 0 : dt;
   R3T += r3Dt;
   if (on && mode === 'play' && G && G.map !== r3BkM) { r3BkM = G.map; r3BakeMap(G.map); }
+  if (on && mode !== 'play' && save.map !== r3BkM && !W.L3.busy()) { r3BkM = save.map; r3BakeMap(save.map); } // schon im Menü vorbereiten
   if (on && W.L3.busy()) W.L3.tick(mode === 'play' && !paused && !levelOpen ? (G.t < 3 ? 14 : 5) : 24);
   if (on) { fx3Step(hitstop > 0 ? r3Dt * .15 : r3Dt); }
 }
