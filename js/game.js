@@ -888,9 +888,14 @@ function nearest(x, y, maxD, exclude) {
 /* ======================= Werte berechnen ======================= */
 function pl(id) { return (G && G.pas[id]) | 0; }
 function wl(id) { return (G && G.wep[id]) | 0; }
+/* Runde 17 (Playtest): Spielerschaden wächst im späteren Lauf mit – ab Stufe 12 +1,2 % je Stufe (max. +72 %), dazu +8 % je legendärer und +20 % für eine rote Waffe */
+function lateDmgK() {
+  if (!G) return 1; var n = 0, r = 0, k; for (k in G.wep) { if (WEAPONS[k].rar === 2) n++; else if (WEAPONS[k].rar === 3) r = 1; }
+  return (1 + .012 * clamp((G.level | 0) - 12, 0, 60)) * (1 + .08 * min(n, 5) + .2 * r);
+}
 function recalc() {
   var oldMax = ST.maxHp || 0, C = charDef(), ov = (G && G.ovN) | 0;
-  ST.dmg = (1 + .15 * pl('kraft')) * (1 + .05 * shopLv('str')) * DMG_OUT * C.dmg * (1 + .08 * ov) * (1 + .05 * pl('leucht') + .05 * pl('kampf')); // Runde 8: Überlauf-Bonus nach „alles ausgebaut" · Runde 13: Perks
+  ST.dmg = (1 + .15 * pl('kraft')) * (1 + .05 * shopLv('str')) * DMG_OUT * C.dmg * (1 + .08 * ov) * (1 + .05 * pl('leucht') + .05 * pl('kampf')) * lateDmgK(); // Runde 8: Überlauf-Bonus nach „alles ausgebaut" · Runde 13: Perks
   ST.crit = C.crit + .04 * pl('ziel') + .02 * shopLv('pre') + .03 * pl('rabe');
   ST.critMul = 2 + .25 * pl('ueber') + .15 * ov + .1 * pl('rabe');
   ST.area = 1 + .15 * pl('linse');
@@ -1949,7 +1954,7 @@ function hitEnemy(e, dmg, crit, kbA, kbP, heavy) {
   dmgNum(e.x, e.y - e.r - 2, dmg, crit, e);
   if (kbP) { var k = kbP * (1 - e.kbr); e.kx += cos(kbA) * k; e.ky += sin(kbA) * k; }
   var c = crit ? 'ye' : 'wh';
-  for (var i = 0, n = ++fxHitN > 30 + 110 * QG ? 0 : crit ? 5 : 2; i < n; i++) { // Runde 10: Treffer-Funken mit Budget je Frame (AoE trifft Hunderte)
+  for (var i = 0, sm3 = R3 && !e.boss && !e.big && !e.elite, n = ++fxHitN > 30 + 110 * QG ? 0 : sm3 ? (crit ? 2 : rnd() < .3 ? 1 : 0) : crit ? 5 : 2; i < n; i++) { // Runde 10: Treffer-Funken mit Budget je Frame (AoE trifft Hunderte)
     var a = kbA + rr(-.8, .8), v = rr(60, crit ? 200 : 130);
     part(e.x, e.y, cos(a) * v, sin(a) * v, rr(.12, .25), i ? e.col : c, 1, 1, 6);
   }
@@ -2459,14 +2464,14 @@ function greatTint(ck) {
 }
 function drawGreat(behind) { // behind=true: Ruhe-Pose hinter Apu (normaler Pass), sonst gezogene Klinge über den Effekten
   var o, B = greatInfo();
-  if (ult && ult.idx > 0 && !ult.boom) { if (behind) return; o = { a: P.aim, ph: 2, f: 1, dir: 1 }; }
+  if (ult && ult.idx > 0 && !ult.boom && !ult.back) { if (behind) return; o = { a: P.aim, ph: 2, f: 1, dir: 1 }; }
   else { o = greatPose(); if ((o.ph === 0) !== !!behind) return; }
   greatPivot(o, kpv);
   blit(sget('great', 0, false, false), kpv[0], kpv[1], o.a, o.ph === 0 ? P.fl : o.dir < 0, B);
 }
 function drawGreatFx() { // Lichtpass: Bewegungsschleier, Runenglühen, Aura-Farm-Licht
   var o = greatPose(), B = greatInfo(), L = B.len - B.px, t = realT, i;
-  if (ult && ult.idx > 0 && !ult.boom) { greatPivot({ a: P.aim, ph: 2 }, kpv); glowAt('rd', kpv[0] + cos(P.aim) * 30, kpv[1] + sin(P.aim) * 30, 30, .6); return; }
+  if (ult && ult.idx > 0 && !ult.boom && !ult.back) { greatPivot({ a: P.aim, ph: 2 }, kpv); glowAt('rd', kpv[0] + cos(P.aim) * 30, kpv[1] + sin(P.aim) * 30, 30, .6); return; }
   greatPivot(o, kpv);
   // Runen glühen entlang der Klinge
   var pul = .22 + .12 * sin(t * 6);
@@ -3538,7 +3543,8 @@ function tryUlt() {
   query(P.x, P.y, max(PVW, PVH) * .6 * ULT_AOE * (1 + tr * .15), function (e, dx, dy) { list.push([dx * dx + dy * dy, e]); });
   list.sort(function (a, b) { return a[0] - b[0]; });
   var tg = []; for (var i = 0; i < list.length && tg.length < o.n; i++) tg.push(list[i][1]);
-  ult = { t: 0, tg: tg, idx: 0, sx: P.x, sy: P.y, lx: P.x, ly: P.y, boom: false, stepT: 0, o: o, tier: tr };
+  o.n = [7, 9, 12][tr] + (rc ? 3 : 0); o.step = [.115, .092, .078][tr] * (rc ? 1.15 : 1); // Runde 17: Dash von Bildrand zu Bildrand statt kurzer Sprünge
+  ult = { t: 0, tg: tg, idx: 0, sx: P.x, sy: P.y, lx: P.x, ly: P.y, boom: false, stepT: 0, o: o, tier: tr, ln: ultLines(o.n, tg), aim0: P.aim };
   cuts.length = 0;
   sfx('ultCharge', tr); addTrauma(.35); punch(.35 + tr * .1, .5 + tr * .2, tr * .3, .3);
   sakura(4.5 + tr * 1.5, 1 + tr * .8);
@@ -3546,29 +3552,31 @@ function tryUlt() {
 }
 var ULT_IN = .5, ULT_STEP = .045, ULT_HOLD = .25, ULT_OUT = .4, ULT_AOE = 1.25, ULT_FAST = .6; // Playtest: +25% Fläche · Runde 14: ULT_FAST = Zeitfaktor Stufe II/SHIN (Effekt-Timings)
 function ultTiers() { return isUrek() ? URK_TIERS : isKyra() ? KYR_TIERS : ULT_TIERS; }
-function ultTimes() { if (ult.urek || ult.kyra) return ult.T; var o = ult.o, n = ult.tg.length; var tEnd = o.tin + n * o.step; return { tEnd: tEnd, tBoom: tEnd + o.hold, tDone: tEnd + o.hold + o.out }; }
+function ultTimes() { if (ult.urek || ult.kyra) return ult.T; var o = ult.o, n = ult.ln.length; var tEnd = o.tin + n * o.step; return { tEnd: tEnd, tBoom: tEnd + o.hold, tDone: tEnd + o.hold + o.out }; }
 function updateUlt(dt) {
   if (ult.urek) { updateUrekUlt(dt); return; }
   if (ult.kyra) { updateKyraUlt(dt); return; }
   ult.t += dt;
   var T = ultTimes(), o = ult.o, tr = o.tier, U = o.pal, A = o.aoe;
   if (ult.t >= o.tin) {
-    var want = min(ult.tg.length, floor((ult.t - o.tin) / o.step) + 1);
+    var want = min(ult.ln.length, floor((ult.t - o.tin) / o.step) + 1);
     while (ult.idx < want) {
-      var e = ult.tg[ult.idx++], a = atan2(e.y - ult.ly, e.x - ult.lx);
-      var nx = e.x + cos(a) * 10, ny = e.y + sin(a) * 10;
-      cuts.push({ ax: ult.lx, ay: ult.ly, bx: nx, by: ny, t: realT });
-      burst(e.x, e.y, MOB ? 3 : 5, ult.idx % 2 ? U.c1 : U.c2, 140 + tr * 40, .3); part(e.x, e.y, 0, 0, .16, 'wh', 18 + tr * 4, 3);
-      if (o.rc && ult.idx % 2) feathers(e.x, e.y, 2, 90);
-      e.fl = .5;
-      P.x = nx; P.y = ny; P.aim = a; P.fl = cos(a) < 0;
-      ult.lx = nx; ult.ly = ny;
+      var l3 = ult.ln[ult.idx++], ci = { ax: l3.ax, ay: l3.ay, bx: l3.bx, by: l3.by, a: l3.a, t: realT };
+      cuts.push(ci); ultDashFx(ci, ult.idx, tr, U); ult.gx = null;
+      if (o.rc && ult.idx % 2) feathers(P.x + rr(-60, 60), P.y + rr(-40, 40), 3, 120);
+      for (var h3 = 0; h3 < en.length; h3++) if (!en[h3].dead && segDist2(en[h3].x, en[h3].y, ci.ax, ci.ay, ci.bx, ci.by) < 900) en[h3].h3 = realT;
+      P.aim = l3.a; P.fl = cos(l3.a) < 0;
       sfx('shing'); addTrauma(.2); punch(.25 + tr * .05, .35, .25 + tr * .1, .4);
-      flashC = max(flashC, tr ? .1 : .15); flashCK = ult.idx % 2 ? U.c1 : U.c2;
+      flashC = max(flashC, tr ? .1 : .13); flashCK = ult.idx % 2 ? U.c1 : U.c2;
     }
+    if (ult.t < T.tEnd && ult.idx) { // Position auf der aktuellen Bahn + Nachbilder in dichter Folge
+      var L3n = ult.ln[ult.idx - 1], u3 = clamp((ult.t - o.tin) / o.step - (ult.idx - 1), 0, 1), d3 = VW > VH ? VW * .13 : VH * .13;
+      P.x = lerp(L3n.ax, L3n.bx, u3); P.y = lerp(L3n.ay, L3n.by, u3);
+      if (R3 && (ult.gx == null || abs(P.x - ult.gx) + abs(P.y - ult.gy) > d3)) { ult.gx = P.x; ult.gy = P.y; r3After(P.x, P.y, .3, .85, ult.idx % 2 ? U.cA : U.cB, 0, 1); }
+    } else if (!ult.back && ult.t >= T.tEnd) { ult.back = true; P.x = ult.sx; P.y = ult.sy; P.aim = ult.aim0; P.fl = cos(P.aim) < 0; fx3('spike', P.x, P.y - 8, .3, 20, 64, .2, 'wh', 1, { must: 1 }); fx3('ringfire', P.x, P.y, 0, 60, 14, .22, U.cA, .9, { must: 1 }); }
   }
   if (!ult.boom && ult.t >= T.tBoom) {
-    ult.boom = true; ult.tb = ult.t; SRC = 'ulti';
+    ult.boom = true; ult.tb = ult.t; SRC = 'ulti'; P.x = ult.sx; P.y = ult.sy; if (R3) ultBoomFx(tr, U);
     var base = (320 + 28 * G.level) * U.dmg * (o.rc ? 1.25 : 1), seen = {}, cw = 30 * A;
     for (var c = 0; c < cuts.length; c++) {
       var C = cuts[c], mx = (C.ax + C.bx) / 2, my = (C.ay + C.by) / 2, hl = sqrt((C.bx - C.ax) * (C.bx - C.ax) + (C.by - C.ay) * (C.by - C.ay)) / 2;
@@ -3601,7 +3609,7 @@ function updateUlt(dt) {
     ebul.length = 0;
     addTrauma(1); sfx('ultBoom', tr);
     punch(1.2 + tr * .2, 1.4 + tr * .3, 1.4 + tr * .4, 2.2);
-    flashD = .8; flashDK = o.rc ? 0 : 1; slowMo = (.7 + tr * .25 + (o.rc ? .2 : 0)) * (tr ? ULT_FAST * 1.2 : 1); trauma = 1; // dunkler Blitz, Zeitlupe (Stufe II/SHIN kürzer), maximaler Shake
+    flashD = R3 ? .28 : .8; flashDK = o.rc ? 0 : 1; slowMo = (.7 + tr * .25 + (o.rc ? .2 : 0)) * (tr ? ULT_FAST * 1.2 : 1); trauma = 1; // dunkler Blitz, Zeitlupe (Stufe II/SHIN kürzer), maximaler Shake
     if (tr === 2) ult.invT = realT + .12; // Schwarz-Weiß-Negativ-Blitz (Echtzeit, unabhängig von der Zeitlupe)
     ultImpact(P.x, P.y, 260 * A * (1 + tr * .3), U.c2 === 'wh' ? 'ye' : U.c2, tr); flashCK = U.d; // Runde 14: Hitstop + Blitz + EIN Ring + Bass
     part(P.x, P.y, 0, 0, .4, 'wh', 120 * A, 3);
@@ -3929,7 +3937,7 @@ function bubBox(x, y, w, h, tl, fill, col, al) { // Sprechblase: gekappte Ecken,
   var c = 3.5; ctx.beginPath(); ctx.moveTo(x + c, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h - c); ctx.lineTo(x + w - c, y + h); if (tl != null) { ctx.lineTo(tl + 4, y + h); ctx.lineTo(tl, y + h + 6); ctx.lineTo(tl - 2.5, y + h); } ctx.lineTo(x, y + h); ctx.lineTo(x, y + c); ctx.closePath();
   ctx.globalAlpha = al; ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = 'rgba(4,2,14,.7)'; ctx.lineWidth = 2.4; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.stroke();
 }
-function drawBubble() {
+function drawBubble() { if (R3 && (r3Cl || ult)) return;
   if (!bubble || !P || G.dead || fin) return;
   var AB = alertBox();
   var b = bubble, k = b.t, pop = k < .12 ? easeOut(k / .12) : 1, fade = b.d - k < .25 ? (b.d - k) / .25 : 1;
@@ -4002,7 +4010,7 @@ function bossTalkTick(e, dt) {
 function updateTalks(dt) {
   for (var i = talks.length - 1; i >= 0; i--) { var k = talks[i]; if (!k.hid) k.t += dt; if (k.t >= k.d || k.e.dead) talks.splice(i, 1); }
 }
-function drawTalks() {
+function drawTalks() { if (R3 && ult) return;
   if (!talks.length || !G || fin || G.dead) return;
   var AB = alertBox();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -4653,7 +4661,7 @@ function render(dt) {
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   ctx.imageSmoothingEnabled = false;
   var fx, fy;
-  if (mode === 'play' && P) { fx = P.x; fy = P.y; } else { fx = menuX; fy = menuY; }
+  if (mode === 'play' && P) { fx = P.x; fy = P.y; if (ult && ult.ln) { fx = ult.sx; fy = ult.sy; } } else { fx = menuX; fy = menuY; }
   var cx = round(fx - VW / 2 + shakeX), cy = round(fy - VH / 2 + shakeY);
   if (R3) { cx = round((fx - VW / 2 + shakeX) * S) / S; cy = round((fy - VH / 2 - 4 + shakeY) * S) / S; } // Runde 16: weiche Kamera (Gerätepixel)
   camX = cx; camY = cy;
@@ -4684,6 +4692,7 @@ function render(dt) {
   if (mode === 'play' && G) { drawPunchFx(); drawFistScreenFx(); }
   if (mode === 'play' && G) { var fdt = paused || levelOpen || evoOpen ? 0 : dt; drawBubble(); drawTalks(); drawFloats(fdt); drawCinematics(); pfMark('bubbles+cin'); hudPush(); drawHUD(); evDrawHud(); drawTicker(dt); hudPop(); }
   pfMark('hud');
+  r3SplitScreen();
   // Blitze
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (flashW > 0) { ctx.globalAlpha = min(1, flashW) * .85; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, CW, CH); }
@@ -5017,6 +5026,7 @@ function drawWorld(cx, cy) {
   drawKatana(true);
   pfMark('cuts');
   drawNumbers(cx, cy);
+  if (R3) r3CallDraw();
   pfMark('nums');
   var wdt = paused || levelOpen || evoOpen ? 0 : clamp(realT - wtLast, 0, .05); wtLast = realT;
   drawWText(wdt);
@@ -5357,7 +5367,7 @@ function drawKatana(top) { if (R3) return; // top=false: Scheide (+ eingesteckte
   if (!G || !katLv() || G.dead) return;
   if (katTier() === 3) { if (top) drawGreat(false); return; }
   var B = bladeInfo(), tr = katVisTier(), k = G.kan, o;
-  if (ult && ult.idx > 0 && !ult.boom) { o = katPose(null); o.a = P.aim; o.e = 1; o.ph = 2; o.dir = 1; }
+  if (ult && ult.idx > 0 && !ult.boom && !ult.back) { o = katPose(null); o.a = P.aim; o.e = 1; o.ph = 2; o.dir = 1; }
   else o = katPose(k);
   var sa = sayaAng(), m = sayaMouth(), gd = B.guard - B.px, sx = m[0] - cos(sa) * gd, sy = m[1] - sin(sa) * gd;
   var blade = katSpr('katana', tr), saya = katSpr('saya', tr);
@@ -5370,11 +5380,11 @@ function drawKatana(top) { if (R3) return; // top=false: Scheide (+ eingesteckte
 }
 /* ---- Nachbilder + Glint der Klinge (Lichtpass) ---- */
 function drawKatanaFx() {
-  if (R3 && katTier() !== 3) return; // Runde 16: Schweif kommt aus den Sichel-Texturen
+  if (R3 && katTier() !== 3) { if (G && !G.dead) drawKat3(); return; } // Runde 16: Schweif kommt aus den Sichel-Texturen
   if (!G || !katLv() || G.dead) return;
   if (katTier() === 3) { if (R3) drawGreat3(); else drawGreatFx(); return; }
   var k = G.kan, B = bladeInfo(), tr = katVisTier();
-  if (ult && ult.idx > 0 && !ult.boom) {
+  if (ult && ult.idx > 0 && !ult.boom && !ult.back) {
     katPivot({ a: P.aim, e: 1 }, kpv); glowAt(tr === 3 ? 'rd' : 'cy', kpv[0] + cos(P.aim) * 16, kpv[1] + sin(P.aim) * 16, 16, .5);
     return;
   }
@@ -8021,7 +8031,7 @@ function stRelease(T, e, out) { // Gegner aus dem Wirbel fallen lassen
 }
 function stCanCatch(e) { return !e.boss && !e.big && !e.gob && e.js == null && e.gs == null && !e.dead; }
 function stTornado(S, T, dt) {
-  var s = S.st, A = skAreaK(), b = skBase(60, 6), R = T.R, i;
+  var s = S.st, A = skAreaK(), b = skBase(72, 8), R = T.R, i;
   T.t += dt;
   var live = T.t < T.d, sp = live ? (T.t < .12 ? 40 + 1100 * T.t : 165 * (1 - .4 * T.t / T.d)) : 0;
   T.x += cos(T.a) * sp * dt; T.y += sin(T.a) * sp * dt;
@@ -8042,7 +8052,7 @@ function stTornado(S, T, dt) {
       if (n && rnd() < .5) part(T.x + rr(-R, R) * .5, T.y - rr(4, 18), 0, 0, .14, 'wh', 6, 3);
     }
     // Wind-Partikel (Budget über part()/QP)
-    for (i = 0; i < 2; i++) { var pa = rnd() * TAU, pr = R * rr(.5, 1.1); part(T.x + cos(pa) * pr, T.y + sin(pa) * pr * .4, -sin(pa) * 150 + cos(T.a) * sp, cos(pa) * 50 - rr(40, 90), rr(.25, .45), rnd() < .3 ? 'mg' : rnd() < .5 ? 'cy' : 'wh', 1, 1, 2); }
+    if (!R3) for (i = 0; i < 2; i++) { var pa = rnd() * TAU, pr = R * rr(.5, 1.1); part(T.x + cos(pa) * pr, T.y + sin(pa) * pr * .4, -sin(pa) * 150 + cos(T.a) * sp, cos(pa) * 50 - rr(40, 90), rr(.25, .45), rnd() < .3 ? 'mg' : rnd() < .5 ? 'cy' : 'wh', 1, 1, 2); }
   }
   // eingefangene Gegner kreisen hoch im Trichter
   for (i = T.cau.length - 1; i >= 0; i--) {
@@ -8061,10 +8071,10 @@ function stTornado(S, T, dt) {
     if (n2) doHitstop(.05, .3);
     sfx('sturm', 4); addTrauma(.35); punch(.25, .4, .25, .25); flashC = max(flashC, .12); flashCK = 'cy';
     sshock.push({ x: T.x, y: T.y, t: 0, d: .4, R: R2 * 1.5, c: 'cy' }); ring(T.x, T.y, R2, 'mg', .35); ring(T.x, T.y, R2 * .6, 'wh', .25);
-    burst(T.x, T.y - 8, MOB ? 10 : 18, 'cy', 260, .45, 1);
+    if (R3) st3End(T, R2); else burst(T.x, T.y - 8, MOB ? 10 : 18, 'cy', 260, .45, 1);
   }
 }
-function stDrawTornado(T) { // Lichtpass: rotierender Trichter aus Wind-Bändern + kreisende Neonklingen
+function stDrawTornado(T) { if (R3) { tor3Light(T); return; } // Lichtpass: rotierender Trichter aus Wind-Bändern + kreisende Neonklingen
   var g = T.t < .15 ? T.t / .15 : 1, fo = T.t > T.d ? max(0, 1 - (T.t - T.d) / .35) : 1, f = g * fo; if (f <= 0) return;
   var R = T.R * (T.end ? 1 + (T.t - T.d) * 2.5 : 1), H = T.R * 2.5 * g, n = QG < .6 ? 6 : 9, t = realT, k, q;
   glowW('cy', T.x, T.y - H * .2, R * 1.5, .22 * f); glowW('mg', T.x, T.y, R * .9, .15 * f);
@@ -8096,21 +8106,21 @@ registerSkill({ id: 'sturm', name: 'Sturmklinge', icon: 'katana', cd: 9, up: tru
     var s = stState(S); if (s.act) return false; // vorige Stufe läuft noch
     var A = skAreaK(), stg = s.stg | 0, kt = katTier() < 3;
     if (stg === 0) { // 1: Dash-Schnitt
-      skAimPt(125 * A, SKA);
-      s.act = { k: 1, t: 0, pk: 0, a: SKA[0], L: SKA[1], x0: P.x, y0: P.y, x1: P.x, y1: P.y, w: 17 * A, hit: false, gh: [] };
+      skAimPt(150 * A, SKA); if (R3) st3Cast(0);
+      s.act = { k: 1, t: 0, pk: 0, a: SKA[0], L: SKA[1], x0: P.x, y0: P.y, x1: P.x, y1: P.y, w: 24 * A, hit: false, gh: [] };
       P.inv = max(P.inv, .3); P.skI = max(P.skI || 0, .3); P.aim = SKA[0]; P.fl = cos(SKA[0]) < 0; P.mv = false;
       if (kt) katAnimStart(SKA[0] - 1.3, SKA[0] + 1.3, 1, false, 'cy');
       sfx('sturm', 0);
     } else if (stg === 1) { // 2: Kreisschnitt
-      s.act = { k: 2, t: 0, a: P.aim, R: 62 * A, hit: false };
+      s.act = { k: 2, t: 0, a: P.aim, R: 76 * A, hit: false }; if (R3) st3Cast(1);
       P.inv = max(P.inv, .2); P.skI = max(P.skI || 0, .2);
       if (kt) katAnimStart(P.aim, P.aim + TAU, 1, true, 'cy');
       sfx('sturm', 1);
     } else { // 3: Wirbelsturm
       skAimPt(200 * A, SKA); var ta = SKA[0];
       if (s.tor.length >= 2) { var o = s.tor.shift(); for (var j = 0; j < o.cau.length; j++) stRelease(o, o.cau[j].e, false); }
-      s.tor.push({ x: P.x + cos(ta) * 16, y: P.y + sin(ta) * 16 + 2, a: ta, t: 0, d: 1.7, R: 36 * A, tick: .05, cau: [], ids: {}, seed: rnd() * 9, end: false });
-      s.act = { k: 3, t: 0, a: ta }; P.aim = ta; P.fl = cos(ta) < 0;
+      s.tor.push({ x: P.x + cos(ta) * 16, y: P.y + sin(ta) * 16 + 2, a: ta, t: 0, d: 1.9, R: 44 * A, tick: .05, cau: [], ids: {}, seed: rnd() * 9, end: false });
+      s.act = { k: 3, t: 0, a: ta }; if (R3) st3Cast(2); P.aim = ta; P.fl = cos(ta) < 0;
       if (kt) katAnimStart(ta + 1.6, ta - 1.6, -1, false, 'mg');
       sfx('sturm', 2); addTrauma(.25); punch(.2, .35, .2, .2); ring(P.x, P.y, 26, 'cy', .3);
     }
@@ -8122,15 +8132,15 @@ registerSkill({ id: 'sturm', name: 'Sturmklinge', icon: 'katana', cd: 9, up: tru
     var s = stState(S), c = s.act, i;
     if (s.stg > 0 && !c) { s.win -= dt; if (s.win <= 0) { s.stg = 0; s.win = 0; S.cd = skCdMax(S); } } // Fenster verfallen → Abklingzeit
     if (c) {
-      c.t += dt; var b = skBase(60, 6);
+      c.t += dt; var b = skBase(72, 8);
       if (c.k === 1) {
         var k1 = min(1, c.t / .12), m = easeOut(k1) - easeOut(c.pk); c.pk = k1;
-        if (!c.hit) { P.x += cos(c.a) * c.L * m; P.y += sin(c.a) * c.L * m; P.mv = false; c.x1 = P.x; c.y1 = P.y; if (c.gh.length < 8 && k1 >= c.gh.length / 8) c.gh.push(P.x, P.y); }
+        if (!c.hit) { P.x += cos(c.a) * c.L * m; P.y += sin(c.a) * c.L * m; P.mv = false; c.x1 = P.x; c.y1 = P.y; if (R3) { if (!c.gx || (P.x - c.gx) * (P.x - c.gx) + (P.y - c.gy) * (P.y - c.gy) > 200) { c.gx = P.x; c.gy = P.y; r3After(P.x, P.y, .42, .9, c.gn = c.gn === 'cy' ? 'bl' : 'cy'); } } else if (c.gh.length < 8 && k1 >= c.gh.length / 8) c.gh.push(P.x, P.y); }
         if (k1 >= 1 && !c.hit) {
           c.hit = true; SRC = 'skill'; var n = 0, ax = c.a;
           skSeg(c.x0, c.y0, c.x1, c.y1, c.w, function (e) { n++; roll(b * .95, .1, .4); var side = (e.x - c.x0) * -sin(ax) + (e.y - c.y0) * cos(ax) > 0 ? 1 : -1; hitEnemy(e, rD, rC, ax + side * 1.3, 170, true); if (!e.boss) e.slow = max(e.slow || 0, .5); });
-          if (n) doHitstop(.04, .25);
-          sfx('sturm', 3); addTrauma(.2); flashC = max(flashC, .08); flashCK = 'cy';
+          if (n) doHitstop(.05, .2);
+          if (R3) st3Cut(c); sfx('sturm', 3); addTrauma(.2); flashC = max(flashC, .08); flashCK = 'cy';
         }
         if (c.t > .36) s.act = null;
       } else if (c.k === 2) {
@@ -8138,10 +8148,11 @@ registerSkill({ id: 'sturm', name: 'Sturmklinge', icon: 'katana', cd: 9, up: tru
         if (!c.hit && c.t >= .05) {
           c.hit = true; SRC = 'skill'; var n2 = 0;
           query(P.x, P.y, c.R, function (e, dx, dy) { n2++; roll(b * 1.05, .1, .4); hitEnemy(e, rD, rC, atan2(dy, dx), 230, true); if (!e.boss) { e.stn = max(e.stn || 0, G.t + .3); e.slow = max(e.slow || 0, .5); } });
-          if (n2) doHitstop(.045, .25);
+          if (n2) doHitstop(.055, .2);
+          if (R3) st3Ring(c);
           addTrauma(.25); sshock.push({ x: P.x, y: P.y, t: 0, d: .3, R: c.R * 1.4, c: 'mg' });
-          slashes.push({ a: c.a, arc: TAU, r: c.R, dir: 1, t: 0, d: .2, w: true, c: 'cy' });
-          slashes.push({ a: c.a + PI, arc: TAU, r: c.R * .72, dir: -1, t: -.03, d: .2, w: true, c: 'mg' });
+          slashes.push({ a: c.a, arc: TAU, r: c.R, dir: 1, t: 0, d: .24, w: true, c: R3 ? 'mg' : 'cy', dk: R3, hs: true });
+          slashes.push({ a: c.a + PI, arc: TAU, r: c.R * .72, dir: R3 ? 1 : -1, t: -.03, d: .24, w: true, c: R3 ? 'wh' : 'mg', hs: true });
         }
         if (c.t > .3) s.act = null;
       } else if (c.t > .22) s.act = null;
@@ -8156,6 +8167,7 @@ registerSkill({ id: 'sturm', name: 'Sturmklinge', icon: 'katana', cd: 9, up: tru
     }
     if (s && s.tor) for (i = 0; i < s.tor.length; i++) {
       var T = s.tor[i], f = T.t > T.d ? max(0, 1 - (T.t - T.d) / .35) : min(1, T.t / .15);
+      if (R3) { tor3Dark(T); continue; }
       ctx.globalAlpha = .28 * f; ctx.fillStyle = '#05010c'; ctx.beginPath(); ctx.ellipse(T.x, T.y + 3, T.R * .8, T.R * .26, 0, 0, TAU); ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -8163,7 +8175,8 @@ registerSkill({ id: 'sturm', name: 'Sturmklinge', icon: 'katana', cd: 9, up: tru
   draw: function (S) {
     var s = S.st, c = s && s.act, i; if (!s || !s.v) return;
     ctx.lineCap = 'round';
-    if (c && c.k === 1 && c.hit && c.t < .36) { // Schnittlinie reißt auf
+    if (R3) { if (c && c.k === 1 && !c.hit) { r3Line(c.x0, c.y0 - 6, P.x, P.y - 6, 20, 'cy', .8); r3Line(c.x0, c.y0 - 6, P.x, P.y - 6, 7, 'wh', 1); } }
+    else if (c && c.k === 1 && c.hit && c.t < .36) { // Schnittlinie reißt auf
       var f = 1 - (c.t - .12) / .24, ex = cos(c.a) * 12, ey = sin(c.a) * 12;
       skStroke(c.x0 - ex, c.y0 - ey, c.x1 + ex, c.y1 + ey, 14 * f + 2, cstr('mg', 1), .32 * f);
       skStroke(c.x0 - ex, c.y0 - ey, c.x1 + ex, c.y1 + ey, 5 * f + 1, cstr('cy', 1), .7 * f);
@@ -8172,11 +8185,12 @@ registerSkill({ id: 'sturm', name: 'Sturmklinge', icon: 'katana', cd: 9, up: tru
     if (c && c.k === 3 && c.t < .2) glowW('mg', P.x + cos(c.a) * 10, P.y + sin(c.a) * 10, 22, .5 * (1 - c.t / .2));
     ctx.lineCap = 'butt';
     for (i = 0; i < s.tor.length; i++) stDrawTornado(s.tor[i]);
-    if (s.stg > 0 && !G.dead) { var pu = .5 + .5 * sin(realT * 10); glowW(s.stg === 2 ? 'mg' : 'cy', P.x, P.y - 2, 12 + 3 * pu, .12 + .08 * pu); } // bereit für die nächste Stufe
+    if (R3) { if (s.stg > 0 && !c && !G.dead) st3Ready(s.stg, s.win / SK_STURM_WIN); }
+    else if (s.stg > 0 && !G.dead) { var pu = .5 + .5 * sin(realT * 10); glowW(s.stg === 2 ? 'mg' : 'cy', P.x, P.y - 2, 12 + 3 * pu, .12 + .08 * pu); } // bereit für die nächste Stufe
     ctx.globalAlpha = 1;
   },
   hud: function (S, x, y, touch, B) { // Stufen-Pips (1/2/3) + Restzeit des Fensters
-    var s = stState(S), i, cur = s.stg | 0, col = cur === 2 ? '#ff2bd6' : '#00f0ff';
+    var s = stState(S), i, cur = s.stg | 0, col = cur === 2 ? '#ffd21f' : cur === 1 ? '#ff2bd6' : '#00f0ff';
     if (S.cd > 0 && !cur) return;
     if (!touch) {
       for (i = 0; i < 3; i++) { ctx.fillStyle = i < cur ? 'rgba(120,100,160,.7)' : i === cur ? col : '#2a2440'; ctx.fillRect(x + 1 + i * 5, y + 19, 4, 3); }
@@ -9869,7 +9883,7 @@ W.__dbg = {
   god: function (on) { if (G) { G.god = on !== false; if (G.god) G.cheat = true; } return G && G.god; },
   level: function (n) { if (G) { G.pend += max(1, n | 0); G.cheat = true; } },
   cheat: function (on) { if (G) G.cheat = on !== false; return G && G.cheat; }, // Erfolge in Debug-Läufen wieder zulassen: cheat(false)
-  ult: function () { if (G) G.ult = 1; },
+  ult: function (go) { if (G) G.ult = 1; if (go) tryUlt(); },
   pick: function (i) { chooseCard((i | 0)); return levelOpen; },
   autoPick: function (on) { dbgAuto = on !== false; },
   give: function (id, lv) { if (!G) return; G.cheat = true; var tbl = WEAPONS[id] ? G.wep : PASSIVES[id] ? G.pas : null; if (!tbl) return false; var ord = WEAPONS[id] ? G.wepOrder : G.pasOrder; if (!tbl[id]) ord.push(id); tbl[id] = clamp(lv || 1, 1, WEAPONS[id] ? WEAPONS[id].max : 5); recalc(); return true; },
@@ -10326,7 +10340,7 @@ function r3YSort(a, b) { return a.y - b.y; }
 function r3Seen(m, cx, cy, o) { return o.x > cx - m && o.x < cx + VW + m && o.y > cy - m && o.y < cy + VH + m + 14; }
 function r3Actors(cx, cy, t) {
   var i, e, x1 = cx + VW, y1 = cy + VH, L = W.L3;
-  ctx.imageSmoothingEnabled = true;
+  r3FocusDraw(); ctx.imageSmoothingEnabled = true;
   for (i = 0; i < gems.length; i++) { // Kristalle: ruhig drehend, flach am Boden
     var g = gems[i]; if (g.x < cx - 8 || g.x > x1 + 8 || g.y < cy - 8 || g.y > y1 + 14) continue;
     if (!L.draw(ctx, g.k, g.x, g.y + 4, 0, t * .7 + g.ph * .16, 0, g.k === 'gem1' ? .82 : .9)) dImg(sget(g.k, 0, false, false), g.x, g.y);
@@ -10357,7 +10371,7 @@ function r3Actors(cx, cy, t) {
   corpses3Draw(true);
   for (i = 0; i < r3Q.length; i++) {
     e = r3Q[i];
-    if (e === P) { drawPlayer(); ctx.imageSmoothingEnabled = true; continue; }
+    if (e === P) { after3Draw(); drawPlayer(); ctx.imageSmoothingEnabled = true; continue; }
     if (e.prop) { r3Prop(e); continue; }
     if (e.boss) { r3Boss(e, t); continue; }
     r3Enemy(e, t);
@@ -10450,12 +10464,12 @@ function r3HeroPrep(t) {
   if (H.g !== G) { H.g = G; H.x = null; H.yaw = P.aim || 0; H.run = 0; H.gh.length = 0; }
   var dx = H.x == null ? 0 : P.x - H.x, dy = H.x == null ? 0 : P.y - H.y, md = sqrt(dx * dx + dy * dy); H.x = P.x; H.y = P.y;
   var fast = md > 5 || P.skI > 0 && md > 2.5, spd = dt > 0 ? md / dt : 0;
-  H.run = lerp(H.run, (P.mv || spd > 20) && !ult ? 1 : 0, min(1, dt * 14)); H.dash = lerp(H.dash, fast || (ult && ult.idx > 0 && !ult.boom) ? 1 : 0, min(1, dt * (fast ? 40 : 9)));
+  H.run = lerp(H.run, (P.mv || spd > 20) && !ult ? 1 : 0, min(1, dt * 14)); H.dash = lerp(H.dash, fast || (ult && ult.idx > 0 && !ult.boom && !ult.back) ? 1 : 0, min(1, dt * (fast ? 40 : 9)));
   H.q += min(md, 4) / 31; H.sw = lerp(H.sw, clamp(wrapA(H.yaw - (H.y0 || H.yaw)) * -6, -1, 1), min(1, dt * 6)); H.y0 = H.yaw;
   var great = katTier() === 3, book = !!G.wep.darm, dag = !!G.wep.hass && !book, bare = !katLv() || book || dag, s = { q: H.q, t: t, run: H.run, dash: H.dash, sw: H.sw, dir: 1 }, o, want = md > .2 && (P.mv || spd > 20) ? atan2(dy, dx) : P.aim, kind = 'kat', fastY = 13;
   if (great) {
     kind = 'great'; s.great = true; o = greatPose();
-    if (ult && ult.idx > 0 && !ult.boom) { s.e = 1; s.ba = 0; want = P.aim; }
+    if (ult && ult.idx > 0 && !ult.boom && !ult.back) { s.e = 1; s.ba = 0; want = P.aim; }
     else if (o.ph === 5) { s.e = 1; s.up = 1; s.ba = 0; want = P.aim; }
     else if (o.ph) { var ga = G.gs ? (G.gs.a0 + G.gs.a1) / 2 : o.a; want = G.gs && abs(G.gs.a1 - G.gs.a0) > 4.5 ? o.a : ga; s.e = o.ph === 4 ? 1 - o.f : 1; s.dir = o.dir; fastY = 24; }
   } else if (dag) {
@@ -10464,7 +10478,7 @@ function r3HeroPrep(t) {
     fastY = 26;
   } else if (!bare) {
     kind = isKuro() ? 'kuro' : katTier() === 2 ? 'mond' : 'kat';
-    if (ult && ult.idx > 0 && !ult.boom) { s.e = 1; s.ba = -.2; want = P.aim; }
+    if (ult && ult.idx > 0 && !ult.boom && !ult.back) { s.e = 1; s.ba = -.2; want = P.aim; }
     else if (G.kan) { o = katPose(G.kan); s.e = o.e; s.dir = o.dir; if (o.ph && o.ph < 4) { want = G.kan.w ? o.a - o.dir * .5 : (G.kan.a0 + G.kan.a1) / 2; fastY = G.kan.w ? 60 : 30; } }
   } else s.bare = true;
   if (book && G.nova && !G.nova.slam) s.cast = 1; else if (book) s.cast = .55;
@@ -10473,12 +10487,12 @@ function r3HeroPrep(t) {
   H.yaw += wrapA(want - H.yaw) * min(1, dt * fastY);
   if (s.ba == null && o) s.ba = wrapA(o.a - H.yaw);
   var bk = 'blade_' + kind; if (H.bm !== m || H.k !== kind) { H.bm = m; H.k = kind; m.geo.blade = L.model(bk).geo.blade; if (dag) m.geo.blade2 = m.geo.blade; m.buf = null; }
-  var E = r3H || {}, b = L.apuBones(m, s), sc = pScale() * 1.16; E.m = m; E.b = b; E.yaw = H.yaw; E.px = S * min(1.5, sc); E.sc3 = sc; E.lift = 0; E.fc = [1, 1, 1]; E.flash = P.inv > 0 && P.inv < 1.5 && !ult && !(P.skI > 0) && floor(realT * 14) % 2 ? .35 : 0;
+  var E = r3H || {}, b = L.apuBones(m, s), sc = pScale() * (ult && ult.ln && ult.idx && !ult.back ? 1.9 : 1.16); E.m = m; E.b = b; E.yaw = H.yaw; E.px = S * min(1.5, sc); E.sc3 = sc; E.lift = 0; E.fc = [1, 1, 1]; E.flash = P.inv > 0 && P.inv < 1.5 && !ult && !(P.skI > 0) && floor(realT * 14) % 2 ? .35 : 0;
   if (lvViolet()) { E.ra = [.75, .35, 1]; E.rb = [.5, .1, 1]; }
   r3H = E; r3L.push(E);
   // Kopf- und Klingenspitzen-Position in der Welt (für Augen, Licht, Schweif)
   var ms = (m.sc || 1) * sc; H.head = r3Pt(b.head, [2.1, 2.2, .9], H.yaw, ms); H.face = sin(H.yaw) > -.55; H.fy = P.y + 7 - pLift();
-  if (b.blade) { var ln = kind === 'great' ? 36 : kind === 'dag' ? 11 : 19; H.hand = r3Pt(b.blade, [0, 0, 0], H.yaw, ms); H.tip = r3Pt(b.blade, [ln, 0, 0], H.yaw, ms); } else H.tip = null;
+  if (b.blade) { var ln = kind === 'great' ? 36 : kind === 'dag' ? 13 : kind === 'mond' ? 26 : 23; H.hand = r3Pt(b.blade, [0, 0, 0], H.yaw, ms); H.tip = r3Pt(b.blade, [ln, 0, 0], H.yaw, ms); } else H.tip = null;
   if (H.dash > .5 && dt > 0 && md > 1.5) { H.gh.unshift({ x: P.x, y: H.fy, t: 0 }); if (H.gh.length > 5) H.gh.length = 5; }
   for (var i = H.gh.length - 1; i >= 0; i--) { H.gh[i].t += dt; if (H.gh[i].t > .22) H.gh.splice(i, 1); }
 }
@@ -10498,6 +10512,7 @@ function r3Player() {
   for (var i = H.gh.length - 1; i >= 0; i--) { var g = H.gh[i]; ctx.globalAlpha = .34 * (1 - g.t / .22); L.put(ctx, E, g.x, g.y, E.sc3); }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   if (pLift() > 1) { ctx.globalAlpha = .4; ctx.fillStyle = '#04030c'; ctx.beginPath(); ctx.ellipse(P.x, P.y + 6, 9, 4, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+  if (ult && ult.ln && ult.idx && !ult.back) after3Draw();
   L.put(ctx, E, P.x, H.fy, E.sc3);
   if (H.face) { eyePos(epv); drawOniEyes(true); drawEyeSmoke(); }
   if (G.wep.darm) { bookPos(bkp); var N = G.nova; W.L3.draw(ctx, 'book', bkp[0], bkp[1] + 6, 0, realT * (G.bk ? 2.6 : .7), 0, N ? 1.7 : 1.05); }
@@ -10655,20 +10670,21 @@ function fx3(k, x, y, a, s0, s1, d, c, al, opt) {
   FX3.push(f); return f;
 }
 function fx3Img(f) {
-  switch (f.k) { case 'cut': return txCut(f.c); case 'spike': return txSpike(f.c); case 'spray': return txSpray(f.c); case 'shock': return txShock(f.c); case 'fire': return txFire(f.c, f.v); case 'smoke': return txSmoke(f.v); case 'scorch': return txScorch(); case 'moon': return txMoon(f.c); }
+  switch (f.k) { case 'cut': return txCut(f.c); case 'spike': return txSpike(f.c); case 'spray': return txSpray(f.c); case 'shock': return txShock(f.c); case 'fire': return txFire(f.c, f.v); case 'smoke': return txSmoke(f.v); case 'scorch': return txScorch(); case 'moon': return txMoon(f.c); case 'ringfire': return txRingFire(f.c); case 'runes': return txRunes(f.c); case 'gash': return txGash(f.c, f.v); case 'pillar': return txBeam(f.c); }
   return glowSpr(f.c);
 }
 function fx3One(f) {
   if (f.t < 0) return; var p = f.t / f.d, s = lerp(f.s0, f.s1, 1 - (1 - p) * (1 - p)), im = fx3Img(f), al = f.al * (f.k === 'smoke' || f.k === 'scorch' ? (p < .15 ? p / .15 : 1 - (p - .15) / .85) : f.k === 'shock' ? (1 - p) * (1 - p * .4) : 1 - p * p);
-  if (al <= .01 || f.x + s < camX || f.x - s > camX + VW || f.y + s < camY || f.y - s > camY + VH) return;
+  if (al <= .01 || f.x + s < camX || f.x - s > camX + VW || f.k !== 'pillar' && (f.y + s < camY || f.y - s > camY + VH)) return;
   ctx.globalAlpha = min(1, al);
+  if (f.k === 'pillar') { ctx.drawImage(im, f.x - s, camY - 10, s * 2, f.y - camY + 12); return; }
   if (f.k === 'cut') { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.a); var h = s * .16 * (1 - p * .8) + .6; ctx.drawImage(im, -s, -h, s * 2, h * 2); ctx.restore(); return; }
   if (f.k === 'spray') { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.a); ctx.drawImage(im, -s * .08, -s, s * 2, s * 2); ctx.restore(); return; }
   if (f.a) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.a); ctx.drawImage(im, -s, -s * f.fl, s * 2, s * 2 * f.fl); ctx.restore(); }
   else ctx.drawImage(im, f.x - s, f.y - s * f.fl, s * 2, s * 2 * f.fl);
 }
 function fx3Step(dt) {
-  r3HitN = 0; var i, f, c, b;
+  fx17Step(dt); r3HitN = 0; var i, f, c, b;
   for (i = FX3.length - 1; i >= 0; i--) { f = FX3[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.a += f.vr * dt; if (f.t >= f.d) { FX3[i] = FX3[FX3.length - 1]; FX3.pop(); } }
   for (i = corpses3.length - 1; i >= 0; i--) {
     c = corpses3[i]; c.t += dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.vz -= 520 * dt; c.rot += c.vr * dt;
@@ -10683,8 +10699,8 @@ function fx3Step(dt) {
   if (r3Sh.t > 0) r3Sh.t = max(0, r3Sh.t - r3Dt);
 }
 function fx3Ground() { for (var i = 0; i < FX3.length; i++) if (FX3[i].g) { if (!FX3[i].n) ctx.globalCompositeOperation = 'lighter'; fx3One(FX3[i]); ctx.globalCompositeOperation = 'source-over'; } ctx.globalAlpha = 1; }
-function fx3Dark() { ctx.imageSmoothingEnabled = true; for (var i = 0; i < FX3.length; i++) if (!FX3[i].g && FX3[i].n) fx3One(FX3[i]); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false; }
-function fx3Light() { for (var i = 0; i < FX3.length; i++) if (!FX3[i].g && !FX3[i].n) fx3One(FX3[i]); ctx.globalAlpha = 1; }
+function fx3Dark() { ctx.imageSmoothingEnabled = true; rift3Dark(); for (var i = 0; i < FX3.length; i++) if (!FX3[i].g && FX3[i].n) fx3One(FX3[i]); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false; }
+function fx3Light() { rift3Light(); for (var i = 0; i < FX3.length; i++) if (!FX3[i].g && !FX3[i].n) fx3One(FX3[i]); ctx.globalAlpha = 1; }
 function r3Shake(m, d) { if (m >= r3Sh.m * (r3Sh.d ? r3Sh.t / r3Sh.d : 0)) { r3Sh.m = m; r3Sh.d = r3Sh.t = d; } }
 /* Trümmer: kleine Boden-/Metallsplitter */
 var DEBC = ['#2b2e44', '#3c4060', '#1c1e2e'];
@@ -10718,7 +10734,12 @@ function corpses3Draw(ground) {
 /* ---- Treffer und Tode ---- */
 function r3Hit(e, dmg, crit, a, heavy) {
   var gap = e.boss ? .16 : .3; if (!e.h3 || realT - e.h3 > gap) { e.h3 = realT; e.ha3 = a || 0; }
-  if (++r3HitN > (crit ? 16 : 10) * max(.4, QG)) return;
+  var small = !e.boss && !e.big && !e.elite && e.type !== 'mech';
+  if (++r3HitN > (small ? (crit ? 7 : 4) : crit ? 16 : 10) * max(.4, QG)) return;
+  if (small) { // Runde 17 (Playtest): kleine Gegner nur noch mit feinem Schnitt statt vollem Funkenregen
+    if (!heavy) { if (rnd() < .35) fx3('spike', e.x, e.y - 4, rnd() * TAU, 3, 6, .08, e.col, .55); return; }
+    var a1 = (a == null ? rnd() * TAU : a); fx3('cut', e.x, e.y - 4, a1 + PI / 2 + rr(-.4, .4), crit ? 13 : 8, crit ? 18 : 11, .1, crit ? 'ye' : 'wh', crit ? .85 : .5); if (crit) fx3('spray', e.x, e.y - 4, a1, 7, 14, .13, 'or', .6); return;
+  }
   var c = e.boss ? 'wh' : heavy ? (crit ? 'ye' : 'cy') : e.col, y = e.y - (e.boss ? 14 : e.big ? 9 : 4), A = a == null ? rnd() * TAU : a;
   if (heavy) {
     fx3('cut', e.x + rr(-2, 2), y + rr(-2, 2), A + PI / 2 + rr(-.5, .5), crit ? 24 : 15, crit ? 32 : 20, crit ? .16 : .12, c, .95);
@@ -10737,7 +10758,7 @@ function r3Kill(e, a) {
   }
   if (r3HitN > 18) return;
   if (big) { r3Boom(e.x, e.y, e.r * 2.6, e.col, false); r3Shock(e.x, e.y, e.r * 4, e.col, .34); debris3Add(e.x, e.y, 14, 170, c); }
-  else { fx3('spike', e.x, e.y - 4, rnd() * TAU, 8, 17, .14, e.col, .9); if (CORPK[e.type] || rnd() < .4) debris3Add(e.x, e.y, 3, 110, c); }
+  else if (r3HitN < 9) { fx3('spike', e.x, e.y - 4, rnd() * TAU, 5, 11, .11, e.col, .6); if (CORPK[e.type] || rnd() < .2) debris3Add(e.x, e.y, 2, 100, c); }
 }
 function r3BossDown(e) {
   var i, c = e.col; r3Shake(4.2, .5);
@@ -10759,6 +10780,7 @@ function drawSlash3(s) {
   if (s.t < 0) return;
   var p = min(1, s.t / s.d), out = s.t > s.d ? min(1, (s.t - s.d) / .1) : 0, e = 1 - (1 - p) * (1 - p) * (1 - p), a0 = s.a - s.dir * s.arc / 2, sw = s.arc * e, lead = a0 + s.dir * (sw + out * .22);
   var si = s.arc < 1.6 ? 0 : s.arc < 2.5 ? 1 : s.arc < 4 ? 2 : 3, x = P.x + (s.ox || 0), y = P.y + 1 + (s.oy || 0), R = s.r * (1.06 + .07 * out) * 128 / 118, al = (1 - out) * min(1, .35 + sw / (SL3[si] * .8));
+  if (!s.f17 && p > .35) { s.f17 = 1; slash3Fx(s, x, y); }
   if (al <= .02) return;
   ctx.save(); ctx.translate(x, y); ctx.rotate(lead); if (s.dir < 0) ctx.scale(1, -1);
   if (s.dk || s.kb) { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al * .8; ctx.drawImage(txSlash(s.c, si, true), -R * .96, -R * .96, R * 1.92, R * 1.92); ctx.globalCompositeOperation = 'lighter'; }
@@ -10814,15 +10836,15 @@ function drawStrikes3(cy) {
   }
   ctx.globalAlpha = 1;
 }
-function drawCuts3() {
+function drawCuts3() { // Schneisen über den ganzen Bildschirm: breite Lichtbahn, dunkler Kern, Begleitlinien
   if (!cuts.length) return; if (!ult) { cuts.length = 0; return; }
-  var f = 1, T = ultTimes(); if (ult.boom) f = max(0, 1 - (ult.t - T.tBoom) / .35); if (f <= 0) return;
-  var tr = ult.tier | 0, U = ult.o.pal, i;
+  if (ult.boom) return; // beim Einschlag übernehmen die aufreißenden Risse (ultBoomFx)
+  var tr = ult.tier | 0, U = ult.o.pal, i, st = ult.o.step;
   for (i = 0; i < cuts.length; i++) {
-    var c = cuts[i], ag = realT - c.t, k = min(1, ag / .05), ex = lerp(c.ax, c.bx, k), ey = lerp(c.ay, c.by, k), fr = ult.boom ? f : max(.55, 1 - ag * .8), w = (11 + tr * 4) * (ag < .1 ? 1.7 - ag * 7 : 1);
-    var dx = ex - c.ax, dy = ey - c.ay, ov = .16; r3Line(c.ax - dx * ov, c.ay - dy * ov, ex + dx * ov, ey + dy * ov, w, i % 2 ? U.c2 : U.c1 === 'wh' ? U.cA : U.c1, fr);
-    if (tr) { var dl = sqrt(dx * dx + dy * dy) || 1, nx = -dy / dl * 6, ny = dx / dl * 6; r3Line(c.ax + nx, c.ay + ny, ex + nx, ey + ny, 4, tr === 2 ? U.cA : U.c2, fr * .8); r3Line(c.ax - nx, c.ay - ny, ex - nx, ey - ny, 4, tr === 2 ? 'wh' : U.c1, fr * .8); }
-    if (!c.f3) { c.f3 = 1; fx3('spike', c.bx, c.by, rnd() * TAU, 14, 34, .18, 'wh', 1, { must: 1 }); }
+    var c = cuts[i], cur = i === cuts.length - 1 && !ult.back, k = cur ? clamp((ult.t - ult.o.tin) / st - i, 0, 1) : 1, ex = lerp(c.ax, c.bx, k), ey = lerp(c.ay, c.by, k), ag = realT - c.t, w = (30 + tr * 8) * max(.32, 1 - ag * 2.2), cc = i % 2 ? U.c2 : U.c1 === 'wh' ? U.cA : U.c1, dx = c.bx - c.ax, dy = c.by - c.ay, dl = sqrt(dx * dx + dy * dy) || 1, nx = -dy / dl, ny = dx / dl, m;
+    r3Line(c.ax, c.ay, ex, ey, w, cc, .9); r3Line(c.ax, c.ay, ex, ey, w * .36, 'wh', 1);
+    for (m = -1; m <= 1; m += 2) r3Line(c.ax + nx * m * (9 + tr * 3), c.ay + ny * m * (9 + tr * 3), ex + nx * m * (9 + tr * 3), ey + ny * m * (9 + tr * 3), 3.4, i % 2 ? U.cA : U.c2, .75 * max(.35, 1 - ag * 1.6));
+    if (cur) { var z = 40 + tr * 8; ctx.globalAlpha = 1; ctx.drawImage(txSpike(cc), ex - z, ey - z, z * 2, z * 2); glowW(cc, ex, ey, 80, .7); }
   }
   ctx.globalAlpha = 1;
 }
@@ -10846,6 +10868,187 @@ function r3Ult(x, y, R, col, tr) { // Ulti-Einschlag: Druckwellen, Strahlen, Tr�
   var i, n = MOB ? 6 : 12; for (i = 0; i < n; i++) { var a = i / n * TAU + rr(-.1, .1); fx3('spray', x + cos(a) * 26, y + sin(a) * 26, a, 30, R * .38, .34, i % 2 ? col : 'wh', .9, { must: 1 }); }
   for (i = 0; i < 6; i++) { a = rnd() * TAU; fx3('smoke', x + cos(a) * R * .2, y + sin(a) * R * .16, a, 20, 70, rr(.8, 1.3), 'wh', .75, { n: 1, v: i % 3, vx: cos(a) * 60, vy: sin(a) * 40, vr: .4 }); }
   fx3('scorch', x, y + 4, 0, R * .36, R * .38, 5, 'wh', .95, { g: 1, n: 1, flat: .75, must: 1 }); debris3Add(x, y, 60, 330, cstr(col, 1));
+}
+/* ======================= Runde 17: Attacken in Kinobreite (Risse, Nachbilder, Fokus, Fähigkeits-Ansagen) ======================= */
+/* ---- weitere Texturen ---- */
+function txVortex(c, dk) { // Wirbel von oben: viele Windbahnen, außen am dichtesten
+  return tx3('vor' + c + (dk ? 'd' : ''), 256, 256, function (g) {
+    var C = COL[c] || COL.wh, i, j; g.translate(128, 128); if (!dk) g.globalCompositeOperation = 'lighter'; SEEDR = 412; g.lineCap = 'round';
+    if (dk) { var q = g.createRadialGradient(0, 0, 20, 0, 0, 126); q.addColorStop(0, 'rgba(6,2,16,.75)'); q.addColorStop(.7, 'rgba(10,4,24,.6)'); q.addColorStop(1, 'rgba(10,4,24,0)'); g.fillStyle = q; g.fillRect(-128, -128, 256, 256); }
+    for (i = 0; i < (dk ? 40 : 84); i++) {
+      var r = 122 - Math.pow(sr(), 1.6) * 92, a = sr() * TAU, L = .7 + sr() * 2.4, w = .8 + sr() * (dk ? 7 : 3.4), wh = sr() < .3, m = 9;
+      g.strokeStyle = dk ? 'rgba(20,10,44,1)' : wh ? '#ffffff' : rgba(mixC(C, [255, 255, 255], .12), 1); g.lineWidth = w;
+      for (j = 0; j < m; j++) { g.globalAlpha = (j + 1) / m * (dk ? .5 : wh ? .42 : .4); g.beginPath(); g.arc(0, 0, r - j * .5, a + L * j / m, a + L * (j + 1) / m + .01); g.stroke(); }
+    }
+  });
+}
+function txRunes(c) { // Bannkreis: Doppelringe, Teilstriche, Glyphen, verschränkte Dreiecke
+  return tx3('run' + c, 320, 320, function (g) {
+    var C = COL[c] || COL.wh, i, k = rgba(mixC(C, [255, 255, 255], .2), 1); g.translate(160, 160); g.globalCompositeOperation = 'lighter'; SEEDR = 73;
+    g.strokeStyle = k; g.shadowColor = rgba(C, 1); g.shadowBlur = 8;
+    [[154, 3], [146, 1], [118, 1.5], [112, 3], [66, 1.5]].forEach(function (q) { g.lineWidth = q[1]; g.beginPath(); g.arc(0, 0, q[0], 0, TAU); g.stroke(); });
+    for (i = 0; i < 72; i++) { g.save(); g.rotate(i / 72 * TAU); g.lineWidth = i % 6 ? 1 : 2.5; g.beginPath(); g.moveTo(146, 0); g.lineTo(i % 6 ? 141 : 136, 0); g.stroke(); g.restore(); }
+    for (i = 0; i < 18; i++) { // Glyphen aus Strichen
+      g.save(); g.rotate(i / 18 * TAU); g.translate(127, 0); g.lineWidth = 2; g.beginPath(); for (var j = 0; j < 4; j++) { var x = -6 + sr() * 12, y = -7 + sr() * 14; if (j) g.lineTo(x, j % 2 ? y : 0); else g.moveTo(x, y); } g.stroke(); if (i % 3 === 0) { g.beginPath(); g.arc(0, 0, 3, 0, TAU); g.stroke(); } g.restore();
+    }
+    g.lineWidth = 2; for (i = 0; i < 2; i++) { g.beginPath(); for (j = 0; j < 4; j++) { var a = i * PI / 4 + j * PI / 2; g[j ? 'lineTo' : 'moveTo'](cos(a) * 110, sin(a) * 110); } g.closePath(); g.stroke(); }
+  });
+}
+function txRingFire(c) { // Feuerring: Flammenzungen schlagen entgegen der Drehung nach außen
+  return tx3('rfi' + c, 320, 320, function (g) {
+    var C = COL[c] || COL.wh, i; g.translate(160, 160); g.globalCompositeOperation = 'lighter'; SEEDR = 151;
+    var q = g.createRadialGradient(0, 0, 78, 0, 0, 158); q.addColorStop(0, rgba(C, 0)); q.addColorStop(.42, rgba(C, .4)); q.addColorStop(.56, rgba(mixC(C, [255, 255, 255], .6), .8)); q.addColorStop(.66, rgba(C, .42)); q.addColorStop(1, rgba(C, 0)); g.fillStyle = q; g.fillRect(-160, -160, 320, 320);
+    for (i = 0; i < 96; i++) { var a = i / 96 * TAU + sr() * .1, r = 112 + sr() * 12, L = 12 + sr() * 38, s = .22 + sr() * .3, w = 3 + sr() * 8; g.save(); g.rotate(a); g.globalAlpha = .16 + sr() * .4; g.fillStyle = sr() < .25 ? '#ffffff' : rgba(mixC(C, [255, 255, 255], sr() * .4), 1); g.beginPath(); g.moveTo(r - 10, -w); g.quadraticCurveTo(r + L * .5, -w * .2, (r + L) * cos(-s), (r + L) * sin(-s)); g.quadraticCurveTo(r + L * .3, w * .6, r - 10, w); g.closePath(); g.fill(); g.restore(); }
+    g.globalAlpha = 1; g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 118, 0, TAU); g.stroke();
+  });
+}
+function txGash(c, si) { // Schnittspur im Boden: dunkle, gezackte Furche mit Glutkante (Bogenmitte bei Winkel 0)
+  return tx3('gas' + c + si, 256, 256, function (g) {
+    var C = COL[c] || COL.wh, sp = [1.5, 2.3, 3.2, TAU][si], n = 46, i, R = 116; g.translate(128, 128); SEEDR = 207 + si; g.lineCap = 'round';
+    function run(w, col, al, j) { g.strokeStyle = col; for (i = 0; i < n; i++) { var k = si === 3 ? 1 : sin(PI * (i + .5) / n), r = R + (r3Hash(i, si, 5) - .5) * 5, r2 = R + (r3Hash(i + 1, si, 5) - .5) * 5, a = -sp / 2 + sp * i / n, b = -sp / 2 + sp * (i + 1) / n; g.globalAlpha = al * k; g.lineWidth = w * k * (.6 + .7 * r3Hash(i, si, 6)) + .3; g.beginPath(); g.moveTo(cos(a) * r, sin(a) * r); g.lineTo(cos(b) * r2, sin(b) * r2); g.stroke(); } }
+    run(9, 'rgba(4,2,10,1)', .8); run(4.4, rgba(C, 1), .85); run(1.6, '#ffffff', .8);
+    for (i = 0; i < 14; i++) { var a = (sr() - .5) * sp * .9; g.globalAlpha = .7; g.strokeStyle = '#05030c'; g.lineWidth = 1 + sr() * 1.5; g.beginPath(); g.moveTo(cos(a) * R, sin(a) * R); g.lineTo(cos(a + .05) * (R - 8 - sr() * 14), sin(a + .05) * (R - 8 - sr() * 14)); g.stroke(); }
+  });
+}
+/* ---- Risse im Raum: schwarzer Spalt mit gleißenden Kanten, reißt auf und schließt sich ---- */
+var RIFT = [];
+function r3Rift(ax, ay, bx, by, w, c, c2, d, dl) { if (RIFT.length > 40) RIFT.shift(); RIFT.push({ ax: ax, ay: ay, bx: bx, by: by, w: w, c: c, c2: c2 || c, d: d, t: -(dl || 0) }); }
+function riftShape(R, o) { // → Öffnung 0..1 und Wachstum
+  var p = R.t / R.d; o[0] = min(1, R.t / .05); o[1] = p < .16 ? .25 : p < .42 ? .25 + .75 * easeOut((p - .16) / .26) : Math.pow(1 - (p - .42) / .58, 1.7); return o;
+}
+var RFO = [0, 0];
+function rift3Dark() {
+  for (var i = 0; i < RIFT.length; i++) { var R = RIFT[i]; if (R.t < 0) continue; riftShape(R, RFO); var ex = lerp(R.ax, R.bx, RFO[0]), ey = lerp(R.ay, R.by, RFO[0]), dx = ex - R.ax, dy = ey - R.ay, l = sqrt(dx * dx + dy * dy) || 1, h = R.w * RFO[1], nx = -dy / l * h, ny = dx / l * h, mx = (R.ax + ex) / 2, my = (R.ay + ey) / 2;
+    ctx.globalAlpha = .92; ctx.fillStyle = '#05020e'; ctx.beginPath(); ctx.moveTo(R.ax, R.ay); ctx.quadraticCurveTo(mx + nx, my + ny, ex, ey); ctx.quadraticCurveTo(mx - nx, my - ny, R.ax, R.ay); ctx.fill(); }
+  ctx.globalAlpha = 1;
+}
+function rift3Light() {
+  for (var i = 0; i < RIFT.length; i++) {
+    var R = RIFT[i]; if (R.t < 0) continue; riftShape(R, RFO); var ex = lerp(R.ax, R.bx, RFO[0]), ey = lerp(R.ay, R.by, RFO[0]), dx = ex - R.ax, dy = ey - R.ay, l = sqrt(dx * dx + dy * dy) || 1, h = R.w * RFO[1], nx = -dy / l * h, ny = dx / l * h, mx = (R.ax + ex) / 2, my = (R.ay + ey) / 2, al = min(1, RFO[1] * 2.2);
+    r3Line(R.ax, R.ay, ex, ey, h * 2.1 + 3, R.c, al * .55);
+    ctx.lineCap = 'round';
+    for (var s = -1; s <= 1; s += 2) { ctx.beginPath(); ctx.moveTo(R.ax, R.ay); ctx.quadraticCurveTo(mx + nx * s, my + ny * s, ex, ey); ctx.globalAlpha = al * .9; ctx.strokeStyle = cstr(s < 0 ? R.c : R.c2, 1); ctx.lineWidth = 2.4; ctx.stroke(); ctx.globalAlpha = al; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = .9; ctx.stroke(); }
+    if (R.t < .1) { var z = 18 + R.w; ctx.globalAlpha = 1 - R.t / .1; ctx.drawImage(txSpike(R.c), ex - z, ey - z, z * 2, z * 2); }
+  }
+  ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
+}
+/* ---- Nachbilder: Standbilder des Helden in Farbe ---- */
+var AFT3 = [], SNAPS = [], SNi = 0;
+function r3After(x, y, d, al, c, dl, k) {
+  if (!R3 || !r3H || !r3H.rect || W.L3.err) return; var cap = MOB ? 14 : 26; if (AFT3.length >= cap) AFT3.shift();
+  var o = SNAPS[SNi] || (SNAPS[SNi] = { c: mk(4, 4) }); SNi = (SNi + 1) % cap; if (!W.L3.snap(r3H, o)) return;
+  if (c) { var g = o.c.getContext('2d'); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = .62; g.fillStyle = cstr(c, 1); g.fillRect(0, 0, o.c.width, o.c.height); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+  AFT3.push({ o: o, x: x, y: y, sc: r3H.sc3 * (k || 1), d: d, al: al, t: -(dl || 0) });
+}
+function after3Draw() {
+  if (!AFT3.length) return; ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true;
+  for (var i = 0; i < AFT3.length; i++) { var A = AFT3[i]; if (A.t < 0) continue; var f = 1 - A.t / A.d; ctx.globalAlpha = A.al * f; W.L3.putSnap(ctx, A.o, A.x, A.y + 7, A.sc); }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
+/* ---- Fokus: Umgebung wird kurz dunkler, damit Fähigkeiten herausstechen · Ansage mit Stufe und Name ---- */
+var r3Fc = { t: 9, d: 1, k: 0 }, r3Cl = null;
+function r3Focus(k, d) { r3Fc.t = 0; r3Fc.d = d; r3Fc.k = k; }
+function r3FocusA() { var p = r3Fc.t / r3Fc.d; return p >= 1 ? 0 : r3Fc.k * (p < .12 ? p / .12 : 1 - Math.pow((p - .12) / .88, 2)); }
+function r3FocusDraw() { var a = r3FocusA(); if (a < .01) return; ctx.globalAlpha = a; ctx.fillStyle = '#04010f'; ctx.fillRect(camX - 4, camY - 4, VW + 8, VH + 8); ctx.globalAlpha = 1; }
+function r3Call(num, name, c) { r3Cl = { t: 0, d: .95, n: num, s: name, c: c }; }
+function r3CallDraw() {
+  var C = r3Cl; if (!C || G.dead || fin) return; if (C.t >= C.d) { r3Cl = null; return; }
+  var p = C.t / C.d, k = C.t < .09 ? 2.1 - 1.1 * C.t / .09 : 1 + .04 * p, al = p > .72 ? 1 - (p - .72) / .28 : 1, y = P.y - 50 - 5 * p, fs = MOB ? 11 : 12.5, col = cstr(C.c, 1);
+  ctx.save(); ctx.translate(P.x, y); ctx.transform(1, 0, -.2, 1, 0, 0); ctx.scale(k, k); ctx.globalAlpha = al; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.font = fh(fs); var w = ctx.measureText(C.s).width; ctx.font = fh(fs * 2.1); var wn = C.n ? ctx.measureText(C.n).width + 5 : 0, x0 = -(w + wn) / 2;
+  var g = ctx.createLinearGradient(x0 - 22, 0, x0 + w + wn + 22, 0); g.addColorStop(0, 'rgba(6,2,20,0)'); g.addColorStop(.18, 'rgba(6,2,20,.82)'); g.addColorStop(.82, 'rgba(6,2,20,.82)'); g.addColorStop(1, 'rgba(6,2,20,0)'); ctx.fillStyle = g; ctx.fillRect(x0 - 22, -fs * .78, w + wn + 44, fs * 1.56);
+  ctx.fillStyle = col; ctx.fillRect(x0 - 8, fs * .8, (w + wn + 16) * min(1, C.t / .16), 1.2); ctx.fillRect(x0 + w + wn + 8 - (w + wn + 16) * min(1, C.t / .16), -fs * .8 - 1.2, (w + wn + 16) * min(1, C.t / .16), 1.2);
+  ctx.textAlign = 'left'; if (C.n) { ctx.strokeStyle = '#05020e'; ctx.lineWidth = 4; ctx.strokeText(C.n, x0, 0); ctx.fillStyle = col; ctx.fillText(C.n, x0, 0); }
+  ctx.font = fh(fs); ctx.lineWidth = 2.6; ctx.strokeText(C.s, x0 + wn, .4); ctx.fillStyle = '#ffffff'; ctx.fillText(C.s, x0 + wn, .4);
+  ctx.restore(); ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+}
+function fx17Step(dt) {
+  var i; r3Fc.t += dt; if (r3Cl) r3Cl.t += r3Dt;
+  for (i = RIFT.length - 1; i >= 0; i--) { RIFT[i].t += dt; if (RIFT[i].t >= RIFT[i].d) RIFT.splice(i, 1); }
+  for (i = AFT3.length - 1; i >= 0; i--) { AFT3[i].t += dt; if (AFT3[i].t >= AFT3[i].d) AFT3.splice(i, 1); }
+}
+function r3Pillar(x, y, w, c, d, dl) { fx3('pillar', x, y, 0, w, w * .1, d, c, 1, { must: 1, dl: dl || 0 }); }
+function r3CrackLine(ax, ay, bx, by, w, c, d) { // Bodenriss entlang einer Linie
+  var p = [ax, ay], n = max(4, round(sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) / 14)), i, a = atan2(by - ay, bx - ax); for (i = 1; i < n; i++) { var o = rr(-4, 4); p.push(lerp(ax, bx, i / n) - sin(a) * o, lerp(ay, by, i / n) + cos(a) * o); } p.push(bx, by); cracks.push({ p: p, w: w, c: c, t: 0, d: d }); if (cracks.length > 80) cracks.shift();
+}
+
+/* ---- Apu Q · Sturmklinge: I Blitzschnitt (Cyan) · II Vollmond (Magenta) · III Neonsturm (Gold) ---- */
+var ST3N = ['BLITZSCHNITT', 'VOLLMOND', 'NEONSTURM'], ST3C = ['cy', 'mg', 'ye'], ST3R = ['I', 'II', 'III'];
+function st3Cast(i) { r3Focus([.5, .55, .62][i], [.5, .6, 1.5][i]); r3Call(ST3R[i], ST3N[i], ST3C[i]); var c = ST3C[i]; fx3('ringfire', P.x, P.y + 3, 0, 34, 8, .16, c, .9, { must: 1 }); fx3('spike', P.x, P.y - 8, .4, 14, 34, .16, c, 1, { must: 1 }); }
+function st3Cut(c) { // I: Riss quer durchs Bild, Funken zu beiden Seiten, Bodenspalt
+  var ca = cos(c.a), sa = sin(c.a), i, L = c.L; r3Rift(c.x0 - ca * 34, c.y0 - sa * 34 - 6, c.x1 + ca * 46, c.y1 + sa * 46 - 6, 15, 'cy', 'bl', .55); r3CrackLine(c.x0, c.y0 + 5, c.x1 + ca * 20, c.y1 + sa * 20 + 5, 3, '#00f0ff', 1.7);
+  for (i = 0; i < 9; i++) { var q = (i + .5) / 9, x = lerp(c.x0, c.x1, q), y = lerp(c.y0, c.y1, q) - 6, s = i % 2 ? 1 : -1; fx3('cut', x, y, c.a + s * rr(.7, 1.25), 14, rr(26, 44), .2, i % 3 ? 'cy' : 'wh', 1, { must: 1, dl: .03 + q * .13 }); fx3('spray', x, y, c.a + s * PI / 2, 10, 26, .24, 'cy', .8, { dl: .05 + q * .12 }); }
+  r3Shock(c.x1, c.y1, 58, 'cy', .34); fx3('spike', c.x1, c.y1 - 6, c.a, 18, 56, .2, 'wh', 1, { must: 1 }); fx3('moon', c.x1 + ca * 14, c.y1 + sa * 14 - 6, c.a, 16, 34, .26, 'cy', .95, { must: 1, vx: ca * 260, vy: sa * 260 }); debris3Add(c.x1, c.y1, 10, 170, '#00f0ff');
+}
+function st3Ring(c) { // II: Apu schlägt aus acht Richtungen zugleich, Mondring dehnt sich aus
+  var i, R = c.R, n = 8; for (i = 0; i < n; i++) { var a = i / n * TAU + c.a, dl = i * .016; r3After(P.x + cos(a) * R * .62, P.y + sin(a) * R * .62, .34, .85, i % 2 ? 'mg' : 'vi', dl); fx3('spray', P.x + cos(a) * R * .8, P.y + sin(a) * R * .8 - 4, a, 20, 46, .4, i % 2 ? 'mg' : 'wh', .95, { must: 1, dl: .06 + dl }); r3CrackLine(P.x + cos(a) * R * .3, P.y + sin(a) * R * .3 + 4, P.x + cos(a + .1) * R, P.y + sin(a + .1) * R + 4, 2.2, '#ff2bd6', 1.5); }
+  fx3('ringfire', P.x, P.y, 0, R * .5, R * 1.55, .42, 'mg', 1, { must: 1, vr: 9 }); fx3('ringfire', P.x, P.y, 1, R * .3, R * 1.15, .5, 'vi', .8, { must: 1, vr: -7, dl: .05 }); r3Shock(P.x, P.y, R * 1.7, 'mg', .46); r3Shock(P.x, P.y, R * 1.1, 'wh', .3);
+  fx3('gash', P.x, P.y + 4, rnd() * TAU, R * 1.06, R * 1.08, 1.5, 'mg', .9, { g: 1, v: 3, must: 1, n: 1 }); fx3('runes', P.x, P.y + 4, 0, R * .7, R * 1.12, .7, 'mg', .7, { g: 1, must: 1, vr: 2.4 }); debris3Add(P.x, P.y, 14, 190, '#ff2bd6');
+}
+function tor3Dark(T) { // III: dunkler Rüssel im normalen Pass
+  var g = T.t < .18 ? T.t / .18 : 1, fo = T.t > T.d ? max(0, 1 - (T.t - T.d) / .35) : 1, f = g * fo; if (f <= .02) return; var n = QG < .6 ? 8 : 15; ctx.imageSmoothingEnabled = true;
+  ctx.globalAlpha = .7 * f; ctx.fillStyle = '#04010c'; ctx.beginPath(); ctx.ellipse(T.x, T.y + 4, T.R * 1.25, T.R * .5, 0, 0, TAU); ctx.fill();
+  for (var k = 0; k < n; k++) tor3Lay(T, k / (n - 1), k, true, f, g, 'pu');
+  ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1;
+}
+function tor3Lay(T, q, k, dk, al, g, c) {
+  var H = T.R * 4.1 * g, end = T.end ? 1 + (T.t - T.d) * 3 : 1, rx = T.R * (.36 + .95 * Math.pow(q, 1.35)) * end, t = realT, off = sin(t * 5.5 + q * 3.4 + T.seed) * T.R * .3 * q, x = T.x + off - cos(T.a) * q * 9, y = T.y - q * H;
+  ctx.save(); ctx.translate(x, y); ctx.scale(1, .36); ctx.rotate(t * (13 - q * 5) + k * 1.9); ctx.globalAlpha = al; ctx.drawImage(txVortex(c, dk), -rx, -rx, rx * 2, rx * 2); ctx.restore();
+}
+function tor3Light(T) {
+  var g = T.t < .18 ? T.t / .18 : 1, fo = T.t > T.d ? max(0, 1 - (T.t - T.d) / .35) : 1, f = g * fo; if (f <= .02) return;
+  var n = QG < .6 ? 10 : 19, k, q, t = realT, R = T.R, H = R * 4.1 * g;
+  ctx.save(); ctx.translate(T.x, T.y + 4); ctx.scale(1, .5); ctx.rotate(-t * 2.2); ctx.globalAlpha = .5 * f; ctx.drawImage(txRunes('ye'), -R * 1.75, -R * 1.75, R * 3.5, R * 3.5); ctx.restore();
+  glowW('or', T.x, T.y - H * .25, R * 2.1, .38 * f); glowW('ye', T.x, T.y, R * 1.3, .4 * f);
+  for (k = 0; k < n; k++) { q = k / (n - 1); tor3Lay(T, q, k, false, (1 - .3 * q) * f, g, k % 5 === 1 ? 'vi' : k % 5 === 3 ? 'wh' : k % 2 ? 'ye' : 'or'); }
+  for (k = 0; k < 8; k++) { // Klingen kreisen im Sturm
+    q = (k * .125 + t * .42) % 1; var an = t * 9 + k * TAU / 8, r2 = R * (.45 + 1.1 * q), bx = T.x + cos(an) * r2 + sin(t * 5.5 + q * 3.4 + T.seed) * R * .3 * q, by = T.y - q * H + sin(an) * r2 * .36, tx = -sin(an) * 15, ty = cos(an) * 5.4; r3Line(bx - tx, by - ty, bx + tx, by + ty, 3.6, k % 2 ? 'ye' : 'wh', f * (sin(an) > 0 ? 1 : .55));
+  }
+  if (!T.end) { if (!(T.lt3 > t - .11)) { T.lt3 = t; var a = rnd() * TAU, rx = R * rr(1.1, 1.9), p = [T.x + rr(-6, 6), T.y - H * rr(.6, .95)], m; for (m = 1; m < 5; m++) p.push(lerp(p[0], T.x + cos(a) * rx, m / 5) + rr(-7, 7), lerp(p[1], T.y + sin(a) * rx * .6, m / 5) + rr(-5, 5)); p.push(T.x + cos(a) * rx, T.y + sin(a) * rx * .6); bolts.push({ p: p, l: .12, m: .12, c: 'ye', w: 3 }); fx3('smoke', T.x + rr(-R, R) * .7, T.y + 4, rnd() * TAU, 8, 26, .5, 'wh', .55, { n: 1, v: floor(rnd() * 3), vx: rr(-60, 60), vy: -20 }); if (rnd() < .7) debris3Add(T.x + rr(-R, R) * .6, T.y, 1, 120, null); } }
+  ctx.globalAlpha = 1;
+}
+function st3End(T, R2) { r3Pillar(T.x, T.y, R2 * .9, 'ye', .5); r3Pillar(T.x, T.y, R2 * .45, 'wh', .32); r3Boom(T.x, T.y - 6, R2 * .7, 'ye', true); r3Shock(T.x, T.y, R2 * 1.8, 'ye', .5); r3Shock(T.x, T.y, R2 * 1.2, 'or', .6, .07); fx3('ringfire', T.x, T.y, 0, R2 * .4, R2 * 1.5, .45, 'or', 1, { must: 1, vr: 8 }); groundCrack(T.x, T.y, R2 * 1.05, 11, '#ffd21f'); r3Shake(2, .25); debris3Add(T.x, T.y, 26, 280, '#ffd21f'); }
+function st3Ready(stg, win) { // Bereitschaft der nächsten Stufe: farbiger Bannkreis mit Restzeit + römische Ziffer
+  var c = ST3C[stg], x = P.x, y = P.y + 5, R = 19 + sin(realT * 9), t = realT; ctx.save(); ctx.translate(x, y); ctx.scale(1, .64); ctx.rotate(t * 1.6 * (stg === 2 ? -1 : 1)); ctx.globalAlpha = .6; ctx.drawImage(txRunes(c), -R * 1.35, -R * 1.35, R * 2.7, R * 2.7); ctx.restore();
+  ctx.globalAlpha = 1; ctx.strokeStyle = cstr(c, 1); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, R * 1.45, R * .93, 0, -PI / 2, -PI / 2 + TAU * clamp(win, 0, 1)); ctx.stroke();
+}
+/* ---- Ulti-Dash: Apu schießt von Bildrand zu Bildrand ---- */
+var UDA = [-.1, .46, -.52, .2, -.98, .84, -.3, 1.3, .03, -.72, .62, -1.35, .33, -.14, 1.02];
+function ultLines(n, tg) { // n Bahnen durch die Gegner, jeweils von Rand zu Rand, abwechselnd hin und zurück
+  var L = [], hw = VW / 2 + 34, hh = VH / 2 + 34, cx = P.x, cy = P.y, pt = VH > VW, i;
+  for (i = 0; i < n; i++) {
+    var e = tg.length ? tg[(i * 7) % tg.length] : null, px = e && abs(e.x - cx) < hw * .7 && abs(e.y - cy) < hh * .7 ? e.x - cx : rr(-.35, .35) * hw, py = e && abs(e.x - cx) < hw * .7 && abs(e.y - cy) < hh * .7 ? e.y - cy : rr(-.45, .45) * hh;
+    var a = UDA[i % UDA.length] + (pt ? PI / 2 : 0) + (i % 2 ? PI : 0), c = cos(a), s = sin(a), tx1 = (hw - px) / c, tx2 = (-hw - px) / c, ty1 = (hh - py) / s, ty2 = (-hh - py) / s, f = min(max(tx1, tx2), max(ty1, ty2)), b = max(min(tx1, tx2), min(ty1, ty2));
+    L.push({ ax: cx + px + c * b, ay: cy + py + s * b, bx: cx + px + c * f, by: cy + py + s * f, a: a });
+  }
+  return L;
+}
+function ultDashFx(c, i, tr, U) { // je Bahn: gleißende Schneise, Tempolinien, Druckwelle am Eintritt
+  var ca = cos(c.a), sa = sin(c.a), k; fx3('spike', c.ax + ca * 30, c.ay + sa * 30, c.a, 40, 90, .16, 'wh', 1, { must: 1 });
+  if (R3) { r3Shake(1.1 + tr * .3, .09); for (k = 0; k < (MOB ? 5 : 9); k++) { var q = rnd(), o = rr(-46, 46); fx3('cut', lerp(c.ax, c.bx, q) - sa * o, lerp(c.ay, c.by, q) + ca * o, c.a, rr(40, 90), rr(90, 170), rr(.14, .26), k % 3 ? (i % 2 ? U.c2 : U.cA) : 'wh', .5, { must: 1, vx: ca * 500, vy: sa * 500 }); } r3CrackLine(c.ax, c.ay + 8, c.bx, c.by + 8, 2.6, cstr(i % 2 ? U.c2 : U.cA, 1), 2.4); }
+}
+function ultBoomFx(tr, U) { // alle Bahnen reißen gleichzeitig auf
+  for (var i = 0; i < cuts.length; i++) { var c = cuts[i], ca = cos(c.a || 0), sa = sin(c.a || 0); r3Rift(c.ax, c.ay, c.bx, c.by, 24 + tr * 7, i % 2 ? U.c2 : U.cA, i % 2 ? U.cA : 'wh', .62, i * .012); for (var k = 0; k < (MOB ? 3 : 6); k++) { var q = .15 + .7 * rnd(), s = rnd() < .5 ? 1 : -1; fx3('spray', lerp(c.ax, c.bx, q), lerp(c.ay, c.by, q), (c.a || 0) + s * PI / 2, 16, rr(44, 84), .36, i % 2 ? U.c2 : U.cA, .9, { must: k < 2, dl: .02 + rnd() * .1 }); } }
+}
+function r3SplitScreen() { // Bild zerspringt für einen Augenblick entlang des letzten Schnitts
+  if (!R3 || !ult || !ult.ln || !ult.boom || lowQ || QG < .55) return; var q = (ult.t - ultTimes().tBoom) / .2; if (q < 0 || q >= 1) return;
+  var a = -.42, d = 13 * DPR * (1 - q) * (1 - q), c = cos(a), s = sin(a), M = CW + CH, i; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  for (i = -1; i <= 1; i += 2) { ctx.save(); ctx.beginPath(); ctx.moveTo(CW / 2 - c * M, CH / 2 - s * M); ctx.lineTo(CW / 2 + c * M, CH / 2 + s * M); ctx.lineTo(CW / 2 + c * M - s * M * i, CH / 2 + s * M + c * M * i); ctx.lineTo(CW / 2 - c * M - s * M * i, CH / 2 - s * M + c * M * i); ctx.closePath(); ctx.clip(); ctx.drawImage(cv, c * d * i, s * d * i); ctx.restore(); }
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - q; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = (7 * (1 - q) + 1) * DPR; ctx.beginPath(); ctx.moveTo(CW / 2 - c * M, CH / 2 - s * M); ctx.lineTo(CW / 2 + c * M, CH / 2 + s * M); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
+/* ---- Hauptwaffe Katana: Klingenglut, Bodenspur, Finisher ---- */
+function drawKat3() {
+  var k = G.kan, H = r3P; if (!H.tip || !katLv() || ult || katTier() === 3) return; var hx = P.x + H.hand[0], hy = H.fy + H.hand[1], tx = P.x + H.tip[0], ty = H.fy + H.tip[1], c = isKuro() ? 'mg' : katTier() === 2 ? 'mo' : 'cy'; if (!k) return; var o = katPose(k);
+  if (o.ph === 1) { var q = o.f, gx = lerp(hx, tx, q), gy = lerp(hy, ty, q), z = 15 * sin(PI * min(1, q * .8 + .2)); ctx.globalAlpha = .95; ctx.drawImage(txSpike('wh'), gx - z, gy - z, z * 2, z * 2); r3Line(hx, hy, tx, ty, 3, c, .7); }
+  else if (o.ph === 2 || o.ph === 3) { var f = o.ph === 3 ? 1 - o.f : 1; r3Line(hx, hy, tx + (tx - hx) * .16, ty + (ty - hy) * .16, 6, k.c || c, f); r3Line(hx, hy, tx + (tx - hx) * .1, ty + (ty - hy) * .1, 2.4, 'wh', f); }
+  ctx.globalAlpha = 1;
+}
+function slash3Fx(s, x, y) { // einmal je Hieb: Furche im Boden, Staub, beim Finisher Mondsplitter und Druckwelle
+  if (QG < .45 || s.hs) return; var si = s.arc < 1.9 ? 0 : s.arc < 2.8 ? 1 : s.arc < 4.5 ? 2 : 3, big = s.big || s.w || s.dk, i, c = s.c === 'wh' ? 'cy' : s.c, R = s.r * 128 / 118;
+  fx3('gash', x, y + 5, s.a, R * .96, R * .97, big ? 1 : .55, c, big ? .85 : .5, { g: 1, v: si, n: 1 });
+  if (!big) return;
+  fx3('ringfire', x, y, s.a, s.r * .7, s.r * 1.22, .24, c, s.w ? .75 : .4, { vr: 8 * s.dir });
+  for (i = 0; i < 3; i++) { var a = s.a + (s.w ? i / 3 * TAU : (i - 1) * s.arc * .3); fx3('smoke', x + cos(a) * s.r * .8, y + sin(a) * s.r * .8 + 5, rnd() * TAU, 7, 20, .5, 'wh', .4, { n: 1, v: i, vx: cos(a) * 50, vy: sin(a) * 50 }); fx3('spray', x + cos(a) * s.r * .72, y + sin(a) * s.r * .72, a, 10, 24, .22, c, .7); }
 }
 /*__R3Z__*/
 function boot() {

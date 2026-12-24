@@ -13,45 +13,101 @@
 
   /* ===================================================== APU ===================================================== */
   var SKIN = {
-    default: { top: 0x20222f, sleeve: 0x2a2d40, pants: 0x2b3458, boots: 0x12131c, glove: 0x1b1c28, coat: 0x1b1d2a, line: CY, line2: MG, scarf: 0xffc81a, hair: 0x35234e, logo: true },
-    pilot: { top: 0x1c2f6a, sleeve: 0x223a80, pants: 0x18224a, boots: 0x101018, glove: 0xf0f2fa, coat: 0x182654, line: YE, line2: YE, scarf: 0xf4f6ff, hair: 0x2a1c3c, hat: true, logo: true },
-    knight: { top: 0x9aa6cc, sleeve: 0x8792b8, pants: 0x4a5378, boots: 0x8c98bc, glove: 0x8c98bc, coat: 0x5a1f86, line: CY, line2: MG, scarf: 0x8a2be0, hair: 0x35234e, helm: true, metal: .85 },
-    tattoo: { top: 0xdba27c, sleeve: 0xdba27c, pants: 0x2b3458, boots: 0x12131c, glove: 0xdba27c, coat: 0, line: CY, line2: MG, scarf: 0, hair: 0x35234e, tattoo: true }
+    default: { top: 0x20222f, sleeve: 0x2a2d40, pants: 0x2b3458, boots: 0x15161f, glove: 0x1b1c28, coat: 0x1b1d2a, trim: 0x474d6e, line: CY, line2: MG, scarf: 0xffc81a, hair: 0x35234e, hair2: 0x6a48a0, logo: true },
+    pilot: { top: 0x1c2f6a, sleeve: 0x223a80, pants: 0x18224a, boots: 0x101018, glove: 0xf0f2fa, coat: 0x182654, trim: 0x2e4aa0, line: YE, line2: YE, scarf: 0xf4f6ff, hair: 0x2a1c3c, hair2: 0x4a3568, hat: true, logo: true },
+    knight: { top: 0x5a668e, sleeve: 0x3c4568, pants: 0x3a4260, boots: 0x5a668e, glove: 0x5a668e, coat: 0x5a1f86, trim: 0x8c98bc, line: CY, line2: MG, scarf: 0x8a2be0, hair: 0x35234e, hair2: 0x6a48a0, helm: true, metal: .85 },
+    tattoo: { top: 0xc08458, sleeve: 0xc08458, pants: 0x191b2c, boots: 0x15161f, glove: 0xc08458, coat: 0, trim: 0x8a1f3c, line: CY, line2: MG, scarf: 0, hair: 0x35234e, hair2: 0x6a48a0, tattoo: true }
   };
+  var SD = [['R', 1], ['L', -1]], SK0 = 0xe0a882, SKD = 0xb87a58;
+  function em2(e) { return { e: e }; }
+  // Gesicht: Kiefer, Ohren, Nase, Brauen, Mund, schmale Augen (glühend)
+  function face(h, o) {
+    var sk = o.skin || SK0, dk = o.dark || SKD, i;
+    for (i = -1; i < 2; i += 2) h.sph([0, 1.9, i * 2.02], .55, sk, { s: [.8, 1.15, .5] }).box([1.98, 2.02, i * .88], .24, .2, .52, o.eye, em({ r: [i * -.18, 0, i * -.26] })).box([2.05, 2.46, i * .92], .26, .15, .68, o.brow, { r: [i * -.2, 0, i * -.34], b: .5 }).sph([1.55, 1.35, i * 1.15], .72, sk);
+    h.box([2.24, 1.42, 0], .34, .52, .24, sk, { b: .6 }).box([2.02, .62, 0], .16, .1, .62, dk, { b: .5 }).box([1.1, .15, 0], 1.02, .5, 1.0, sk, { b: .55 });
+  }
+  function hairSpikes(h, c1, c2) { // Stachelfrisur in drei Lagen
+    var i, a; h.sph([-.3, 2.85, 0], 2.4, c1, { s: [1.02, .92, 1.03] });
+    for (i = 0; i < 11; i++) { a = i / 10 * PI - PI / 2; h.cone([-1.5 + cos(a) * .3, 3.1 + cos(a) * 1.1, sin(a) * 1.9], .72, 3.1, i % 3 ? c1 : c2, { r: [-sin(a) * .9, 1.25 + (i % 2) * .2, sin(a) * .5], n: 6 }); }
+    for (i = 0; i < 8; i++) h.cone([-.7 + (i % 3) * .7, 4.2, -1.5 + i * .43], .7, 2.5, i % 2 ? c1 : c2, { r: [0, .75 + (i % 3) * .14, (i - 3.5) * .13], n: 6 });
+    for (i = 0; i < 6; i++) h.cone([1.2, 4.15, -1.45 + i * .58], .46, 1.5 + (i % 2) * .5, i % 2 ? c1 : c2, { r: [0, -1.35 - .12 * (i % 3), (i - 2.5) * .12], n: 6 });
+    for (i = -1; i < 2; i += 2) h.box([.5, 1.9, i * 1.98], .55, 1.05, .18, c1, { b: .5 });
+  }
+  function boots(g, C, o) { // Stiefel mit Sohle, Schaft, Riemen + Knieschoner
+    SD.forEach(function (q) { var k = q[0], z = q[1];
+      g['ft' + k].box([.9, -1.36, 0], 2.05, .24, 1.12, 0x07080e, { b: .4 }).box([2.25, -.9, 0], .75, .5, .92, o.toe || C.trim, { b: .6, m: .5 });
+      g['sh' + k].cyl([0, -4.7, 0], 1.18, 1.42, 2.5, C.boots, { m: (C.metal || 0) * .6 }).tor([0, -2.35, 0], 1.32, .24, C.trim).box([.9, -3.6, 0], .5, .22, .75, C.line, em({ b: .4 }));
+      g['sh' + k].box([1.15, -.15, 0], .55, 1.05, 1.0, C.trim, { b: .45, m: .55 }).box([1.62, -.1, 0], .16, .55, .22, C.line, EM);
+      g['th' + k].tor([0, -3.4, 0], 1.45, .2, 0x0e0f18).box([.1, -3.3, z * 1.4], .8, .75, .42, C.pouch || C.trim, { b: .3 }).box([0, -1.7, z * 1.6], .16, 1.5, .1, C.line2, EM);
+    });
+  }
+  function hands(g, c, kn) { SD.forEach(function (q) { var h = g['ha' + q[0]]; h.box([.55, -.35, 0], .5, .6, .82, c, { b: .5 }).box([.2, -.1, -q[1] * .85], .55, .3, .28, c, { b: .6 }); if (kn) for (var i = -1; i < 2; i++) h.box([1.0, .1, i * .5], .2, .22, .18, kn, { m: .8 }); }); }
   function apu(sk) {
     return function () {
-      var C = SKIN[sk], h = hum({ top: C.top, sleeve: C.sleeve, pants: C.pants, boots: C.boots, glove: C.glove, metal: C.metal, arm: 1.02, leg: 1.28, dim: { hipY: 12.2, th: 6.3, sh: 6.3, shW: 3.45, ua: 4.9, fa: 5 } }), g = h.geo, R = h.R, i;
-      // Kopf: Haare, Bart, leuchtende Augen
-      g.head.sph([-.25, 2.75, 0], 2.42, C.hair, { s: [1.02, .92, 1.02] });
-      if (!C.helm) {
-        for (i = 0; i < 9; i++) g.head.cone([-1.1 + cos(i * 2.4) * 1.2, 3.7 + sin(i * 1.7) * .4, -1.7 + i * .42], .82, 2.9, i % 3 ? C.hair : 0x5a3c86, { r: [0, .95 + sin(i) * .25, (i - 4) * .1] });
-        for (i = 0; i < 5; i++) g.head.cone([1.05, 4.3, -1.3 + i * .65], .5, 1.25, i % 2 ? C.hair : 0x5a3c86, { r: [0, -1.5 - .1 * i, 0] });
-        g.head.box([1.1, .15, 0], 1.02, .62, 1.12, 0x5e4234, { b: .5 });
-      }
-      g.head.box([2.2, 2.05, .95], .2, .22, .5, C.helm ? CY : 0x7ff4ff, em({ r: [0, 0, -.28] })).box([2.2, 2.05, -.95], .2, .22, .5, C.helm ? CY : 0x7ff4ff, em({ r: [0, 0, .28] })); if (!C.helm) g.head.box([2.2, 1.35, 0], .32, .5, .26, C.skin || 0xe0a882, { b: .6 }); // schmale Augen + Nase
-      if (C.hat) { g.head.cyl([-.2, 4.1, 0], 2.7, 3.1, 1.5, 0x1c2f6a).cyl([-.2, 3.8, 0], 2.62, 2.62, .6, 0x0c0d16).box([2.1, 3.7, 0], 1.3, .16, 2, 0x0c0d16).sph([2.7, 4.8, 0], .62, YE, em({ s: [.4, 1, 1.3] })); }
-      if (C.helm) { g.head.sph([0, 2.2, 0], 2.75, 0xa8b4d8, { m: 1 }).box([1.9, 1.95, 0], .8, .42, 1.9, 0x05060c).cone([-1.2, 4.2, 0], 1, 4, MG, { r: [0, .9, 0], e: .5 }).box([1.9, .4, 0], .9, .8, 1.2, 0x7a86ac, { m: 1 }); g.head.box([2.62, 1.95, 0], .1, .24, 1.5, CY, EM); }
-      // Jacke: Neon-Kanten, Kragen, Gurt, 10/24-Abzeichen auf dem Rücken
-      if (!C.tattoo) {
-        g.chest.box([2.22, 3.2, .75], .16, 3.1, .17, C.line, EM).box([2.22, 3.2, -.75], .16, 3.1, .17, C.line, EM);
-        g.chest.tor([0, 8.2, 0], 2, .62, C.coat || C.top);
-        ['R', 'L'].forEach(function (k, j) { var s = j ? -1 : 1; g['ua' + k].box([0, -2.4, s * .95], .22, 1.9, .16, C.line2, EM); g['fa' + k].tor([0, -3.2, 0], 1.02, .2, C.line, EM); g.chest.box([0, 6.7, s * 3.6], 1.5, .4, 1.3, C.metal ? 0xa8b4d8 : 0x3a3f5c, { m: .6, r: [0, 0, s * .35] }); });
-        g.pel.cyl([0, .6, 0], 2.5, 2.5, 1, 0x0e0f18, { s: [.86, 1, 1.08] }).box([2.15, 1.1, 0], .3, .5, .75, YE, { m: .8 });
-      } else { // Oberkörperfrei: Tattoo-Linien
-        g.chest.box([2.3, 5.4, 1.3], .14, .3, 1.1, MG, em({ r: [0, 0, .5] })).box([2.3, 5.4, -1.3], .14, .3, 1.1, MG, em({ r: [0, 0, -.5] })).box([1.9, 2.6, 0], .16, 1.5, .22, CY, EM);
-        for (i = -1; i < 2; i += 2) g.chest.box([-2.2, 4.6, i * 1.3], .16, 2.1, .24, i > 0 ? MG : CY, em({ r: [i * .5, 0, 0] }));
-        ['R', 'L'].forEach(function (k) { g['ua' + k].tor([0, -1.6, 0], 1.15, .17, MG, EM).tor([0, -3, 0], 1.05, .17, CY, EM); g['fa' + k].tor([0, -2, 0], .98, .15, MG, EM); });
-        g.pel.cyl([0, .6, 0], 2.5, 2.5, 1, 0x0e0f18, { s: [.86, 1, 1.08] });
-      }
-      if (C.logo) { g.chest.cyl([-2.28, 4.7, 0], 1.95, 1.95, .34, 0xe8e8f0, { r: [0, PI / 2, 0] }).cyl([-2.42, 4.7, 0], 1.7, 1.7, .36, 0xd0142c, { r: [0, PI / 2, 0], e: .35 }).ext([-2.88, 4.7, 0], [[0, 1.2], [.95, .1], [.3, -.2], [0, -1.2], [-.3, -.2], [-.95, .1]], .1, 0x0a0a10, { r: [PI / 2, 0, 0] }); }
-      // Mantelschöße + Schal (hängen als eigene Knochen nach)
+      var C = SKIN[sk], h = hum({ top: C.top, sleeve: C.sleeve, pants: C.pants, boots: C.boots, glove: C.glove, metal: C.metal, arm: C.tattoo ? 1.18 : 1.06, leg: 1.3, dim: { hipY: 12.2, th: 6.3, sh: 6.3, shW: C.tattoo ? 3.75 : 3.5, ua: 4.9, fa: 5 } }), g = h.geo, R = h.R, i, a;
       ['ct1', 'ct2', 'sc1', 'sc2', 'sc3', 'saya', 'blade', 'blade2', 'hilt'].forEach(function (n) { g[n] = new Geo(); });
-      if (C.coat) [['ct1', 1], ['ct2', -1]].forEach(function (q) { g[q[0]].ext([0, 0, 0], [[.7, .6], [-1.9, .5], [-2.7, -6.6], [-.5, -7.6], [.9, -3]], .42, C.coat).ext([0, -.05, q[1] * .28], [[-2, .2], [-2.35, .2], [-3.05, -6.7], [-2.6, -6.9]], .16, C.line2, EM); });
-      if (C.scarf) { g.chest.tor([.1, 8.6, 0], 1.95, .92, C.scarf); ['sc1', 'sc2', 'sc3'].forEach(function (n, j) { g[n].box([-1.7, 0, 0], 2, .5 - j * .06, 1.05 - j * .15, C.scarf, { b: .8 }); }); }
-      // Scheide
-      g.saya.limb([1, 0, 0], [-15, 0, 0], .52, .42, 0x15161f).cyl([0, 0, 0], .62, .62, .8, CY, em({ r: [0, PI / 2, 0] }));
-      g.hilt.limb([-4.4, 0, 0], [0, 0, 0], .5, .5, 0xe0b81a).cyl([0, 0, 0], 1.3, 1.3, .42, CY, { r: [0, -PI / 2, 0], e: .7 });
+      // ---- Kopf ----
+      if (!C.helm) { face(g.head, { eye: 0x7ff4ff, brow: C.hair, skin: C.tattoo ? 0xc08458 : SK0 }); if (C.hat) { g.head.sph([-.35, 2.6, 0], 2.3, C.hair, { s: [1, .95, 1.03] }); } else hairSpikes(g.head, C.hair, C.hair2);
+        g.head.box([.75, -.02, 0], 1.25, .42, 1.5, 0x4a3228, { b: .55 }).box([1.72, .02, 0], .42, .42, .72, 0x4a3228, { b: .5 }).box([2.06, .92, 0], .14, .12, .74, 0x4a3228, { b: .5 }); for (i = -1; i < 2; i += 2) g.head.box([.55, .8, i * 1.75], .5, .75, .22, 0x4a3228, { b: .5 }); } // gepflegter Bart
+      if (sk === 'default') g.head.tor([.1, 1.9, 2.15], .5, .17, STEEL, { r: [0, 0, PI / 2], m: 1, n: 10 }).sph([.1, 1.9, 2.3], .3, CY, EM); // Ohr-Funk
+      if (C.hat) { // Kapitän: Schirmmütze, Schwinge, Fliegerbrille, Headset
+        g.head.cyl([-.25, 4.0, 0], 2.55, 3.35, 1.5, 0x1c2f6a).sph([-.25, 5.35, 0], 3.25, 0x223a80, { s: [1, .22, 1] }).cyl([-.2, 3.55, 0], 2.62, 2.62, .72, 0x0c0d16).tor([-.2, 3.95, 0], 2.62, .16, YE, { m: 1 }).box([2.3, 3.52, 0], 1.25, .14, 1.9, 0x08090f, { m: .8, r: [0, -.18, 0] }).tor([1.1, 3.72, 0], 2.1, .14, YE, { m: 1, arc: 1.7, r: [.85, 0, 0] });
+        g.head.sph([2.75, 4.75, 0], .5, YE, em({ s: [.4, 1, 1] })); for (i = -1; i < 2; i += 2) { g.head.ext([2.62, 4.75, i * .3], [[0, -.2], [.1, .3], [i * 0, .36], [-.1, .1]], .1, YE, EM).box([2.6, 4.8, i * 1.05], .1, .2, .7, YE, { m: 1, e: .4, r: [0, 0, i * .25] }); g.head.box([2.12, 2.05, i * .92], .16, .5, .78, 0x0a0f1c, { m: 1, b: .5 }).box([2.26, 2.18, i * .8], .05, .16, .4, CY, EM).cyl([0, 1.2, i * 2.05], .85, .85, .5, 0x0c0d16, { r: [i * PI / 2, 0, 0] }); }
+        g.head.box([2.12, 2.3, 0], .1, .1, .3, YE, { m: 1 }).limb([.2, 1, -2.4], [2.1, .2, -1.2], .12, .12, 0x0c0d16).sph([2.2, .2, -1.1], .28, RD, EM);
+      }
+      if (C.helm) { // Ritter: geschlossener Helm mit Sehschlitz, Kamm und Neon-Federbusch
+        g.head.sph([0, 2.2, 0], 2.72, 0x6c78a2, { m: 1 }).lathe([0, -.6, 0], [[0, 0], [1.7, .1], [2.35, 1.2], [2.62, 2.4]], 14, 0x4e5a82, { m: 1 }).box([1.75, 2.05, 0], .95, .34, 1.85, 0x05060c, { b: .4 }).box([2.55, 2.05, 0], .12, .17, 1.35, CY, EM).ext([2.3, .55, 0], [[.4, 1.1], [.95, .2], [.5, -1.2], [-.4, -1.1], [-.4, 1.1]], .5, 0x8c98c0, { m: 1 });
+        for (i = 0; i < 4; i++) for (var j = -1; j < 2; j += 2) g.head.box([2.1 - i * .06, .95 - i * .42, j * (.95 + i * .02)], .12, .1, .32, 0x05060c);
+        g.head.ext([-.2, 2.4, 0], [[2.4, 1.1], [1.6, 2.5], [0, 3.1], [-1.8, 2.6], [-2.9, 1], [-2.4, .6], [0, 2.2]], .42, YE, { m: 1 });
+        for (i = 0; i < 9; i++) g.head.cone([1.1 - i * .42, 5.0 - i * i * .035, 0], .62, 3 + sin(i * 2.1) * .4, i % 3 === 1 ? 0xff7ae6 : MG, { r: [0, .35 + i * .14, sin(i * 5) * .16], e: .45, n: 6 });
+        for (j = -1; j < 2; j += 2) g.head.sph([.3, 2.05, j * 2.6], .5, YE, { m: 1 }).cone([-.1, 2.8, j * 2.4], .45, 2.4, 0x8c98c0, { m: 1, r: [j * .5, .7, 0] });
+      }
+      // ---- Oberkörper ----
+      if (C.tattoo) { // Oberkörperfrei: Muskeln, Neon-Tattoos, Gebetskette, Bandagen
+        var T1 = MG, T2 = CY;
+        for (i = -1; i < 2; i += 2) { g.chest.sph([1.55, 5.5, i * 1.25], 1.42, 0xc08458, { s: [.62, .82, 1] }).sph([-1.5, 5.4, i * 1.5], 1.4, 0xc08458, { s: [.5, 1.2, .9] }).sph([0, 8.1, i * 1.7], 1.3, 0xc08458, { s: [.8, .6, 1.1] }); for (var y = 0; y < 3; y++) g.chest.sph([1.72 - y * .12, 3.6 - y * 1.15, i * .58], .62, 0xc08458, { s: [.5, .82, .95] }); }
+        g.chest.box([2.3, 4.7, 0], .05, 2.4, .05, 0x7a4a2c);
+        for (i = 0; i < 34; i++) { a = i / 33; var dz = sin(a * TAU * 1.15) * 1.8, dw = .2 + .34 * sin(a * PI); g.chest.box([-2.32 - sin(a * PI) * .14 + abs(dz) * .16, .4 + a * 7.4, dz], .12, dw, dw * 1.05, i % 6 ? T1 : T2, em({ r: [cos(a * TAU * 1.15) * .8, 0, 0] })); if (i % 4 === 2) g.chest.cone([-2.3, .4 + a * 7.4, dz], .17, 1.5, T2, em({ r: [i % 8 === 2 ? 1.3 : -1.3, .1, 0], n: 5 })); } // Drache schlängelt sich über den Rücken
+        g.chest.sph([-2.35, 7.9, .9], .6, T1, em({ s: [.35, 1, 1] })).cone([-2.3, 8.2, 1.2], .2, 1.1, T2, em({ r: [.6, .4, 0] })).cone([-2.3, 8.2, .6], .2, 1.1, T2, em({ r: [-.2, .4, 0] }));
+        for (i = 0; i < 7; i++) g.chest.box([-2.2, 5.9 - i * .8, (i % 2 ? 1 : -1) * (2 - i * .12)], .1, .1, .5, T2, em({ r: [(i % 2 ? .6 : -.6), 0, 0] }));
+        for (i = 0; i < 9; i++) { a = i / 8; g.chest.box([2.42 - abs(a - .5) * .7, 6.6 - sin(a * PI) * 1.2, -1.9 + a * 3.8], .08, .13, .24, a < .5 ? T1 : T2, EM); }
+        SD.forEach(function (q, j) { for (var n = 0; n < 22; n++) { var A = n * .52, r0 = 1.42 - n * .013; g['ua' + q[0]].box([cos(A) * r0, .3 - n * .21, sin(A) * r0], .24, .26, .24, n % 3 ? T1 : T2, em({ r: [0, 0, .7] })); } g['ua' + q[0]].tor([0, -4.2, 0], 1.12, .13, T2, EM); if (j) for (n = 0; n < 6; n++) g.faL.tor([0, -.7 - n * .62, 0], 1.1 - n * .05, .3, n % 2 ? 0xe8e4da : 0xcfc9ba, { r: [.12 * (n % 2 ? 1 : -1), 0, 0] }); else for (n = 0; n < 16; n++) { A = n * .6; g.faR.box([cos(A) * (1.16 - n * .012), -.3 - n * .24, sin(A) * (1.16 - n * .012)], .2, .22, .2, n % 2 ? T2 : T1, EM); } });
+        for (i = 0; i < 13; i++) { a = i / 13 * TAU; g.chest.sph([.35 + cos(a) * 2.05, 8.1 - (cos(a) + 1) * 1.05, sin(a) * 2.15], .42, i ? 0x5a1420 : 0xffc21f, { m: .5, n: 7 }); }
+        g.pel.cyl([0, .2, 0], 2.72, 2.6, 1.9, C.trim, { s: [.86, 1, 1.08] }).tor([0, .6, 0], 2.75, .2, YE, { m: .9, s: [.87, 1, 1.08] }).tor([0, 1.5, 0], 2.7, .2, YE, { m: .9, s: [.87, 1, 1.08] }).sph([2.3, 1, .6], .7, 0xe8e4da).limb([2.4, .8, .7], [2.8, -3.6, 1.5], .3, .22, 0xe8e4da).limb([2.4, .8, .5], [2.7, -2.6, .2], .3, .22, 0xe8e4da);
+      } else if (sk === 'pilot') { // Uniform: Zweireiher, Krawatte, Epauletten, Ärmelstreifen, Orden
+        g.chest.ext([1.95, 5.8, 0], [[0, 2.4], [.55, -1.4], [.2, -2]], 1.5, 0xf4f6ff).box([2.42, 5.4, 0], .14, 1.9, .3, 0xd0142c, { b: .4 }).box([2.3, 7.4, 0], .3, .36, .4, 0xd0142c);
+        for (i = -1; i < 2; i += 2) { g.chest.ext([2.15, 5.6, i * .95], [[.1, 2.4], [.55, .6], [.35, -1.8], [-.2, -1.6]], .75, 0x2e4aa0, { r: [i * -.25, 0, 0] }); for (y = 0; y < 3; y++) g.chest.sph([2.62 - y * .12, 3.3 - y * 1.25, i * .85], .26, YE, { m: 1, e: .3, n: 7 });
+          g.chest.box([0, 7.05, i * 3.5], 1.25, .24, 1.6, 0x0c1230, { r: [0, 0, i * .3] }); for (y = 0; y < 3; y++) g.chest.box([0, 7.28 - y * .16, i * (2.9 + y * .55)], 1.2, .1, .17, YE, { m: 1, e: .3, r: [0, 0, i * .3] }); for (y = 0; y < 6; y++) g.chest.limb([-1 + y * .4, 6.6, i * 4.9], [-1 + y * .4, 5.6, i * 5.1], .12, .1, YE, { m: 1, n: 5 }); }
+        g.chest.box([2.6, 5.9, -1.75], .1, .3, .7, YE, { m: 1, e: .5 }).box([2.6, 5.1, -1.7], .1, .16, .5, RD, EM).box([2.6, 5.1, -1.2], .1, .16, .22, CY, EM).tor([0, 8.2, 0], 1.95, .55, 0xf4f6ff);
+        SD.forEach(function (q) { for (var n = 0; n < 4; n++) g['fa' + q[0]].tor([0, -2.4 - n * .55, 0], 1.02 - n * .02, .15, YE, { m: 1, e: .25 }); });
+        g.pel.cyl([0, .5, 0], 2.56, 2.56, 1, 0x0c0d16, { s: [.86, 1, 1.08] }).box([2.2, 1, 0], .28, .5, .7, YE, { m: 1 });
+      } else if (sk === 'knight') { // Vollplatte: Brustgrat, Halsberge, gestufte Schulterplatten, Tassetten, Neon-Wappen
+        g.chest.ext([1.5, 4.5, 0], [[-.4, 3.4], [1.0, 2.6], [1.5, .4], [1.0, -2.6], [-.4, -3]], 3.6, 0x6c78a2, { m: 1 }).ext([2.72, 5.2, 0], [[0, 1.5], [.1, 0], [0, -1.5]], .1, CY, EM); for (i = 0; i < 4; i++) g.chest.box([2.9, 5.2 + [.85, 0, -.85, 0][i], [0, .75, 0, -.75][i]], .12, .62, .13, i % 2 ? CY : MG, em({ r: [i % 2 ? (i - 2) * -.7 : .7, 0, 0] })); g.chest.box([2.9, 5.2, 0], .14, .32, .32, 0xffffff, em({ r: [PI / 4, 0, 0] }));
+        g.chest.lathe([0, 7.2, 0], [[2.6, 0], [2.3, 1], [2.1, 2]], 14, 0x4e5a82, { m: 1 }).tor([0, 9.2, 0], 2.1, .2, YE, { m: 1 }).tor([0, 1.1, 0], 2.3, .26, YE, { m: 1, s: [.84, 1, 1.18] });
+        for (i = -1; i < 2; i += 2) { for (y = 0; y < 3; y++) g.chest.sph([0, 7.3 - y * .85, i * (4.1 + y * .5)], 2.05 - y * .16, y % 2 ? 0x4e5a82 : 0x8c98c0, { m: 1, s: [1, .55, 1] }); g.chest.tor([0, 7.15, i * 4.2], 1.95, .16, YE, { m: 1 }).cone([0, 8, i * 4.6], .62, 3, 0x8c98c0, { m: 1, r: [i * .75, 0, 0] }).box([1.95, 6.6, i * 4.5], .1, .5, .35, CY, EM); }
+        SD.forEach(function (q) { var k = q[0], z = q[1]; g['fa' + k].lathe([0, -4.6, 0], [[1.35, 0], [1.05, 1.2], [1.3, 3.2], [1.6, 4]], 12, 0x6c78a2, { m: 1 }).box([0, -2.4, z * 1.35], .16, 1.4, .14, CY, EM).cone([-.6, .2, z * .6], .5, 2, 0x8c98c0, { m: 1, r: [z * .6, .7, 0] }); g['th' + k].lathe([0, -5, 0], [[1.35, 0], [1.55, 2], [1.85, 4.4]], 12, 0x4e5a82, { m: 1 }); g['sh' + k].lathe([0, -5.4, 0], [[1.4, 0], [1.2, 1.4], [1.5, 4], [1.7, 5]], 12, 0x6c78a2, { m: 1 }).ext([1.5, .2, 0], [[0, 1.6], [.7, 0], [0, -1.4]], .9, YE, { m: 1 });
+          for (var n = 0; n < 2; n++) g.pel.box([.5 - n * .2, -.6 - n * 1.2, z * (2.7 + n * .25)], 1.7, .8, .3, n ? 0x4e5a82 : 0x6c78a2, { m: 1, r: [0, 0, z * .22] }); });
+        g.pel.cyl([0, .5, 0], 2.62, 2.62, 1.1, 0x3a2412, { s: [.88, 1, 1.1] }).box([2.35, 1.1, 0], .28, .7, .8, YE, { m: 1 }).box([2.5, 1.1, 0], .2, .3, .3, MG, em({ r: [PI / 4, 0, 0] })).ext([2.3, -.2, 0], [[-.1, .4], [.1, .4], [.3, -4.4], [0, -4.2]], 1.7, 0x5a1f86);
+      } else { // Lederjacke: Revers, Reißverschluss, Taschen, Schulterplatten, Riemen
+        for (i = -1; i < 2; i += 2) {
+          g.chest.ext([2.05, 6, i * 1.05], [[.1, 2.3], [.6, .8], [.35, -1.2], [-.3, -.6]], .95, C.coat, { r: [i * -.3, 0, 0] }).box([2.26, 2.9, i * .72], .15, 2.7, .15, C.line, EM).box([2.15, 4.4, i * 1.75], .22, .55, .62, C.trim, { b: .4 }).box([2.36, 4.72, i * 1.75], .1, .09, .56, STEEL, { m: 1 }).box([1.95, 1.6, i * 1.7], .22, .16, .6, STEEL, { m: 1, r: [0, 0, i * .5] });
+          g.chest.box([-.05, 7.05, i * 3.55], 1.62, .42, 1.35, 0x3a3f5c, { m: .7, r: [0, 0, i * .35] }).box([-.05, 6.35, i * 4.2], 1.5, .4, 1.05, 0x2c3150, { m: .7, r: [0, 0, i * .6] }).box([1.45, 7.05, i * 3.7], .14, .16, .95, C.line2, em({ r: [0, 0, i * .35] })); for (y = 0; y < 3; y++) g.chest.cone([-1 + y, 7.35, i * 3.7], .2, .7, STEEL, { m: 1, n: 6, r: [i * .4, 0, 0] });
+        }
+        g.chest.limb([2.25, 6.8, -1.9], [2.1, .6, 1.9], .3, .3, 0x3a2a1c).limb([-2.3, 6.8, -1.9], [-2.2, .6, 1.9], .3, .3, 0x3a2a1c).box([2.5, 3.8, 0], .2, .42, .42, YE, { m: 1, r: [.5, 0, 0] }); // Schultergurt
+        g.chest.tor([0, 8.25, 0], 2.05, .66, C.coat).box([-.4, 9.3, 1.8], 1.3, .7, .24, C.coat, { r: [.25, 0, 0] }).box([-.4, 9.3, -1.8], 1.3, .7, .24, C.coat, { r: [-.25, 0, 0] }).box([-2, 9.3, 0], .24, .75, 1.6, C.coat).tor([0, -.9, 0], 2.25, .42, C.trim, { s: [.84, 1, 1.12] });
+        SD.forEach(function (q) { var k = q[0], z = q[1]; g['ua' + k].box([0, -2.2, z * 1.12], .24, 1.9, .16, C.line2, EM).tor([0, -1.4, 0], 1.3, .2, 0x0e0f18).tor([0, -3.6, 0], 1.12, .2, 0x0e0f18); g['fa' + k].box([-.75, -.3, 0], .5, .8, .8, C.trim, { m: .5, b: .5 }).tor([0, -3.4, 0], 1.0, .26, 0x0e0f18).tor([0, -2.9, 0], 1.04, .14, C.line, EM).box([0, -2, z * .95], .55, .75, .3, C.trim, { m: .6 }).box([0, -2, z * 1.28], .3, .4, .05, C.line, EM); });
+        g.pel.cyl([0, .55, 0], 2.55, 2.55, 1.05, 0x0e0f18, { s: [.87, 1, 1.09] }).box([2.25, 1.1, 0], .28, .55, .8, YE, { m: .9 }).box([2.45, 1.1, 0], .1, .25, .4, 0x0e0f18).box([.3, -.1, 2.75], .95, .95, .5, C.trim, { b: .3 }).box([.3, .35, 3.1], .8, .3, .24, 0x0e0f18).box([-2.2, .1, 1.1], .5, .8, .8, C.trim, { b: .3 });
+      }
+      if (C.logo) { g.chest.cyl([-2.3, 4.7, 0], 2.1, 2.1, .34, 0xe8e8f0, { r: [0, PI / 2, 0], n: 20 }).cyl([-2.44, 4.7, 0], 1.82, 1.82, .36, 0xd0142c, { r: [0, PI / 2, 0], e: .4, n: 20 }).ext([-2.9, 4.7, 0], [[0, 1.3], [1.05, .15], [.35, -.2], [0, -1.3], [-.35, -.2], [-1.05, .15]], .1, 0x0a0a10, { r: [PI / 2, 0, 0] }).tor([-2.62, 4.7, 0], 2.12, .14, C.line2, em({ r: [0, PI / 2, 0], n: 22 })); }
+      if (sk !== 'knight') boots(g, C, {}); else SD.forEach(function (q) { g['ft' + q[0]].box([.9, -1.36, 0], 2.1, .24, 1.12, 0x07080e, { b: .4 }).cone([2.4, -.8, 0], .9, 1.9, 0xc4cfee, { m: 1, r: [0, -PI / 2, 0] }); });
+      hands(g, C.glove, C.tattoo ? 0 : C.metal ? YE : STEEL);
+      // ---- Mantelschöße, Schal, Scheide ----
+      if (C.coat) [['ct1', 1], ['ct2', -1]].forEach(function (q) { var w = sk === 'knight' ? 1.5 : 1, L = sk === 'knight' ? 1.35 : 1; g[q[0]].ext([0, 0, 0], [[.7, .6], [-1.9, .5], [-2.4, -3.4 * L], [-2.9, -6.8 * L], [-1.9, -6.3 * L], [-1.3, -7.6 * L], [-.4, -6.6 * L], [.9, -3 * L]], .42 * w, C.coat).ext([0, -.05, q[1] * .28 * w], [[-1.95, .2], [-2.35, .2], [-2.8, -3.4 * L], [-3.2, -6.9 * L], [-2.8, -6.8 * L], [-2.4, -3.4 * L]], .16, C.line2, EM).box([-.9, -1.6, q[1] * .3 * w], .5, .12, .12, C.trim).box([-1, -3.6 * L, q[1] * .3 * w], .8, .1, .1, C.trim); });
+      if (C.scarf) { g.chest.tor([.1, 8.6, 0], 1.98, .95, C.scarf).tor([.2, 9.3, 0], 1.75, .62, C.scarf, { r: [.1, .12, 0] }); ['sc1', 'sc2', 'sc3'].forEach(function (n, j) { g[n].box([-1.7, 0, 0], 2, .5 - j * .06, 1.1 - j * .15, C.scarf, { b: .8 }).box([-1.7, .1, .5 - j * .1], 2, .5 - j * .06, .12, C.line2, em2(.7)); }); for (i = -2; i < 3; i++) g.sc3.limb([-3.4, 0, i * .3], [-4.8, 0, i * .38], .16, .06, C.scarf, { n: 5 }); }
+      g.saya.limb([1, 0, 0], [-15, 0, 0], .56, .44, 0x15161f).cyl([0, 0, 0], .68, .68, .8, YE, { m: 1, r: [0, PI / 2, 0] }).cyl([-14.4, 0, 0], .56, .56, .9, YE, { m: 1, r: [0, PI / 2, 0] }).limb([-1, .5, 0], [-13, .42, 0], .12, .1, C.line, EM); for (i = 0; i < 3; i++) g.saya.tor([-3 - i * .5, 0, 0], .62, .16, C.scarf || C.trim, { r: [0, PI / 2, 0], n: 8 });
+      g.hilt.limb([-4.4, 0, 0], [0, 0, 0], .5, .5, 0xe0b81a).cyl([0, 0, 0], 1.3, 1.3, .42, CY, { r: [0, -PI / 2, 0], e: .7 }); for (i = 0; i < 4; i++) g.hilt.tor([-4 + i * 1.05, 0, 0], .5, .15, 0x15161f, { r: [0, PI / 2, 0], n: 8 });
       var B = { geo: g, R: R, bw: 74, bh: 64, fy: .62, sc: .94, hh: 12, blades: {} };
+      B.bones = function (s) { return apuBones(B, s); };
       B.pose = function (q) { return apuBones(B, { run: 0, q: q, t: q * 6, aim: 0, yaw: 0 }); };
       return B;
     };
@@ -66,16 +122,19 @@
       return g;
     }
     if (kind === 'dag') { // Henk's Hass: gezackte Zwillingsdolche
-      g.limb([-3.4, 0, 0], [0, 0, 0], .5, .5, 0x2a0d16).box([0, 0, 0], .5, 1.7, .5, 0xffc21f, { m: 1 }).ext([0, 0, 0], [[.4, .9], [8, 1.5], [12.5, 0], [9, -.5], [7, -.9], [6, -.4], [4, -1], [3, -.5], [.4, -.9]], .4, 0x5a0a1c, { m: .8 }).ext([0, 0, 0], [[.4, 1.25], [8.2, 1.85], [12.8, 0], [8, 1.2], [.4, .7]], .28, 0xff4a62, EM);
+      g.limb([-3.4, 0, 0], [0, 0, 0], .5, .5, 0x2a0d16).sph([-3.9, 0, 0], .7, 0xffc21f, { m: 1, n: 8 }).box([0, 0, 0], .5, 1.9, .55, 0xffc21f, { m: 1 }).cone([.2, 1.8, 0], .4, 1.4, 0xffc21f, { m: 1, r: [0, -.5, 0] }).cone([.2, -1.8, 0], .4, 1.4, 0xffc21f, { m: 1, r: [0, -2.6, 0] }).sph([.1, 0, 0], .62, 0xff2038, EM);
+      g.ext([0, 0, 0], [[.4, 1], [8, 1.7], [14, 0], [10, -.6], [7.6, -1.1], [6.4, -.4], [4.2, -1.2], [3.2, -.5], [.4, -1]], .46, 0x5a0a1c, { m: 1 }).ext([0, 0, 0], [[.4, 1.4], [8.2, 2.1], [14.4, 0], [8, 1.4], [.4, .8]], .3, 0xff4a62, EM).ext([0, 0, 0], [[1.4, .2], [9, .5], [1.4, -.2]], .56, 0xff9aa8, EM);
       return g;
     }
-    var L = kind === 'mond' ? 22 : 19.5, body = kind === 'kuro' ? 0x181422 : 0xeaf6ff, edge = kind === 'kuro' ? MG : kind === 'mond' ? 0xbfe6ff : 0x5cf0ff;
-    g.limb([-4.6, 0, 0], [0, 0, 0], .5, .5, kind === 'kuro' ? 0x3a1030 : 0xe0b81a); for (i = 0; i < 4; i++) g.tor([-4 + i * 1.1, 0, 0], .5, .14, 0x15161f, { r: [0, PI / 2, 0], n: 8 });
-    g.cyl([0, 0, 0], 1.35, 1.35, .42, kind === 'kuro' ? MG : CY, { r: [0, -PI / 2, 0], e: .7 });
-    var n = 7, up = [], a, b; for (i = 0; i <= n; i++) { a = i / n; up.push([.4 + a * L, a * a * 2.1]); }
-    for (i = 0; i < n; i++) { a = up[i]; b = up[i + 1]; var w0 = i === 0 ? .62 : .62, w1 = i === n - 1 ? .05 : .62;
-      g.ext([0, 0, 0], [[a[0], a[1] + w0], [b[0], b[1] + (i === n - 1 ? .5 : w1)], [b[0], b[1] - w1 * .4], [a[0], a[1] - w0 * .4]], .34, body, { m: 1, e: kind === 'kuro' ? 0 : .45 });
-      g.ext([0, 0, 0], [[a[0], a[1] - w0 * .35], [b[0], b[1] - w1 * .35], [b[0], b[1] - w1 * .95], [a[0], a[1] - w0 * .95]], .24, edge, EM); }
+    var mo = kind === 'mond', ku = kind === 'kuro', L = mo ? 26 : ku ? 24 : 23, w = mo ? .95 : .82, body = ku ? 0x181422 : 0xdfeaff, edge = ku ? MG : mo ? 0xffe9a0 : 0x5cf0ff, grip = ku ? 0x3a1030 : mo ? 0x24407a : 0xe0b81a;
+    g.limb([-5.4, 0, 0], [0, 0, 0], .56, .56, grip); for (i = 0; i < 5; i++) g.tor([-4.9 + i * 1.05, 0, 0], .56, .17, 0x15161f, { r: [.3 * (i % 2 ? 1 : -1), PI / 2, 0], n: 8 });
+    g.sph([-5.9, 0, 0], .72, 0xffc21f, { m: 1, n: 8 }).cyl([0, 0, 0], 1.6, 1.6, .4, ku ? 0x2a1c3e : mo ? 0xffd86a : 0x2c3558, { r: [0, -PI / 2, 0], m: 1 }).tor([.2, 0, 0], 1.55, .2, ku ? MG : CY, em({ r: [0, PI / 2, 0] })).cyl([.4, 0, 0], .8, .72, 1, 0xffc21f, { r: [0, -PI / 2, 0], m: 1 });
+    if (mo) g.tor([-6.6, 0, 0], .9, .22, 0xffd86a, { m: 1, arc: 4.2, r: [PI / 2, 0, 0], n: 12 }); if (ku) for (i = 0; i < 5; i++) g.ext([-.2 - i * .4, 0, 0], [[0, 0], [-1.6, 1.4 + i * .3], [-3.2, 1.2 + i * .4]], .16, i % 2 ? 0x241a38 : 0x120c1e); // Mondring / Rabenfedern
+    var n = 9, up = [], a, b; for (i = 0; i <= n; i++) { a = i / n; up.push([1 + a * L, a * a * 2.7]); }
+    for (i = 0; i < n; i++) { a = up[i]; b = up[i + 1]; var last = i === n - 1, w1 = last ? .05 : w;
+      g.ext([0, 0, 0], [[a[0], a[1] + w], [b[0], b[1] + (last ? .6 : w)], [b[0], b[1] - w1 * .4], [a[0], a[1] - w * .4]], .42, body, { m: 1, e: ku ? 0 : .3 });
+      g.ext([0, 0, 0], [[a[0], a[1] + w * .55], [b[0], b[1] + (last ? .4 : w * .55)], [b[0], b[1] + (last ? .3 : w * .25)], [a[0], a[1] + w * .25]], .5, ku ? 0x5a2a8a : 0x8fa4d8, { m: 1 }); // Hohlkehle
+      g.ext([0, 0, 0], [[a[0], a[1] - w * .32], [b[0], b[1] - w1 * .32], [b[0], b[1] - w1 * 1.05], [a[0], a[1] - w * 1.05]], .28, edge, EM); }
     return g;
   }
   /* Apu-Haltung. s: {run 0..1, q Laufphase, t Zeit, yaw Körperdrehung (Welt), aim Klingenwinkel relativ zum Körper, e 0..1 gezogen, ph, up Klingenhöhe, dash, air, ult, great, hx/hy Schal-Trägheit} */

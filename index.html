@@ -683,6 +683,35 @@ th{border-bottom-width:1px}
 @media (min-width:961px){button.char{width:225px}.char{width:225px}}
 .cpics canvas{width:min(104px,48%)}
 @media (max-width:600px){#scr-level .card .evreq~.evh{display:none}#scr-level .card.evp{padding-bottom:12px}#scr-level .card.evp::after{bottom:auto;top:-1px}#scr-level .card{padding:9px 12px}#scr-level{gap:7px}#scr-level .cards{gap:8px}}
+/* ======================= Runde 17: Evolutions-Auswahl passt immer aufs Display und lässt sich scrollen ======================= */
+#scr-evo,#scr-arc{overflow-x:hidden;overflow-y:auto}
+#scr-evo .evo-rays{pointer-events:none}
+@media (max-width:600px),(max-height:500px) and (orientation:landscape){
+  #scr-evo .card{display:grid;grid-template-columns:auto 1fr auto;column-gap:12px;row-gap:3px;align-items:center;justify-items:start;text-align:left;padding:10px 12px}
+  #scr-evo .card>.k{display:none}
+  #scr-evo .card canvas{grid-column:1;grid-row:1 / span 3;width:54px;height:54px;align-self:center}
+  #scr-evo .card .nm{grid-column:2 / -1;grid-row:1;font-size:16px;line-height:1.15;text-align:left}
+  #scr-evo .card .rar{grid-column:2;grid-row:2;font-size:10px;padding:2px 7px}
+  #scr-evo .card .from{grid-column:2 / -1;grid-row:3;font-size:11px;line-height:1.2}
+  #scr-evo .card .ds{grid-column:1 / -1;grid-row:4;font-size:13px;line-height:1.3;text-align:left}
+  #scr-evo .card .evwarn{grid-column:1 / -1;grid-row:5;width:100%;box-sizing:border-box;padding:4px 8px;gap:1px;font-size:10px;text-align:left}
+  #scr-evo .card .evwarn em{font-size:11px}
+}
+@media (max-width:600px){
+  #scr-evo{gap:8px}
+  #scr-evo .evo-stage{height:78px;margin-bottom:-14px}
+  #scr-evo .evo-box canvas{width:64px;height:64px}
+  #scr-evo .cards{gap:9px}
+}
+@media (max-height:500px) and (orientation:landscape){
+  #scr-evo{gap:6px}
+  #scr-evo .evo-stage{height:54px;margin-bottom:-14px}
+  #scr-evo .evo-box canvas{width:48px;height:48px}
+  #scr-evo .cards{gap:10px;align-items:stretch}
+  #scr-evo .card{width:min(320px,31vw);align-content:start;column-gap:9px}
+  #scr-evo .card canvas{width:44px;height:44px}
+  #scr-evo .card .nm{font-size:14px}#scr-evo .card .ds{font-size:12px}
+}
 </style>
 </head>
 <body>

@@ -123,11 +123,14 @@
   /* ================= WebGL ================= */
   var gl = null, cv = null, prog = null, U = {}, EL = 42 * PI / 180, CE = cos(EL), SE = sin(EL);
   L3.CE = CE; L3.SE = SE;
-  var VS = 'attribute vec3 p,n,c,m;uniform mat4 uM;uniform vec4 uC;uniform vec2 uE;uniform float uO,uS;varying vec3 vN,vC,vM;varying float vY;' +
-    'void main(){vec4 w=uM*vec4(p,1.);vec3 nn=normalize((uM*vec4(n,0.)).xyz);w.xyz+=nn*uO;' +
+  var VS = 'attribute vec3 p,n,c,m;uniform mat4 uM;uniform vec4 uC;uniform vec2 uE;uniform float uO,uS;varying vec3 vN,vC,vM,vP;varying float vY;' +
+    'void main(){vP=p;vec4 w=uM*vec4(p,1.);vec3 nn=normalize((uM*vec4(n,0.)).xyz);w.xyz+=nn*uO;' +
     'if(uS>.5){float y=max(w.y,0.);w.xyz=vec3(w.x+y*.42,.02,w.z+y*.30);}' +
     'vN=nn;vC=c;vM=m;vY=w.y;gl_Position=vec4((w.x-uC.x)/uC.z,(w.y*uE.x-w.z*uE.y-uC.y)/uC.w,-(w.y*uE.y+w.z*uE.x)/400.,1.);}';
-  var FS = 'precision highp float;varying vec3 vN,vC,vM;varying float vY;uniform float uO,uS,uF,uH;uniform vec2 uE;uniform vec3 uFC,uT,uRA,uRB;' +
+  var FS = 'precision highp float;varying vec3 vN,vC,vM,vP;varying float vY;uniform float uO,uS,uF,uH;uniform vec2 uE;uniform vec3 uFC,uT,uRA,uRB;' +
+    // Runde 17: feine Oberflächen (Stoffkorn, Abnutzung, gebürstetes Metall) aus 3D-Rauschen im Bauteilraum
+    'float hs(vec3 q){q=fract(q*.3183+.1);q*=17.;return fract(q.x*q.y*q.z*(q.x+q.y+q.z));}' +
+    'float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}' +
     'void main(){if(uS>.5){gl_FragColor=vec4(0.,0.,.02,.46)*step(0.,vY);return;}' +
     'if(uO>0.){gl_FragColor=vec4(mix(vec3(.018,.012,.05),uFC,uF*.9),1.);return;}' +
     'vec3 N=normalize(vN),V=vec3(0.,uE.y,uE.x);float nv=max(dot(N,V),0.);' +
@@ -135,8 +138,13 @@
     'float k=smoothstep(-.25,.35,d)*.62+smoothstep(.35,.8,d)*.42;' +
     'vec3 amb=mix(vec3(.36,.22,.52),vec3(.46,.56,.92),N.y*.5+.5);' +
     'float ao=vM.z*mix(.62,1.,clamp(vY/uH,0.,1.));' +
-    'vec3 b=vC*uT;vec3 c=(b*1.06+.018)*(amb*1.12+vec3(1.3,1.22,1.16)*k)*ao;' +
+    'float g1=ns(vP*.9+7.),g2=ns(vP*3.7),g3=ns(vP*vec3(2.,13.,2.));' +
+    'float tx=1.+(g1-.5)*.34+(g2-.5)*.2+(g3-.5)*.12*(1.-vM.y);' +
+    'vec3 b=vC*uT*mix(tx,1.,vM.x);vec3 c=(b*1.06+.018)*(amb*1.12+vec3(1.3,1.22,1.16)*k)*ao;' +
     'float sp=pow(max(dot(N,H),0.),mix(14.,46.,vM.y));c+=sp*(.10+vM.y*.95)*mix(vec3(1.),b+.35,.5);' +
+    // Metall spiegelt den Neonhimmel: Cyan oben, Magenta am Horizont, dunkler Boden
+    'vec3 rf=reflect(-V,N);float ry=rf.y+(g3-.5)*.3;vec3 env=mix(vec3(.05,.03,.12),vec3(.95,.25,.85),smoothstep(-.35,.05,ry));env=mix(env,vec3(.25,.75,1.),smoothstep(.05,.45,ry));env=mix(env,vec3(1.),smoothstep(.72,.95,ry));' +
+    'c=mix(c,c*.55+env*(b*.9+.12)*ao,vM.y*.55);' +
     'float f=pow(1.-nv,2.2);c+=uRA*f*smoothstep(-.1,.75,dot(N,normalize(vec3(.95,.25,-.35))))*1.1;c+=uRB*f*smoothstep(-.1,.75,dot(N,normalize(vec3(-.95,.15,-.35))))*1.05;' +
     'c=mix(c,vC*1.25+vec3(.12)+.35*nv*nv,vM.x);' +
     'c=mix(c,uFC,uF);gl_FragColor=vec4(c,1.);}';
@@ -344,6 +352,10 @@
     var c = o.to || mk(w, h), g = c.getContext('2d'); if (o.to) g.clearRect(0, 0, w, h); g.imageSmoothingEnabled = true; g.drawImage(cv, 0, 0, pw, ph, 0, 0, w, h); return c;
   };
   L3.canvas = function () { return cv; };
+  L3.snap = function (e, to) { // Standbild einer Live-Figur (für Nachbilder, die ihre Pose behalten sollen) → {c, r}
+    var r = e.rect; if (!r || !lc) return null; var o = to || { c: mk(4, 4) }; o.c.width = M.ceil(r[2]); o.c.height = M.ceil(r[3]); o.c.getContext('2d').drawImage(lc, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]); o.r = r.slice(); return o;
+  };
+  L3.putSnap = function (ctx, o, x, y, sc) { var r = o.r; ctx.drawImage(o.c, x - r[6] * sc, y - r[7] * sc, r[4] * sc, r[5] * sc); };
 
   L3.init = function (mob) {
     if (L3.ok) return true;
