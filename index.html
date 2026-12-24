@@ -67,7 +67,7 @@ button:disabled{opacity:.35;cursor:not-allowed;transform:none;background:transpa
 .char{width:200px;min-height:300px;padding:14px;border:2px solid rgba(0,240,255,.4);background:var(--pn);display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;cursor:pointer;transition:transform .1s,box-shadow .1s}
 .char.sel{border-color:var(--ye);box-shadow:0 0 18px rgba(255,230,0,.45),inset 0 0 20px rgba(255,230,0,.08)}
 .char.locked{cursor:default;opacity:.5;border-style:dashed;border-color:#567}
-.char canvas{width:144px;height:192px;image-rendering:pixelated;background:radial-gradient(circle at 50% 40%,rgba(255,43,214,.25),rgba(0,0,0,0) 70%)}
+.char canvas{width:144px;height:192px;image-rendering:auto;background:radial-gradient(circle at 50% 40%,rgba(255,43,214,.25),rgba(0,0,0,0) 70%)}
 .char .nm{font-family:"NX";font-size:14px}
 .char .st{font-size:13px;line-height:1.6;color:#bde}
 .lockq{font-family:"NX";font-size:54px;color:#456;margin:50px 0 30px}
@@ -539,8 +539,11 @@ body.mob #scr-level.dim{background:rgba(3,1,10,.9)}
 .item.skin{border-color:rgba(255,194,26,.5);background:rgba(30,18,4,.55)}
 .item.skin.on{border-color:var(--ye);box-shadow:0 0 14px rgba(255,230,0,.35)}
 .item.skin .nm{color:#ffd84a}
+.sktabs{display:flex;gap:8px;margin:0 0 10px}
+.sktabs .sktab{flex:1;max-width:160px;min-height:40px;padding:6px 10px;margin:0;font-size:12px;opacity:.7}
+.sktabs .sktab.on{opacity:1;border-color:var(--ye);color:#ffe680;box-shadow:0 0 12px rgba(255,230,0,.35)}
 .skpv{display:flex;gap:6px;justify-content:center}
-.skpv canvas{width:min(72px,40%);height:auto;aspect-ratio:3/4;image-rendering:pixelated;background:radial-gradient(circle at 50% 40%,rgba(255,194,26,.22),rgba(0,0,0,0) 70%)}
+.skpv canvas{width:min(72px,40%);height:auto;aspect-ratio:3/4;image-rendering:auto;background:radial-gradient(circle at 50% 40%,rgba(255,194,26,.22),rgba(0,0,0,0) 70%)}
 .skinrow{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;font-size:12px;color:#ffd84a}
 .skinrow .skarr{display:inline-block;min-width:34px;min-height:30px;line-height:30px;border:2px solid rgba(255,194,26,.6);background:rgba(30,18,4,.7);color:#ffe680;cursor:pointer;font-size:12px;user-select:none}
 .skinrow .skarr:hover,.skinrow .skarr:focus-visible{background:rgba(255,194,26,.25);outline:none}
@@ -767,7 +770,8 @@ th{border-bottom-width:1px}
     <h2 class="glow-m">UPGRADES</h2>
     <div class="cr">CREDITS: <span class="crv">0</span></div>
     <div class="panel"><div class="shop" id="shoplist"></div>
-      <h3 class="shoph glow-y">SKINS · APU</h3>
+      <h3 class="shoph glow-y">SKINS</h3>
+      <div class="sktabs" id="skintabs"></div>
       <div class="shop skins" id="skinlist"></div></div>
     <button data-act="main">Zurück</button>
   </section>

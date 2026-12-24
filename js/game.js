@@ -187,7 +187,7 @@ function segDist2(px, py, ax, ay, bx, by) {
 
 /* ======================= Speicher ======================= */
 var SKEY = 'ns1024_save_v1';
-var save = { credits: 0, shop: {}, board: [], name: 'Spieler', vol: [70, 80], runs: 0, codex: {}, ach: {}, char: 'apu', map: 'airport', mode: 'classic', cleared: {}, dpsOn: false, ctrl: 'auto', autoAim: true, skins: {}, skin: 'default', nums: 0 }; // nums (Runde 10): Schadenszahlen 0 An · 1 Nur Krits · 2 Aus
+var save = { credits: 0, shop: {}, board: [], name: 'Spieler', vol: [70, 80], runs: 0, codex: {}, ach: {}, char: 'apu', map: 'airport', mode: 'classic', cleared: {}, dpsOn: false, ctrl: 'auto', autoAim: true, skins: {}, skin: 'default', skinBy: {}, nums: 0 }; // nums (Runde 10): Schadenszahlen 0 An · 1 Nur Krits · 2 Aus
 (function load() {
   try {
     var s = W.localStorage.getItem(SKEY);
@@ -214,6 +214,7 @@ var save = { credits: 0, shop: {}, board: [], name: 'Spieler', vol: [70, 80], ru
         // Runde 9: gekaufte Apu-Skins + Auswahl
         if (o.skins && typeof o.skins === 'object' && !Array.isArray(o.skins)) save.skins = o.skins;
         if (typeof o.skin === 'string') save.skin = o.skin;
+        if (o.skinBy && typeof o.skinBy === 'object' && !Array.isArray(o.skinBy)) save.skinBy = o.skinBy; // Skins für Urek/Kyra
         if (o.nums === 0 || o.nums === 1 || o.nums === 2) save.nums = o.nums; // Runde 10
       }
     }
@@ -561,20 +562,30 @@ function kitOf(id) { return CHAR_KITS[id || (G && G.char) || save.char] || CHAR_
 // Evolutionen einer Waffe (eine Waffe darf zwei Pfade haben: Katana → Mondsichel ODER Kurohane)
 function evoL(W0) { return !W0 || !W0.evo ? [] : W0.evo2 ? [W0.evo, W0.evo2] : [W0.evo]; }
 function evoName(id) { return save.codex[id] ? WEAPONS[id].name : '???'; }
-/* Runde 9: Apu-Skins (Grafik: SPR.skins / apuSprite / portraitSkin / backSkin) */
+/* Skins (nur Optik): Apu in models3d.js, Urek + Kyra in models3d2.js · ch = Charakter (ohne: Apu) */
 var SKIN_SHOP = [
   { id: 'pilot', name: 'Kapitän Apu', cost: 1500, d: 'Pilotenuniform mit Goldstreifen. Bitte anschnallen – es wird turbulent.' },
   { id: 'knight', name: 'Neon-Ritter', cost: 2500, d: 'Schulterplatte, Neon-Wappen, null Rüstungsbonus. Aber Stil.' },
-  { id: 'tattoo', name: 'Tinte & Neon', cost: 4000, d: 'Ärmellos, voll tätowiert, leuchtet im Dunkeln. Die Mutter weiß Bescheid.' }
+  { id: 'tattoo', name: 'Tinte & Neon', cost: 4000, d: 'Ärmellos, voll tätowiert, leuchtet im Dunkeln. Die Mutter weiß Bescheid.' },
+  { id: 'legende', ch: 'urek', name: 'Blonde Legende', cost: 1500, d: 'Blonder Schopf, rote Augen, gesprengte Fußfessel. Die hielt genau fünf Prozent aus.' },
+  { id: 'block', ch: 'urek', name: 'Block-König', cost: 2500, d: 'Pufferweste, Leuchtvisier, Diamant an der Kette. All on Diamond, wörtlich.' },
+  { id: 'himmel', ch: 'urek', name: 'Himmelsfürst', cost: 4000, d: 'Weißer Goldmantel, wilde Mähne, Strahlenkranz. Kommt nicht zu spät, sondern herab.' },
+  { id: 'gurt', ch: 'kyra', name: 'Schwarzgurt', cost: 1500, d: 'Weißer Gi, rotes Stirnband, barfuß. Der Karatekick hat jetzt den passenden Dresscode.' },
+  { id: 'walk', ch: 'kyra', name: 'Frost-Walküre', cost: 2500, d: 'Flügelhelm, Silberharnisch, Schwingen aus Eis. Bestellt wird trotzdem am Tresen.' },
+  { id: 'glut', ch: 'kyra', name: 'Glutschmiedin', cost: 4000, d: 'Obsidianpanzer, Feuermähne, Hörner. Der Hammer kommt frisch aus der Lava.' }
 ];
+function skinCh(id) { for (var i = 0; i < SKIN_SHOP.length; i++) if (SKIN_SHOP[i].id === id) return SKIN_SHOP[i].ch || 'apu'; return ''; }
+function selSkin(ch) { var s = ch === 'apu' ? save.skin : save.skinBy[ch]; return s && s !== 'default' && skinOwned(s) && skinCh(s) === ch ? s : 'default'; } // gewählter Skin eines Charakters
+function setSkin(ch, id) { if (ch === 'apu') save.skin = id; else save.skinBy[ch] = id; }
+function skMdl(ch, sk) { var n = ch + '_' + sk; return sk && sk !== 'default' && W.L3 && W.L3.defs[n] ? n : ch; } // Name des 3D-Modells
 function skinName(id) {
   var L = W.SPR && W.SPR.skins; if (Array.isArray(L)) for (var i = 0; i < L.length; i++) if (L[i] && L[i].id === id && L[i].name) return L[i].name;
   for (i = 0; i < SKIN_SHOP.length; i++) if (SKIN_SHOP[i].id === id) return SKIN_SHOP[i].name;
   return 'Standard';
 }
 function skinOwned(id) { return id === 'default' || !!(save.skins && save.skins[id]); }
-function skinList() { var o = ['default']; SKIN_SHOP.forEach(function (k) { if (skinOwned(k.id)) o.push(k.id); }); return o; }
-function curSkin() { var s0 = G ? G.skin : save.skin; return s0 && skinOwned(s0) ? s0 : 'default'; }
+function skinList(ch) { var o = ['default']; SKIN_SHOP.forEach(function (k) { if ((k.ch || 'apu') === ch && skinOwned(k.id)) o.push(k.id); }); return o; }
+function curSkin() { return G ? (G.skin && skinOwned(G.skin) ? G.skin : 'default') : selSkin(charDef().id); }
 function pSprName() { // Spieler-Sprite (Apu mit Skin)
   var C = charDef();
   if (C.id === 'apu') { var sk = curSkin(); if (sk !== 'default' && W.SPR && typeof W.SPR.apuSprite === 'function') { try { var n = W.SPR.apuSprite(sk); if (n) return n; } catch (e) {} } }
@@ -930,7 +941,7 @@ function newRun() {
   setupMapTimes(M, endless);
   G_TK = M.tk; G_TS = M.ts || 1;
   G = {
-    char: chId, skin: chId === 'apu' && skinOwned(save.skin) ? save.skin : 'default', map: mapId, endless: endless, len: M.len, ovN: 0, auraSeen: 0, dpsCur: {}, dpsHist: [], dpsT: 0, dpsBi: 0, stCur: 0, stHist: [],
+    char: chId, skin: selSkin(chId), map: mapId, endless: endless, len: M.len, ovN: 0, auraSeen: 0, dpsCur: {}, dpsHist: [], dpsT: 0, dpsBi: 0, stCur: 0, stHist: [],
     t: 0, kills: 0, level: 1, xp: 0, need: xpNeed(1), pend: 0,
     wep: wst, wepOrder: [w0], pas: {}, pasOrder: [],
     maxHit: 0, totalDmg: 0, bossKills: 0, bossNext: 0, bossWarned: -1, crBonus: 0,
@@ -5817,7 +5828,7 @@ function drawAtmo(dt) {
 /* ---- Cut-in-Banner ---- */
 function drawCutIn(p, img, title, sub, cA, cB, tFill, tStroke, edge, mir) { // mir: gespiegelt (von rechts, Bild rechts, Gegen-Neigung) – Kyras zweites Cut-in
   if (p <= 0 || p >= 1) return;
-  var im3 = R3 && img ? r3Por(G.char !== 'apu' ? G.char : curSkin() !== 'default' ? 'apu_' + curSkin() : 'apu', 520, 520, 'cut') : null; if (im3) img = im3;
+  var im3 = R3 && img ? r3Por(skMdl(G.char, curSkin()), 520, 520, 'cut') : null; if (im3) img = im3;
   var inT = easeOut(clamp(p / .2, 0, 1)), outT = clamp((p - .8) / .2, 0, 1), sg = mir ? -1 : 1;
   var off = ((1 - inT) * -VW * 1.3 + outT * outT * VW * 1.3) * sg;
   var bh = min(110, VH * .3);
@@ -6240,35 +6251,34 @@ function renderShop() {
   });
   renderSkinShop();
 }
-function renderSkinShop() { // Runde 9: Skins für Apu
-  var box = D.getElementById('skinlist'); if (!box) return;
+var SKTAB = '';
+function renderSkinShop() { // Skins je Charakter, umschaltbar
+  var box = D.getElementById('skinlist'), tabs = D.getElementById('skintabs'); if (!box) return;
+  var ch = SKTAB || (SKTAB = CHARS[save.char] ? save.char : 'apu'), lock = !charUnlocked(ch), cur = selSkin(ch), nm = CHARS[ch].name;
   box.innerHTML = '';
-  SKIN_SHOP.forEach(function (k) {
-    var own = skinOwned(k.id), on = own && save.skin === k.id;
+  if (tabs) { tabs.innerHTML = ''; ['apu', 'urek', 'kyra'].forEach(function (id) {
+    var t = D.createElement('button'); t.type = 'button'; t.className = 'sktab' + (id === ch ? ' on' : ''); t.textContent = CHARS[id].name;
+    t.addEventListener('click', function () { SKTAB = id; sfx('click'); renderSkinShop(); }); tabs.appendChild(t); }); }
+  var STD = { id: 'default', cost: 0, d: ch === 'urek' ? 'Kappe, Kette, Leuchtturm auf dem Rücken. Oberteil? Überbewertet.' : ch === 'kyra' ? 'Kampfweste, Eiskristalle, Hammer. Mehr braucht es nicht.' : 'Lederjacke, gelber Kragen, Katana. Der Klassiker.' };
+  [STD].concat(SKIN_SHOP.filter(function (k) { return (k.ch || 'apu') === ch; })).forEach(function (k) {
+    var own = skinOwned(k.id), on = cur === k.id;
     var d = D.createElement('div'); d.className = 'item skin' + (own ? ' own' : '') + (on ? ' on' : '');
     var pv = D.createElement('div'); pv.className = 'skpv';
-    pv.appendChild(charCv('por', 'apu', k.id)); pv.appendChild(charCv('back', 'apu', k.id));
+    pv.appendChild(charCv('por', ch, k.id)); pv.appendChild(charCv('back', ch, k.id));
     d.appendChild(pv);
     d.insertAdjacentHTML('beforeend', '<div class="nm">' + esc(skinName(k.id)) + '</div><div class="ds">' + esc(k.d) + '</div>');
     var b = D.createElement('button'); b.type = 'button';
-    b.textContent = on ? 'AUSGERÜSTET' : own ? 'Ausrüsten' : 'Kaufen · ' + fmtN(k.cost) + ' CR';
-    b.disabled = on || (!own && save.credits < k.cost);
+    b.textContent = lock ? 'Erst ' + nm + ' freischalten' : on ? 'AUSGERÜSTET' : own ? 'Ausrüsten' : 'Kaufen · ' + fmtN(k.cost) + ' CR';
+    b.disabled = lock || on || (!own && save.credits < k.cost);
     b.addEventListener('click', function () {
       if (!skinOwned(k.id)) {
         if (save.credits < k.cost) return;
         save.credits -= k.cost; save.skins[k.id] = Date.now(); sfx('upgrade', 2);
       } else sfx('click');
-      save.skin = k.id; save.char = 'apu'; persist(); renderShop(); updateCredits();
+      setSkin(ch, k.id); save.char = ch; persist(); renderShop(); updateCredits();
     });
     d.appendChild(b); box.appendChild(d);
   });
-  var std = D.createElement('div'); std.className = 'item skin own' + (save.skin === 'default' || !skinOwned(save.skin) ? ' on' : '');
-  var pv0 = D.createElement('div'); pv0.className = 'skpv'; pv0.appendChild(charCv('por', 'apu', 'default')); pv0.appendChild(charCv('back', 'apu', 'default')); std.appendChild(pv0);
-  std.insertAdjacentHTML('beforeend', '<div class="nm">Standard</div><div class="ds">Lederjacke, gelber Kragen, Katana. Der Klassiker.</div>');
-  var b0 = D.createElement('button'); b0.type = 'button'; var on0 = save.skin === 'default' || !skinOwned(save.skin);
-  b0.textContent = on0 ? 'AUSGERÜSTET' : 'Ausrüsten'; b0.disabled = on0;
-  b0.addEventListener('click', function () { save.skin = 'default'; persist(); sfx('click'); renderShop(); });
-  std.appendChild(b0); box.insertBefore(std, box.firstChild);
 }
 function renderCodex() {
   var box = D.getElementById('codexlist'); if (!box) return;
@@ -9304,7 +9314,7 @@ function charImg(kind, id, skin) {
 }
 function canvasFrom(img, w, h) { var c = mk(w, h), x = c.getContext('2d'); x.imageSmoothingEnabled = false; var k = min(w / img.width, h / img.height); x.drawImage(img, round((w - img.width * k) / 2), round((h - img.height * k) / 2), round(img.width * k), round(img.height * k)); return c; }
 function charCv(kind, id, skin) { // Porträt fürs Menü: Apu in 3D, andere (bis zu ihrem Umbau) aus der geglätteten Zeichnung
-  var c = r3Por(id !== 'apu' ? id : skin && skin !== 'default' ? 'apu_' + skin : 'apu', 288, 384, kind), o = mk(288, 384), g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  var c = r3Por(skMdl(id, skin), 288, 384, kind), o = mk(288, 384), g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   if (c) { g.drawImage(c, 0, 0); return o; }
   var im = charImg(kind, id, skin), m = mk(im.width, im.height), k; m.getContext('2d').drawImage(im, 0, 0); try { m = scale3x(m); } catch (e) {} k = min(288 / m.width, 384 / m.height); g.drawImage(m, (288 - m.width * k) / 2, (384 - m.height * k) / 2, m.width * k, m.height * k); return o;
 }
@@ -9316,17 +9326,17 @@ function renderCharsR8() {
     var C = CHARS[id], lock = !charUnlocked(id);
     var c = D.createElement('button'); c.type = 'button'; c.className = 'char' + (save.char === id ? ' sel' : '') + (lock ? ' locked' : '');
     var pics = D.createElement('div'); pics.className = 'cpics';
-    var sk = id === 'apu' ? (skinOwned(save.skin) ? save.skin : 'default') : null;
+    var sk = selSkin(id);
     var p1 = charCv('por', id, sk), p2 = charCv('back', id, sk);
     if (lock) [p1, p2].forEach(function (cv3) { var x = cv3.getContext('2d'); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(10,8,24,.88)'; x.fillRect(0, 0, cv3.width, cv3.height); });
     p1.title = 'Porträt'; p2.title = 'Rückenansicht'; pics.appendChild(p1); pics.appendChild(p2); c.appendChild(pics);
-    if (id === 'apu') { // Runde 9: Skin-Auswahl (nur gekaufte Skins)
-      var sl = skinList(), si = max(0, sl.indexOf(sk)), row = D.createElement('div'); row.className = 'skinrow';
+    if (!lock) { // Skin-Auswahl (nur gekaufte Skins)
+      var sl = skinList(id), si = max(0, sl.indexOf(sk)), row = D.createElement('div'); row.className = 'skinrow';
       if (sl.length > 1) {
         row.innerHTML = '<span class="skarr" role="button" tabindex="0" aria-label="Vorheriger Skin" data-d="-1">◀</span><span class="sknm">' + esc(skinName(sk)) + ' <em>' + (si + 1) + '/' + sl.length + '</em></span><span class="skarr" role="button" tabindex="0" aria-label="Nächster Skin" data-d="1">▶</span>';
         var arrs = row.querySelectorAll('.skarr');
         for (var ai = 0; ai < arrs.length; ai++) (function (el) {
-          var go = function (ev) { ev.stopPropagation(); ev.preventDefault(); var d0 = +el.getAttribute('data-d'); save.skin = sl[(si + d0 + sl.length) % sl.length]; save.char = 'apu'; persist(); sfx('click'); renderCharsR8(); };
+          var go = function (ev) { ev.stopPropagation(); ev.preventDefault(); var d0 = +el.getAttribute('data-d'); setSkin(id, sl[(si + d0 + sl.length) % sl.length]); save.char = id; persist(); sfx('click'); renderCharsR8(); };
           el.addEventListener('click', go); el.addEventListener('dblclick', function (ev) { ev.stopPropagation(); });
           el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') go(ev); });
         })(arrs[ai]);
@@ -10155,8 +10165,8 @@ W.__dbg = {
   mgPlay: function (on) { dbgMgBot = on !== false; return dbgMgBot; }, // Test-Bot läuft zu Mini-Spiel-Zielen
   prop: function (k, dx, dy) { if (!G) return false; G.props.push({ k: k || PROP_K[G.map] || 'cart', x: P.x + (dx == null ? 40 : dx), y: P.y + (dy || 0), vx: 0, vy: 0, cd: 0, st: 0, ft: 0, fog: 0, spew: 0, kid: 0, ph: 0, dead: false }); return G.props.length; },
   buf: function (id, dur) { if (!G || !BUFS[id]) return false; giveBuf(id, dur || 30); return G.buf; },
-  skin: function (id) { if (id) { if (id !== 'default') save.skins[id] = save.skins[id] || Date.now(); save.skin = id; persist(); if (G) G.skin = id; } return { skin: save.skin, owned: save.skins, spr: pSprName() }; },
-  skinsReset: function () { save.skins = {}; save.skin = 'default'; persist(); return true; },
+  skin: function (id) { if (id) { if (id !== 'default') save.skins[id] = save.skins[id] || Date.now(); setSkin(skinCh(id) || (G ? G.char : save.char), id); persist(); if (G && (id === 'default' || skinCh(id) === G.char)) G.skin = id; } return { skin: curSkin(), by: save.skinBy, owned: save.skins, spr: pSprName() }; },
+  skinsReset: function () { save.skins = {}; save.skin = 'default'; save.skinBy = {}; persist(); return true; },
   cheer: function (k) { if (!G) return false; crowdEvent(k || 'boss'); return true; },
   qg: function (v) { dbgQG = v == null ? null : clamp(+v, .3, 1); if (dbgQG != null) qgSet(dbgQG); else qgReset(); return { qg: +QG.toFixed(2), qp: +QP.toFixed(2), max: qgMax(), lowQ: lowQ, mob: MOB }; }, // Runde 10: Qualitäts-Regler (null = automatisch)
   nums: function (m) { if (m === 0 || m === 1 || m === 2) { save.nums = m; persist(); renderDpsBtns(); } return { mode: save.nums, label: NUMS_LBL[save.nums | 0], live: nLive, cap: numCap() }; },
@@ -10493,7 +10503,7 @@ function r3Boss(e, t) {
 /* ---- Held ---- */
 var r3P = { yaw: 0, run: 0, q: 0, x: null, y: 0, dash: 0, sw: 0, k: '', px: 0, py: 0, gh: [] };
 function r3HeroPrep(t) { if (G.char !== 'apu') { r3PrepX(t); return; }
-  var L = W.L3, sk = curSkin(), m = L.model(sk !== 'default' && L.defs['apu_' + sk] ? 'apu_' + sk : 'apu'), H = r3P, dt = r3Dt; if (!m) return;
+  var L = W.L3, sk = curSkin(), m = L.model(skMdl('apu', sk)), H = r3P, dt = r3Dt; if (!m) return;
   if (H.g !== G) { H.g = G; H.x = null; H.yaw = P.aim || 0; H.run = 0; H.gh.length = 0; }
   var dx = H.x == null ? 0 : P.x - H.x, dy = H.x == null ? 0 : P.y - H.y, md = sqrt(dx * dx + dy * dy); H.x = P.x; H.y = P.y;
   var fast = md > 5 || P.skI > 0 && md > 2.5, spd = dt > 0 ? md / dt : 0;
@@ -10628,7 +10638,7 @@ function drawGreat3() { // Zweihänder: riesige Sichel, Glutklinge, Aura-Farm-Li
 var R3POR = {};
 function r3Por(id, w, h, pose) { // 3D-Porträt (Menü, Cut-in); null, solange nicht möglich
   var L = W.L3, k = id + w + 'x' + h + pose, m, s, c; if (R3POR[k]) return R3POR[k]; if (!r3Can() || !L.defs[id] || !(m = L.model(id))) return null;
-  if (id === 'urek' || id === 'kyra') { c = r3PorX(id, m, w, h, pose); if (c) R3POR[k] = c; return c; }
+  if (!/^apu/.test(id)) { c = r3PorX(id, m, w, h, pose); if (c) R3POR[k] = c; return c; }
   if (!m.geo.blade) { m.geo.blade = L.model('blade_kat').geo.blade; m.buf = null; }
   s = pose === 'back' ? { q: .1, t: 1.2, run: 0, dash: 0, sw: .3, dir: 1, e: 1, ba: -.7 } : pose === 'cut' ? { q: .2, t: .7, run: .5, dash: .6, sw: .4, dir: 1, e: 1, ba: -1.1 } : { q: .1, t: .4, run: 0, dash: 0, sw: .2, dir: 1, e: 1, ba: .9 };
   try { c = L.shot(id, w, h, pose === 'cut' ? { b: L.apuBones(m, s), yaw: .75, el: .2, bw: 26, bh: 26 * h / w, fy: 1.18, out: .13, noShadow: true, ra: [.1, 1, 1], rb: [.8, .14, .7] } : { b: L.apuBones(m, s), yaw: pose === 'back' ? -2.2 : 1.15, el: .38, bw: 22, bh: 22 * h / w, fy: .93, out: .17, noShadow: true, ra: [.1, 1, 1], rb: [.8, .14, .7] }); } catch (e) { return null; }
@@ -10637,7 +10647,7 @@ function r3Por(id, w, h, pose) { // 3D-Porträt (Menü, Cut-in); null, solange n
 var R3MH = {}; // großer Apu rechts im Startbildschirm
 function r3MenuHero(cx, cy) {
   if (save.char !== 'apu' && r3MenuX(cx, cy)) return;
-  var L = W.L3, sk = save.skin, m = L.model(sk && sk !== 'default' && L.defs['apu_' + sk] ? 'apu_' + sk : 'apu'); if (!m) return;
+  var L = W.L3, m = L.model(skMdl('apu', selSkin('apu'))); if (!m) return;
   if (R3MH.m !== m) { R3MH.m = m; m.geo.blade = L.model('blade_kat').geo.blade; m.buf = null; }
   var t = realT, k = VH / 46, cyc = t % 9, e = cyc > 6.2 ? 1 : 0, sw = cyc > 6.2 && cyc < 6.55 ? easeOut((cyc - 6.2) / .35) : 1, x = cx + VW * .73, y = cy + VH * .82, i;
   R3MH.b = L.apuBones(m, { q: 0, t: t * .7, run: 0, dash: 0, sw: .35 + .15 * sin(t * .8), dir: 1, e: 1, ba: e ? 1.5 - 2.6 * sw : -.9 + .06 * sin(t * 1.4) }); R3MH.yaw = 1.05 + .06 * sin(t * .5); R3MH.px = S * k; R3MH.bw = m.bw; R3MH.bh = m.bh; R3MH.ra = [.1, 1, 1]; R3MH.rb = [.8, .14, .7]; R3MH.noShadow = false; R3MH.out = .17;
@@ -11337,7 +11347,7 @@ function fireFist3(F, rt) {
 }
 
 /* ---- Kyra ---- */
-function hamKind() { return isHimmel() ? 'himham' : 'ham'; }
+function hamKind() { return (isHimmel() ? 'himham' : 'ham') + (G.skin === 'glut' ? '_glut' : ''); }
 function kyra3Fx() { // Lichtpass: Hammerbahnen, Einschläge mit Eiskristallen, Bumerang
   var i, s, f, L = W.L3, hk = hamKind(), him = isHimmel(), cA = him ? 'ye' : 'ic', H = r3P;
   for (i = 0; i < hsw.length; i++) {
@@ -11409,7 +11419,7 @@ function ez3(S, light) { // Eiszeit / Glut & Frost
 /* ---- Urek + Kyra: Posen aus dem Spielzustand ---- */
 function kySweep(s) { var f = s.t / s.d, d = s.dir || 1; return f < .6 ? -d * 1.75 + d * 3.5 * easeOut(f / .6) : d * 1.75; }
 function r3PrepX(t) {
-  var L = W.L3, ky = G.char === 'kyra', m = L.model(ky ? 'kyra' : 'urek'), H = r3P, dt = r3Dt, i, f; if (!m) return;
+  var L = W.L3, ky = G.char === 'kyra', m = L.model(skMdl(G.char, curSkin())), H = r3P, dt = r3Dt, i, f; if (!m) return;
   if (H.g !== G) { H.g = G; H.x = null; H.yaw = P.aim || 0; H.run = 0; H.gh.length = 0; H.us = 1.16; H.ac = 0; H.el = .9; }
   var dx = H.x == null ? 0 : P.x - H.x, dy = H.x == null ? 0 : P.y - H.y, md = sqrt(dx * dx + dy * dy); H.x = P.x; H.y = P.y;
   var fast = md > 5 || P.skI > 0 && md > 2.5, spd = dt > 0 ? md / dt : 0, alt = !!(G.wep.darm || G.wep.hass);
@@ -11464,14 +11474,16 @@ function r3PlayerX() { // Dolche in den Händen, Eiskrone
   var H = r3P, i, a; if (G.wep.hass && !G.wep.darm) { var F = G.hd, fq = F && realT - F.st < .12 ? (realT - F.st) / .12 : 1; for (i = 0; i < 2; i++) { var h = i ? H.hL : H.hR; dag3(P.x + h[0], H.fy + h[1], H.yaw + (i ? -1 : 1) * (F && fq < 1 ? 1.5 - 3 * fq : .55), 1, 1); } ctx.imageSmoothingEnabled = true; }
   if (crownOn() && H.crown) { var x = P.x + H.crown[0], y = H.fy + H.crown[1] - 1.5 - sin(realT * 2.6), k = r3H.sc3; ctx.imageSmoothingEnabled = true; for (i = 0; i < 7; i++) { a = realT * .8 + i / 7 * TAU; var q = (i % 2 ? 4.6 : 7) * k; if (sin(a) < 0) { ctx.globalAlpha = .85; ctx.drawImage(txCrystal(i % 3, 'ic'), x + cos(a) * 4.6 * k - q * .2, y + sin(a) * 2 * k - q, q * .4, q); } } for (i = 0; i < 7; i++) { a = realT * .8 + i / 7 * TAU; q = (i % 2 ? 4.6 : 7) * k; if (sin(a) >= 0) { ctx.globalAlpha = 1; ctx.drawImage(txCrystal(i % 3, 'ic'), x + cos(a) * 4.6 * k - q * .2, y + sin(a) * 2 * k - q, q * .4, q); } } ctx.globalAlpha = 1; }
 }
-function r3HeroRim(id) { return id === 'urek' ? [[1, .7, .2], [.7, .2, 1]] : id === 'kyra' ? [[.4, .9, 1], [.9, .2, .7]] : [[.1, 1, 1], [.8, .14, .7]]; }
+var SKRIM = { legende: [[1, .85, .35], [1, .12, .2]], block: [[1, .2, .3], [.1, .9, 1]], himmel: [[.9, .62, .22], [.5, .35, 1]], gurt: [[1, .2, .3], [.4, .5, 1]], walk: [[.25, .65, 1], [.8, .5, .15]], glut: [[1, .45, .1], [1, .1, .25]] }; // Randlicht je Skin
+function r3HeroRim(id) { return SKRIM[id.split('_')[1]] || (/^urek/.test(id) ? [[1, .7, .2], [.7, .2, 1]] : /^kyra/.test(id) ? [[.4, .9, 1], [.9, .2, .7]] : [[.1, 1, 1], [.8, .14, .7]]); }
+function r3HamIn(id, m) { if (!m.hs) { m.hs = 1; m.geo.ham = W.L3.model(id === 'kyra_glut' ? 'blade_ham_glut' : 'blade_ham').geo.ham; m.buf = null; } } // Hammer fürs Menü/Porträt einsetzen
 function r3PoseX(id, m, pose, t) {
-  var L = W.L3, s; if (id === 'kyra') { s = pose === 'cut' ? { q: .2, t: .7, run: 0, dash: 0, act: 1, ba: .9, el: 1.2, tw: 0, sw: .5 } : { q: .1, t: t || .4, run: 0, dash: 0, act: 0, sw: .2 }; return L.kyraBones(m, s); }
+  var L = W.L3, s; if (/^kyra/.test(id)) { s = pose === 'cut' ? { q: .2, t: .7, run: 0, dash: 0, act: 1, ba: .9, el: 1.2, tw: 0, sw: .5 } : { q: .1, t: t || .4, run: 0, dash: 0, act: 0, sw: .2 }; return L.kyraBones(m, s); }
   s = pose === 'cut' ? { q: .2, t: .7, run: 0, dash: 0, pn: .75, side: -1, pa: .1, big: true, act: 1 } : { q: .1, t: t || .4, run: 0, dash: 0 }; return L.urekBones(m, s);
 }
-function r3PorX(id, m, w, h, pose) { var R = r3HeroRim(id); try { if (id === 'kyra' && !m.hs) { m.hs = 1; m.geo.ham = W.L3.model('blade_ham').geo.ham; m.buf = null; } var b = r3PoseX(id, m, pose); return W.L3.shot(id, w, h, pose === 'cut' ? { b: b, yaw: .75, el: .2, bw: 27, bh: 27 * h / w, fy: 1.2, out: .13, noShadow: true, ra: R[0], rb: R[1] } : { b: b, yaw: pose === 'back' ? -2.2 : 1.15, el: .38, bw: 25, bh: 25 * h / w, fy: .93, out: .17, noShadow: true, ra: R[0], rb: R[1] }); } catch (e) { return null; } }
+function r3PorX(id, m, w, h, pose) { var R = r3HeroRim(id); try { if (/^kyra/.test(id)) r3HamIn(id, m); var b = r3PoseX(id, m, pose); return W.L3.shot(id, w, h, pose === 'cut' ? { b: b, yaw: .75, el: .2, bw: 27, bh: 27 * h / w, fy: 1.2, out: .13, noShadow: true, ra: R[0], rb: R[1] } : { b: b, yaw: pose === 'back' ? -2.2 : 1.15, el: .38, bw: 25, bh: 25 * h / w, fy: .93, out: .17, noShadow: true, ra: R[0], rb: R[1] }); } catch (e) { return null; } }
 function r3MenuX(cx, cy) { // Menü: gewählter Charakter mit eigener Vorführung
-  var L = W.L3, id = save.char, m = L.defs[id] && L.model(id); if (!m) return false; var ky = id === 'kyra', M = R3MH; if (M.m !== m) { M.m = m; if (ky) { m.hs = 1; m.geo.ham = L.model('blade_ham').geo.ham; } m.buf = null; }
+  var L = W.L3, id = skMdl(save.char, selSkin(save.char)), m = L.defs[id] && L.model(id); if (!m) return false; var ky = save.char === 'kyra', M = R3MH; if (M.m !== m) { M.m = m; if (ky) { m.hs = 0; r3HamIn(id, m); } m.buf = null; }
   var t = realT, k = VH / 46, cyc = t % 9, x = cx + VW * .73, y = cy + VH * .82, i, s, q, f, R = r3HeroRim(id), c1 = ky ? 'ic' : 'au', c2 = ky ? 'mg' : 'vi';
   if (ky) { q = cyc - 6.2; s = { q: 0, t: t * .7, run: 0, dash: 0, sw: .3 + .2 * sin(t * .8), act: q > 0 && q < 1.4 ? min(1, q * 6, (1.4 - q) * 4) : 0, el: q > 0 ? (q < .3 ? lerp(.9, 2, q / .3) : q < .42 ? lerp(2, -.4, (q - .3) / .12) : -.4) : .9 }; M.b = L.kyraBones(m, s); }
   else { q = (cyc - 6.2) / .26; var n = floor(q), u = q - n, on = q > 0 && n < 6; s = { q: 0, t: t * .7, run: 0, dash: 0, act: on ? 1 : 0, pn: on ? (u < .3 ? u / .3 : 1 - (u - .3) / .7) : 0, side: n % 2 ? 1 : -1, pa: 0, big: n === 5 }; M.b = L.urekBones(m, s); }
