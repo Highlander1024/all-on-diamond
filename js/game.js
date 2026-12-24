@@ -595,7 +595,7 @@ var MAPS = {
     elite: ['k_groupie', 'k_stool', 'k_bouncer'], summon: ['k_drunk', 'k_groupie'],
     pools: [['k_drunk', 'k_drunk', 'k_shot'], ['k_drunk', 'k_shot', 'k_groupie', 'k_mic'], ['k_groupie', 'k_stool', 'k_drunk', 'k_mic', 'k_shot']] },
   disco: { id: 'disco', name: 'Disco „Inferno 1024"', short: 'Disco', len: 600, tk: TK15, ts: 1.5, xpK: 1.35, col: 'bl', hx: '#4d8dff',
-    gim: 'Erreiche nacheinander 5 Plattenteller und halte sie kurz – alle 5 bis 10:00 nötig für den Sieg. Die Tanzfläche pulsiert im Takt. Mini-Spiel: Dance-Off.', unlock: 'karaoke', hint: 'Schaffe Karaoke-Bar · Classic',
+    gim: 'Erreiche nacheinander 5 Plattenteller und halte sie kurz – alle 5 bis 10:00 nötig für den Sieg. Mini-Spiel: Dance-Off.', unlock: 'karaoke', hint: 'Schaffe Karaoke-Bar · Classic',
     bossT: [120, 240, 360, 480, 570], swarms: [40, 87, 147, 200, 260, 313, 373, 427, 487, 540, 568], chests: [120, 220, 320, 420, 520],
     tick: 'DJ-PULT', stamp: 'DROP', sub: 'Disco „Inferno 1024"', finSub: 'DER DANCEFLOOR GEHÖRT DIR', win: 'Letzter Song gespielt. Licht an.',
     elite: ['d_roller', 'd_influ', 'd_bouncer'], summon: ['d_zombie', 'd_roller'],
@@ -3290,6 +3290,7 @@ function scale3x(src) {
 var HICON = {};
 function hicon(id) {
   if (HICON[id]) return HICON[id];
+  if (r3Can() && W.L3.defs['i_' + id]) { var c3 = W.L3.shot('i_' + id, 160, 160, { el: .22, yaw: 0, out: .24, noShadow: true, ra: [.1, .8, 1], rb: [.9, .2, .7] }); if (c3) return (HICON[id] = c3); } // Runde 17: Waffen und Module als 3D-Symbol
   var b = sicon(id), c;
   try { var m = mk(b.width, b.height); m.getContext('2d').drawImage(b, 0, 0); c = scale3x(scale3x(m)); } catch (e) { return b; }
   var n = 128, o = mk(n, n), g = o.getContext('2d'), k = n / max(c.width, c.height), w = c.width * k, h = c.height * k; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
@@ -6612,7 +6613,7 @@ function fistQuake(K) { // Bodenbeben-Stampf
 }
 function fistThunder(K) { // Donnerschlag: Blitze schlagen in Gruppen ein
   for (var i = 0; i < 6; i++) {
-    var tg = randomEnemyNear(min(VW, VH) * .55), x = tg ? tg.x : P.x + rr(-90, 90), y = tg ? tg.y : P.y + rr(-60, 60);
+    var tg = randomEnemyNear(min(PVW, PVH) * .55), x = tg ? tg.x : P.x + rr(-90, 90), y = tg ? tg.y : P.y + rr(-60, 60);
     strikes.push({ x: x, y: y, t: -i * .07, tele: .22, r: 28 * ST.area, dmg: K.dmg * 2.6, fired: false, c: 'ic', src: fistSrc(), bolt: true, thin: K.flut });
   }
   sfx(hasSfx('thunder') ? 'thunder' : 'zap');
@@ -6928,7 +6929,7 @@ function urekDark() { // Abdunkeln: Phase 1 wie gehabt, Phase 2 wieder dunkel be
 function urekOrbR() { var U = URK_TIERS[ult.tier]; return lerp(3, 17 * U.R, easeOut(clamp((ult.t - UK_IN) / (UK_UP - UK_IN), 0, 1))); }
 function urekAim() { // Desktop: Cursor; Touch/ohne Maus: Boss im Bild → dichteste Gruppe → aktuelle Blickrichtung
   if (mouse.has && !TOUCH) return atan2(mouse.y - VH / 2, mouse.x - VW / 2);
-  var best = null, bs = -1, R = max(VW, VH) * .6;
+  var best = null, bs = -1, R = max(PVW, PVH) * .6;
   query(P.x, P.y, R, function (e) { if (e.boss && (!best || !best.boss)) { best = e; bs = 1e9; } });
   if (!best) for (var i = 0; i < 9; i++) { var c = randomEnemyNear(R); if (!c) continue; var n = query(c.x, c.y, 60, function () {}); if (n > bs) { bs = n; best = c; } }
   return best ? atan2(best.y - P.y, best.x - P.x) : P.aim;
@@ -6989,7 +6990,7 @@ function updateFireFist(dt, U) {
     if (q > FF_WIND * .55) addTrauma(dt * .9);
     if (q >= FF_WIND) {
       F.fired = true; F.tf = t; F.sx = P.x + cos(F.a) * 10; F.sy = P.y + sin(F.a) * 10; F.hx = F.sx; F.hy = F.sy;
-      var vx = abs(cos(F.a)) > .01 ? VW * .36 / abs(cos(F.a)) : 1e9, vy = abs(sin(F.a)) > .01 ? VH * .3 / abs(sin(F.a)) : 1e9;
+      var vx = abs(cos(F.a)) > .01 ? PVW * .36 / abs(cos(F.a)) : 1e9, vy = abs(sin(F.a)) > .01 ? PVH * .3 / abs(sin(F.a)) : 1e9;
       F.L = clamp(min(F.L, vx, vy) - 10, 120, F.L); // Explosion bleibt im Bild (Mobil-Hochformat: kürzere Bahn)
       sfx(hasSfx('fireFist') ? 'fireFist' : 'ultBoom', 0);
       flashC = max(flashC, .35); flashCK = 'or'; addTrauma(.7); punch(.7 + tr * .15, 1 + tr * .2, .6, .8);
@@ -9340,6 +9341,7 @@ function renderCharsR8() {
   }
 }
 function mapPreview(id) {
+  if (r3Can()) { var c3 = r3MapThumb(id); if (c3) return c3; }
   var S0 = W.SPR;
   if (S0 && typeof S0.mapPreview === 'function') { try { var c = S0.mapPreview(id); if (c && c.width > 0) return c; } catch (e) {} }
   var c2 = mk(96, 54), x = c2.getContext('2d'), tl = getTile(id); x.imageSmoothingEnabled = false;
@@ -9961,6 +9963,7 @@ W.__dbg = {
     levelOpen = true; var box = D.getElementById('cards'); renderCards(box); showScreen('scr-level'); return true;
   },
   legend: function () { if (!G) return null; var K = kitOf(); W.__dbg.ready(K.legendary); return evoCands().map(function (c) { return c.to; }); },
+  icon: function (i, z) { return iconCanvas(i, z || 48); }, // Tests
   dmg: function () { return G ? G.dmgBy : null; },
   resetDmg: function () { if (G) G.dmgBy = {}; },
   speed: function (k) { dbgSpeed = clamp(k | 0, 1, 16); return dbgSpeed; },
@@ -10584,7 +10587,7 @@ function r3Por(id, w, h, pose) { // 3D-Porträt (Menü, Cut-in); null, solange n
   if (id === 'urek' || id === 'kyra') { c = r3PorX(id, m, w, h, pose); if (c) R3POR[k] = c; return c; }
   if (!m.geo.blade) { m.geo.blade = L.model('blade_kat').geo.blade; m.buf = null; }
   s = pose === 'back' ? { q: .1, t: 1.2, run: 0, dash: 0, sw: .3, dir: 1, e: 1, ba: -.7 } : pose === 'cut' ? { q: .2, t: .7, run: .5, dash: .6, sw: .4, dir: 1, e: 1, ba: -1.1 } : { q: .1, t: .4, run: 0, dash: 0, sw: .2, dir: 1, e: 1, ba: .9 };
-  try { c = L.shot(id, w, h, pose === 'cut' ? { b: L.apuBones(m, s), yaw: .75, el: .2, bw: 26, bh: 26 * h / w, fy: 1.18, out: .13, noShadow: true, ra: [.1, 1, 1], rb: [.8, .14, .7] } : { b: L.apuBones(m, s), yaw: pose === 'back' ? -2.2 : 1.15, el: .38, bw: 22, bh: 22 * h / w, fy: .93, out: .17, ra: [.1, 1, 1], rb: [.8, .14, .7] }); } catch (e) { return null; }
+  try { c = L.shot(id, w, h, pose === 'cut' ? { b: L.apuBones(m, s), yaw: .75, el: .2, bw: 26, bh: 26 * h / w, fy: 1.18, out: .13, noShadow: true, ra: [.1, 1, 1], rb: [.8, .14, .7] } : { b: L.apuBones(m, s), yaw: pose === 'back' ? -2.2 : 1.15, el: .38, bw: 22, bh: 22 * h / w, fy: .93, out: .17, noShadow: true, ra: [.1, 1, 1], rb: [.8, .14, .7] }); } catch (e) { return null; }
   if (c) R3POR[k] = c; return c;
 }
 var R3MH = {}; // großer Apu rechts im Startbildschirm
@@ -11354,7 +11357,7 @@ function r3PrepX(t) {
       H.kk = H.kk || [0, 0, 0]; for (i = 0; i < 3; i++) { H.kk[i] = lerp(H.kk[i], kp === i ? 1 : 0, min(1, dt * (i === 1 ? 34 : 20))); s['k' + i] = H.kk[i]; } if (kp === 1) usc = 2; else if (kp === 0) usc = 1.7; }
     else if (H.kk) H.kk[0] = H.kk[1] = H.kk[2] = 0;
     if (fin && !fin.killed) s.up = clamp(fin.t * 1.4, 0, 1);
-    var hk = 'blade_' + hamKind(); if (H.bm !== m || H.k !== hk) { H.bm = m; H.k = hk; m.geo.ham = L.model(hk).geo.ham; m.buf = null; }
+    var hk = 'blade_' + hamKind(); if (H.bm !== m || H.k !== hk) { H.bm = m; H.k = hk; m.hs = 1; m.geo.ham = L.model(hk).geo.ham; m.buf = null; }
   }
   if (G.storm && !G.storm.slam) snap = t * 22;
   if (snap != null) H.yaw = snap; else H.yaw += wrapA(want - H.yaw) * min(1, dt * fy);
@@ -11375,12 +11378,12 @@ function r3PlayerX() { // Dolche in den Händen, Eiskrone
 }
 function r3HeroRim(id) { return id === 'urek' ? [[1, .7, .2], [.7, .2, 1]] : id === 'kyra' ? [[.4, .9, 1], [.9, .2, .7]] : [[.1, 1, 1], [.8, .14, .7]]; }
 function r3PoseX(id, m, pose, t) {
-  var L = W.L3, s; if (id === 'kyra') { m.geo.ham = m.geo.ham || L.model('blade_ham').geo.ham; s = pose === 'cut' ? { q: .2, t: .7, run: 0, dash: 0, act: 1, ba: .9, el: 1.2, tw: 0, sw: .5 } : { q: .1, t: t || .4, run: 0, dash: 0, act: 0, sw: .2 }; return L.kyraBones(m, s); }
+  var L = W.L3, s; if (id === 'kyra') { s = pose === 'cut' ? { q: .2, t: .7, run: 0, dash: 0, act: 1, ba: .9, el: 1.2, tw: 0, sw: .5 } : { q: .1, t: t || .4, run: 0, dash: 0, act: 0, sw: .2 }; return L.kyraBones(m, s); }
   s = pose === 'cut' ? { q: .2, t: .7, run: 0, dash: 0, pn: .75, side: -1, pa: .1, big: true, act: 1 } : { q: .1, t: t || .4, run: 0, dash: 0 }; return L.urekBones(m, s);
 }
-function r3PorX(id, m, w, h, pose) { var R = r3HeroRim(id); try { if (id === 'kyra' && !m.geo.ham) m.buf = null; var b = r3PoseX(id, m, pose); return W.L3.shot(id, w, h, pose === 'cut' ? { b: b, yaw: .75, el: .2, bw: 27, bh: 27 * h / w, fy: 1.2, out: .13, noShadow: true, ra: R[0], rb: R[1] } : { b: b, yaw: pose === 'back' ? -2.2 : 1.15, el: .38, bw: 25, bh: 25 * h / w, fy: .93, out: .17, ra: R[0], rb: R[1] }); } catch (e) { return null; } }
+function r3PorX(id, m, w, h, pose) { var R = r3HeroRim(id); try { if (id === 'kyra' && !m.hs) { m.hs = 1; m.geo.ham = W.L3.model('blade_ham').geo.ham; m.buf = null; } var b = r3PoseX(id, m, pose); return W.L3.shot(id, w, h, pose === 'cut' ? { b: b, yaw: .75, el: .2, bw: 27, bh: 27 * h / w, fy: 1.2, out: .13, noShadow: true, ra: R[0], rb: R[1] } : { b: b, yaw: pose === 'back' ? -2.2 : 1.15, el: .38, bw: 25, bh: 25 * h / w, fy: .93, out: .17, noShadow: true, ra: R[0], rb: R[1] }); } catch (e) { return null; } }
 function r3MenuX(cx, cy) { // Menü: gewählter Charakter mit eigener Vorführung
-  var L = W.L3, id = save.char, m = L.defs[id] && L.model(id); if (!m) return false; var ky = id === 'kyra', M = R3MH; if (M.m !== m) { M.m = m; if (ky) { m.geo.ham = L.model('blade_ham').geo.ham; } m.buf = null; }
+  var L = W.L3, id = save.char, m = L.defs[id] && L.model(id); if (!m) return false; var ky = id === 'kyra', M = R3MH; if (M.m !== m) { M.m = m; if (ky) { m.hs = 1; m.geo.ham = L.model('blade_ham').geo.ham; } m.buf = null; }
   var t = realT, k = VH / 46, cyc = t % 9, x = cx + VW * .73, y = cy + VH * .82, i, s, q, f, R = r3HeroRim(id), c1 = ky ? 'ic' : 'au', c2 = ky ? 'mg' : 'vi';
   if (ky) { q = cyc - 6.2; s = { q: 0, t: t * .7, run: 0, dash: 0, sw: .3 + .2 * sin(t * .8), act: q > 0 && q < 1.4 ? min(1, q * 6, (1.4 - q) * 4) : 0, el: q > 0 ? (q < .3 ? lerp(.9, 2, q / .3) : q < .42 ? lerp(2, -.4, (q - .3) / .12) : -.4) : .9 }; M.b = L.kyraBones(m, s); }
   else { q = (cyc - 6.2) / .26; var n = floor(q), u = q - n, on = q > 0 && n < 6; s = { q: 0, t: t * .7, run: 0, dash: 0, act: on ? 1 : 0, pn: on ? (u < .3 ? u / .3 : 1 - (u - .3) / .7) : 0, side: n % 2 ? 1 : -1, pa: 0, big: n === 5 }; M.b = L.urekBones(m, s); }
@@ -11566,6 +11569,23 @@ function tell3(e, t) { // Vorwarnungen einzelner Gegner; true = gezeichnet
   else return; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 function r3Aim(x, y, a, len, c, k, lk) { ctx.save(); ctx.translate(x, y); ctx.rotate(a - PI / 2); var w = lk ? 5 : 9 - 5 * k; ctx.globalAlpha = lk ? .95 : .25 + .4 * k; ctx.drawImage(txBeam(c), -w, 0, w * 2, len); ctx.restore(); }
+/* ---- Map-Auswahl: gerenderte Szene statt Pixelbild ---- */
+var R3MT = {}, R3MS = {
+  airport: ['cy', 'bjorn0', [['p_engine', 60, 96, 2.6], ['p_lamp', 420, 108, 2.6], ['p_cart', 118, 236, 2.8], ['p_box2', 440, 238, 2.6]], [['cyborg', 150, 150], ['drone', 330, 100], ['junkie', 370, 196], ['dog', 300, 246], ['r_gun', 208, 92]]],
+  karaoke: ['mg', 'kb4', [['p_kstage', 70, 108, 2.8], ['p_kspk', 420, 112, 2.8], ['p_kjuke', 440, 244, 2.8], ['p_ktable', 90, 236, 2.8]], [['k_mic', 158, 146], ['k_drunk', 340, 160], ['k_groupie', 168, 242], ['k_shot', 320, 248], ['k_bouncer', 384, 216]]],
+  disco: ['cy', 'db4', [['p_dball', 420, 122, 3], ['p_dtube', 40, 122, 2.8], ['p_dspk', 92, 110, 2.8], ['p_dcouch', 410, 250, 2.6]], [['d_zombie', 150, 156], ['d_roller', 340, 170], ['d_ball', 96, 226], ['d_influ', 172, 248], ['d_bouncer', 334, 250]]],
+  casino: ['ye', 'cb4', [['p_cslot', 50, 122, 3], ['p_cslot', 104, 112, 3], ['p_croul', 400, 116, 2.6], ['p_cchips', 440, 246, 2.8]], [['c_chip', 158, 166], ['c_dice', 340, 166], ['c_shark', 90, 210], ['c_dealer', 160, 250], ['c_slot', 346, 248]]]
+};
+function r3MapThumb(id) {
+  if (R3MT[id]) return R3MT[id]; var D3 = R3MS[id], L = W.L3; if (!D3) return null;
+  try {
+    var c = mk(480, 270), g = c.getContext('2d'), T = id === 'airport' ? r3Tile() : r3TileX(id), L2 = [], k; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(T, -40, -60, 620, 620); g.globalCompositeOperation = 'lighter';
+    [[90, 80, D3[0]], [400, 220, 'mg'], [250, 150, D3[0]]].forEach(function (q) { g.globalAlpha = .4; g.drawImage(glowSpr(q[2]), q[0] - 190, q[1] - 130, 380, 260); }); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    D3[2].forEach(function (p) { L2.push([p[0], p[1], p[2], p[3], 0, 0]); }); D3[3].forEach(function (p, i) { L2.push([p[0], p[1], p[2], 2.7, atan2(150 - p[2], 245 - p[1]) * .5 + (p[1] > 245 ? PI * .72 : PI * .28), i * .23 % 1]); }); L2.push([D3[1], 245, 214, 3.3, 1.35, .1]); L2.sort(function (a, b) { return a[2] - b[2]; });
+    L2.forEach(function (q) { var m = L.model(q[0]); if (!m) return; k = q[3]; var w = round(m.bw * k), h = round(m.bh * k), im = L.shot(q[0], w * 2, h * 2, { yaw: q[4], q: q[5], out: .2, ra: [.1, .9, 1], rb: [1, .2, .8] }); if (im) g.drawImage(im, q[1] - w / 2, q[2] - h * m.fy, w, h); });
+    var v = g.createRadialGradient(240, 140, 110, 240, 140, 300); v.addColorStop(0, 'rgba(5,2,16,0)'); v.addColorStop(1, 'rgba(5,2,16,.8)'); g.fillStyle = v; g.fillRect(0, 0, 480, 270); return (R3MT[id] = c);
+  } catch (e) { return null; }
+}
 /*__R3Z__*/
 function boot() {
   try { if (!R3OFF && W.L3 && W.L3.init) W.L3.init(!!(touchDev || touchSeen)); } catch (e) {}
