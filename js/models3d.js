@@ -170,7 +170,7 @@
     var sw = s.sw || 0, s0 = mp(b.chest, [-1.6, 8.8, -.6]), a1 = .95 - w * .95; b.sc1 = trs(s0[0], s0[1], s0[2], .25 + sw * .5 + f2, a1 + fl); var s1 = mp(b.sc1, [-3.4, 0, 0]); b.sc2 = trs(s1[0], s1[1], s1[2], .3 + sw * .8 + fl * 2, a1 * .9 + f2 * 1.6); var s2 = mp(b.sc2, [-3.3, 0, 0]); b.sc3 = trs(s2[0], s2[1], s2[2], .25 + sw + f2 * 2.4, a1 * .8 - fl * 2.2);
     return b;
   }
-  L3.apuBones = apuBones;
+  L3.apuBones = apuBones; L3.mk = { face: face, boots: boots, hands: hands, em: em, SD: SD };
   for (var sk in SKIN) def(sk === 'default' ? 'apu' : 'apu_' + sk, apu(sk));
   ['kat', 'mond', 'kuro', 'great', 'dag'].forEach(function (k) { def('blade_' + k, function () { return { geo: { blade: bladeGeo(k) }, bw: 10, bh: 10, fy: .5, pose: function () { return { blade: trs(0, 0, 0) }; } }; }); });
   L3.bladeGeo = bladeGeo;
@@ -291,6 +291,7 @@
     });
   });
   function R0(f) { return 3.6 + f * 1.5; }
+  L3.mk.boss = boss; L3.mk.wepBone = wepBone; L3.mk.horn = horn; L3.mk.quadLegs = quadLegs;
   /* ---- Zufallsbosse ---- */
   def('rb0', function () { return boss({ sc: 1.45, skin: 0xe0a47c, top: 0x2c4a92, sleeve: 0x2c4a92, pants: 0x1c2a58, boots: INK, glove: 0xffffff, arm: 1.9, leg: 1.85, fat: 1.75, dim: { shW: 5.4, hipW: 2.4, hipY: 10.6, th: 5.4, sh: 5.4 }, // Koffer-Kalle / Zollchef
     fn: function (g) { officer(g, 0x2c4a92); g.head.box([2, 2, .85], .25, .32, .5, YE, EM).box([2, 2, -.85], .25, .32, .5, YE, EM).box([2, .6, 0], .6, .42, 1.6, 0x4a2a1c); for (var i = 0; i < 4; i++) g.chest.sph([4 - i * .1, 6 - i * 1.7, 0], .45, YE, { m: 1, e: .3 }); for (i = -1; i < 2; i += 2) g.chest.box([0, 7.8, i * 5.4], 2.2, .6, 1.9, YE, { m: 1, e: .3 }); g.pel.cyl([0, .3, 0], 4.6, 4.5, 1.4, INK, { s: [.86, 1, 1.05] }); g.wep = new Geo(); g.wep.limb([-3, 0, 0], [5, 0, 0], .6, .6, INK).cyl([9, 0, -.4], 4.4, 4.4, .8, OR, em({ r: [0, 0, PI / 2] })).cyl([9, 0, -.6], 3.2, 3.2, 1.2, 0xffffff, em({ r: [0, 0, PI / 2] })); g.haL.box([0, -4, 0], 3, 3.2, 1.6, 0x7a3a1c).box([0, -4, 0], 3.1, .4, 1.7, YE, { m: 1 }); }, post: wepBone }); });
