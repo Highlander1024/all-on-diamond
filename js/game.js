@@ -969,10 +969,14 @@ function setupMapTimes(M, endless) {
   var ls = SWARMS[SWARMS.length - 1]; for (k = 1; k <= 300; k++) SWARMS.push(ls + k * 45);
   var lc = CHEST_TIMES[CHEST_TIMES.length - 1]; for (k = 1; k <= 120; k++) CHEST_TIMES.push(lc + k * 100);
 }
-function xpNeed(lv) { // Playtest 2: ab Lv 18 zunehmend steiler (Ziel ≈ Lv 30 bei 5:00, ≈ Lv 55 bei 10:00)
+function xpBase(lv) { // Playtest 2: ab Lv 18 zunehmend steiler (Ziel ≈ Lv 30 bei 5:00, ≈ Lv 55 bei 10:00)
   var b = 5 + (lv - 1) * 4.3 + Math.pow(lv - 1, 1.82) * .58, a = max(0, lv - 18);
   var early = 1 + .55 * max(0, 11 - lv) / 10; // Runde 8: Level 1–10 langsamer (Lv 1 ≈ +50 %, ab Lv 11 unverändert)
-  return floor(b * (1 + .165 * a) * early);
+  return b * (1 + .165 * a) * early;
+}
+function xpNeed(lv) { // Runde 16: Lv 1–15 etwa halb so schnell, danach ~30 % günstiger (Lv 15 ≈ 1:15 statt 0:40, Endlevel wie vorher)
+  if (lv <= 15) return floor(xpBase(lv) * (3.5 - .7 * (lv - 1) / 14));
+  return floor(max(xpBase(15) * 2.8, xpBase(lv) * .7));
 }
 function showAlert(t, sub, col, dur) { alertTxt = t; alertSub = sub || ''; alertCol = col || 'mg'; alertT = dur || 2; }
 function addTrauma(v) { trauma = min(1, trauma + v); }
