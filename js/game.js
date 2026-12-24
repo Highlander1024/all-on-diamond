@@ -1787,7 +1787,8 @@ function evDrawHud() { // kleine Statuszeile unter dem Timer
   if (E.k === 'gold') s += ' · +' + E.cr + ' CR';
   else if (E.k === 'drop') s += E.land ? ' · ' + floor(min(1, E.hold / 8) * 100) + ' %' : ' · LANDUNG';
   else if (E.k === 'stamp' && !E.go) s += ' · ACHTUNG';
-  if (PORT) txt(s + ' · ' + left + ' s', VW / 2, hudGy + 16, 5, I.c, 'center'); // Hochformat: unter Boss-Leisten (Mini-Spiele laufen nie gleichzeitig) else txt(s + ' · ' + left + ' s', VW - 4, 28, 5, I.c, 'right');
+  if (PORT) txt(s + ' · ' + left + ' s', VW / 2, hudGy + 16, 5, I.c, 'center'); // Hochformat: unter Boss-Leisten (Mini-Spiele laufen nie gleichzeitig)
+  else txt(s + ' · ' + left + ' s', VW - 4, 28, 5, I.c, 'right');
 }
 /* ---- Gegner-Telegraphen (Spinnen-Ziel, Geist-Ziel, Turret-Zielstrahl, Android-Aura) ---- */
 function drawMobTells(t) {
@@ -3263,10 +3264,32 @@ function applyChoice(c) {
   else G.crBonus += 40;
   recalc();
 }
-function iconCanvas(id, sz) {
-  var cv2 = mk(sz, sz), x = cv2.getContext('2d'); x.imageSmoothingEnabled = false;
-  try { x.drawImage(sicon(id), 0, 0, sz, sz); } catch (e) {}
+function iconCanvas(id, sz) { // doppelt aufgelöst (scharf auf Retina), Anzeigegröße kommt aus dem CSS
+  var n = max(sz, min(192, sz * 2)), cv2 = mk(n, n), x = cv2.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  try { x.drawImage(hicon(id), 0, 0, n, n); } catch (e) {}
   return cv2;
+}
+/* Runde 16: Symbole hochaufgelöst – 16×16-Vorlage zweimal kantenglättend verdreifacht (Scale3x), dann Licht und Kontur */
+function scale3x(src) {
+  var w = src.width, h = src.height, sd = src.getContext('2d').getImageData(0, 0, w, h), s = new Uint32Array(sd.data.buffer), c = mk(w * 3, h * 3), g = c.getContext('2d'), od = g.createImageData(w * 3, h * 3), o = new Uint32Array(od.data.buffer), W3 = w * 3;
+  function px(x, y) { return x < 0 || y < 0 || x >= w || y >= h ? 0 : s[y * w + x]; }
+  for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+    var A = px(x - 1, y - 1), B = px(x, y - 1), C = px(x + 1, y - 1), D0 = px(x - 1, y), E = px(x, y), F = px(x + 1, y), G0 = px(x - 1, y + 1), H = px(x, y + 1), I = px(x + 1, y + 1), p = y * 3 * W3 + x * 3, e = [E, E, E, E, E, E, E, E, E];
+    if (B !== H && D0 !== F) { e[0] = D0 === B ? D0 : E; e[1] = (D0 === B && E !== C) || (B === F && E !== A) ? B : E; e[2] = B === F ? F : E; e[3] = (D0 === B && E !== G0) || (D0 === H && E !== A) ? D0 : E; e[5] = (B === F && E !== I) || (H === F && E !== C) ? F : E; e[6] = D0 === H ? D0 : E; e[7] = (D0 === H && E !== I) || (H === F && E !== G0) ? H : E; e[8] = H === F ? F : E; }
+    for (var k = 0; k < 9; k++) o[p + (k / 3 | 0) * W3 + k % 3] = e[k];
+  }
+  g.putImageData(od, 0, 0); return c;
+}
+var HICON = {};
+function hicon(id) {
+  if (HICON[id]) return HICON[id];
+  var b = sicon(id), c;
+  try { var m = mk(b.width, b.height); m.getContext('2d').drawImage(b, 0, 0); c = scale3x(scale3x(m)); } catch (e) { return b; }
+  var n = 128, o = mk(n, n), g = o.getContext('2d'), k = n / max(c.width, c.height), w = c.width * k, h = c.height * k; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  var hf = mk(72, 72), hg = hf.getContext('2d'); hg.imageSmoothingEnabled = true; hg.drawImage(c, 0, 0, c.width, c.height, 0, 0, 72, 72 * c.height / c.width); // leicht weichzeichnen, damit Treppchen verschwinden
+  g.drawImage(hf, 0, 0, 72, 72, (n - w) / 2, (n - w) / 2 + (w - h) / 2, w, w); g.globalAlpha = .55; g.drawImage(c, (n - w) / 2, (n - h) / 2, w, h); g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-atop'; var l = g.createLinearGradient(0, 0, n * .7, n); l.addColorStop(0, 'rgba(255,255,255,.34)'); l.addColorStop(.42, 'rgba(255,255,255,0)'); l.addColorStop(.6, 'rgba(10,0,40,0)'); l.addColorStop(1, 'rgba(10,0,40,.42)'); g.fillStyle = l; g.fillRect(0, 0, n, n); g.globalCompositeOperation = 'source-over';
+  return (HICON[id] = o);
 }
 var ICONURL = {};
 function iconURL(id) { if (ICONURL[id]) return ICONURL[id]; var u = ''; try { u = iconCanvas(id, 32).toDataURL(); } catch (e) {} return (ICONURL[id] = u); }
@@ -3818,7 +3841,7 @@ function floatLabel(text, col) { if (floats.length > 6) floats.shift(); floats.p
 function drawFloats(dt) {
   if (!floats.length || !P) return;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  ctx.font = '6px "Press Start 2P", monospace';
+  ctx.font = fp(6);
   for (var i = floats.length - 1; i >= 0; i--) {
     var f = floats[i]; f.t += dt; if (f.t >= f.d) { floats.splice(i, 1); continue; }
     var k = f.t / f.d, sc = f.t < .12 ? lerp(.5, 1.25, f.t / .12) : f.t < .25 ? lerp(1.25, 1, (f.t - .12) / .13) : 1;
@@ -3889,11 +3912,11 @@ function wrapLines(s, maxW) {
   if (cur) out.push(cur);
   return out;
 }
-function alertBox() { // Bildschirm-Rechteck des Alarm-Banners (Sprechblasen warten, solange sie es überdecken würden)
+function alertBox() { // Bildschirm-Rechteck des Alarm-Banners in Welt-Bildschirmkoordinaten (Sprechblasen warten, solange sie es überdecken würden)
   if (!(alertT > 0) || fin || !alertTxt) return null;
-  var sc = min(1.6, alertT > 1.7 ? 1 + (alertT - 1.7) * 1.5 : 1), fz = alertTxt.length > 14 ? 11 : 16;
-  ctx.font = fz + 'px "Press Start 2P", monospace'; var w = ctx.measureText(alertTxt).width;
-  if (alertSub) { ctx.font = '7px "Press Start 2P", monospace'; w = max(w, ctx.measureText(alertSub).width); }
+  var k = 1 / (hudK || 1), sc = min(1.6, alertT > 1.7 ? 1 + (alertT - 1.7) * 1.5 : 1) * k, fz = alertTxt.length > 14 ? 12 : 17;
+  ctx.font = fh(fz); var w = ctx.measureText(alertTxt).width;
+  if (alertSub) { ctx.font = fp(7); w = max(w, ctx.measureText(alertSub).width); }
   var cx = VW / 2, cy = VH * .3;
   return [cx - w / 2 * sc - 10, cy - (fz + 8) * sc, cx + w / 2 * sc + 10, cy + (alertSub ? 22 : 8) * sc + 10];
 }
@@ -3908,7 +3931,7 @@ function drawBubble() {
   if (!bubble || !P || G.dead || fin) return;
   var AB = alertBox();
   var b = bubble, k = b.t, pop = k < .12 ? easeOut(k / .12) : 1, fade = b.d - k < .25 ? (b.d - k) / .25 : 1;
-  ctx.font = '6px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = fp(6); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   var ls = wrapLines(b.s, 120), w = 0, i;
   for (i = 0; i < ls.length; i++) w = max(w, ctx.measureText(ls[i]).width);
   var bw = round(w + 10), bh = ls.length * 9 + 6; bubbleH = bh; var px = round(P.x - camX), py = round(P.y - camY - 16 - (pScale() - 1) * 20); // Runde 15: über dem Kopf, auch bei großer Figur
@@ -3991,7 +4014,7 @@ function drawTalks() {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (var i = 0; i < talks.length; i++) {
     var b = talks[i], e = b.e, big = b.big, fs = big ? 8 : 6, lh = big ? 11 : 9;
-    ctx.font = fs + 'px "Press Start 2P", monospace';
+    ctx.font = fp(fs);
     var ls = wrapLines(b.s, big ? 190 : 120), w = 0, j;
     for (j = 0; j < ls.length; j++) w = max(w, ctx.measureText(ls[j]).width);
     var bw = round(w + (big ? 14 : 10)), bh = ls.length * lh + (big ? 8 : 6);
@@ -3999,7 +4022,7 @@ function drawTalks() {
     var ax = round(e.x - camX), ay = round(e.y - camY - top);
     var bx = round(clamp(ax - bw / 2, 3, VW - bw - 3)), by = round(clamp(ay - bh - 6, e.boss ? 76 : 50, VH - bh - 28));
     b.hid = overlapsAlert(AB, bx - 3, by - 9, bw + 6, bh + 15);
-    if (b.hid) { ctx.font = fs + 'px "Press Start 2P", monospace'; continue; }
+    if (b.hid) { ctx.font = fp(fs); continue; }
     var pop = b.t < .14 ? easeOut(b.t / .14) : 1, fade = b.d - b.t < .3 ? (b.d - b.t) / .3 : 1;
     var col = big ? cstr(e.col || 'rd', 1) : '#ffc21a', tcol = big ? '#ffffff' : '#ffe9a0';
     ctx.save(); ctx.globalAlpha = fade;
@@ -4020,12 +4043,12 @@ function drawTalks() {
     ctx.globalAlpha = fade * .7; ctx.drawImage(TC, bx - 2, by - 2); ctx.globalAlpha = fade;
     // Namensschild
     var nm = e.boss ? (e.prime ? 'BjörN Prime' : (e.bname || BOSS_NAMES[e.bi]).split(' · ')[0]) : e.elite;
-    ctx.font = '5px "Press Start 2P", monospace';
+    ctx.font = fp(5);
     var nw = ctx.measureText(nm).width + 6;
     ctx.fillStyle = col; ctx.fillRect(bx + 3, by - 7, nw, 7);
     ctx.fillStyle = '#0a0414'; ctx.fillText(nm, bx + 3 + nw / 2, by - 3);
     // Text
-    ctx.font = fs + 'px "Press Start 2P", monospace';
+    ctx.font = fp(fs);
     for (j = 0; j < ls.length; j++) {
       var ly = by + (big ? 4 : 3) + lh / 2 + j * lh + 1;
       ctx.fillStyle = '#000'; ctx.fillText(ls[j], pcx + 1, ly + 1);
@@ -4036,7 +4059,7 @@ function drawTalks() {
   ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
 }
 function worldLabel(s, x, y, col) {
-  ctx.font = '5px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.font = fp(5); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   ctx.lineWidth = 2.5; ctx.strokeStyle = '#140800'; ctx.strokeText(s, round(x), round(y));
   ctx.fillStyle = col; ctx.fillText(s, round(x), round(y));
   ctx.textBaseline = 'alphabetic';
@@ -4406,7 +4429,7 @@ function announce(s) {
     var k = typeof s === 'number' ? ((s | 0) % AL.length + AL.length) % AL.length : pick(pool);
     G.annUsed[k] = 1; s = AL[k];
   }
-  ctx.font = '6px "Press Start 2P", monospace';
+  ctx.font = fp(6);
   tick = { s: s, t: 0, w: ctx.measureText(s).width || s.length * 6, out: -1 };
   G.annN++; sfx('chime');
   return s;
@@ -4427,7 +4450,7 @@ function drawTicker(dt) {
   if (k.out >= 0) sl = max(0, 1 - (k.t - k.out) / .35);
   var bh = 11, y0 = round(VH - bh * sl);
   hudB = bh * sl;
-  ctx.font = '6px "Press Start 2P", monospace'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  ctx.font = fp(6); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   ctx.fillStyle = 'rgba(8,4,2,.92)'; ctx.fillRect(0, y0, VW, bh);
   ctx.fillStyle = '#5a3a10'; ctx.fillRect(0, y0, VW, 1);
   // Label
@@ -4439,22 +4462,14 @@ function drawTicker(dt) {
   else if (MT.id === 'karaoke') { ctx.fillRect(px0 + 2, py0, 3, 3); ctx.fillRect(px0 + 3, py0 + 3, 1, 3); } // Mikro
   else if (MT.id === 'disco') { ctx.fillRect(px0 + 1, py0, 5, 5); ctx.fillStyle = tcol; ctx.fillRect(px0 + 3, py0 + 2, 1, 1); ctx.fillStyle = '#1a0e00'; } // Platte
   else { ctx.fillRect(px0 + 3, py0, 1, 1); ctx.fillRect(px0 + 2, py0 + 1, 3, 1); ctx.fillRect(px0 + 1, py0 + 2, 5, 1); ctx.fillRect(px0 + 2, py0 + 3, 3, 1); ctx.fillRect(px0 + 3, py0 + 4, 1, 1); } // Diamant
-  ctx.font = '5px "Press Start 2P", monospace'; ctx.fillText(MT.tick || 'DURCHSAGE', 13, y0 + bh / 2 + 1);
+  ctx.font = fp(5); ctx.fillText(MT.tick || 'DURCHSAGE', 13, y0 + bh / 2 + 1);
   // Laufschrift
-  ctx.font = '6px "Press Start 2P", monospace';
+  ctx.font = fp(6);
   var x = VW - (k.t - .3) * TICK_SP;
   ctx.save(); ctx.beginPath(); ctx.rect(TICK_LW + 2, y0 + 1, VW - TICK_LW - 2, bh - 1); ctx.clip();
   if (!MOB) { ctx.shadowColor = tcol; ctx.shadowBlur = 4 * DPR; } // Runde 10: shadowBlur auf Mobil (WebKit) sehr teuer
   ctx.fillStyle = tcol; ctx.fillText(k.s, round(x), y0 + bh / 2 + 1);
   ctx.shadowBlur = 0; ctx.restore();
-  // LED-Raster (Geräte-Pixel)
-  if (S >= 2) {
-    if (!ledPat || ledS !== S) {
-      var pc = mk(S, S), px = pc.getContext('2d'); px.fillStyle = 'rgba(0,0,0,.55)'; px.fillRect(S - 1, 0, 1, S); px.fillRect(0, S - 1, S, 1);
-      ledPat = ctx.createPattern(pc, 'repeat'); ledS = S;
-    }
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = ledPat; ctx.fillRect((TICK_LW + 2) * S, (y0 + 1) * S, (VW - TICK_LW - 2) * S, (bh - 1) * S); ctx.restore();
-  }
   ctx.textBaseline = 'alphabetic';
 }
 
@@ -4610,10 +4625,15 @@ function update(dt) {
 
 /* ======================= Rendering ======================= */
 var drawList = [], wtLast = 0, chLast = 0;
+/* Runde 16: neue Schrift – Chakra Petch (Text) und Orbitron (Überschriften); Größen bleiben in den alten „Pixel“-Einheiten */
+var F3 = '"Chakra Petch", "Segoe UI", sans-serif', F3T = '"Orbitron", "Chakra Petch", sans-serif', FPC = {};
+function fp(n) { return FPC[n] || (FPC[n] = '600 ' + (n * 1.34).toFixed(2) + 'px ' + F3); }
+function fh(n) { return '900 ' + (n * 1.12).toFixed(2) + 'px ' + F3T; }
+function fn3(n) { return 'italic 700 ' + (n * 1.62).toFixed(2) + 'px ' + F3; } // Schadenszahlen
 function txt(s, x, y, size, col, align, sh) {
-  ctx.font = size + 'px "Press Start 2P", monospace';
+  ctx.font = size >= 11 ? fh(size) : fp(size);
   ctx.textAlign = align || 'left';
-  if (sh !== false) { ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillText(s, x + 1, y + 1); }
+  if (sh !== false) { ctx.fillStyle = 'rgba(3,1,12,.85)'; ctx.fillText(s, x + .6, y + .7); }
   ctx.fillStyle = col; ctx.fillText(s, x, y);
 }
 function dImg(img, x, y) { ctx.drawImage(img, round(x - img.width / 2), round(y - img.height / 2)); }
@@ -4643,6 +4663,7 @@ function pfMark(k) { // Runde 10: Abschnitts-Profiler (nur __dbg.perf mit sect) 
   var n = performance.now(); PF.st[k] = (PF.st[k] || 0) + n - PF.lt; PF.lt = n;
 }
 function render(dt) {
+  if (hudSv) hudPop();
   r3Sync(dt);
   if (PF.sec) { try { ctx.getImageData(0, 0, 1, 1); } catch (e) {} PF.lt = performance.now(); PF.sn++; }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -5653,10 +5674,10 @@ var NUMK = .8;
 var NOUT = [null, ['#1a0004', 3.2, '#5a0010', 1.4], ['#04140a', 3.4, '#d0142e', 1.8], ['#2a0008', 3.6, '#ffffff', 1.8]];
 function numStyle(st) { // → [Schriftgröße (Welt-px), [[Umrissfarbe, Breite]...], Füllung ('g1'/'g2' = Rache-Verlauf), Atlas-Überskalierung]
   var k = NUMK, c = st.charAt(0), n = +st.charAt(1), O = NOUT[n];
-  if (st === 'n') return [5 * k, [['#140820', 2 * k]], '#ffffff', 1];
+  if (st === 'n') return [5 * k, [['#0a0418', 2 * k]], '#ffffff', 1];
   if (st === 'hl') return [6.3 * k, [['#140820', 2 * k]], '#4dff88', 1];
   if (st === 'hs') return [4.5 * k, [['#140820', 2 * k]], '#4dff88', 1];
-  if (st === 'c') return [7.2 * k, [['#2a0020', 4 * k], ['#ff2bd6', 2 * k]], '#ffe600', 1.15];
+  if (st === 'c') return [8 * k, [['#1a0410', 4 * k], ['#c8300a', 1.7 * k]], '#ffe04a', 1.15];
   if (st === 'B') return [11.5 * k, [['#06001a', 5.5 * k], ['#00eaff', 2.8 * k]], '#ffffff', 1.25]; // Ulti-Bonus gegen Bosse
   if (st === 'Bl') return [4.6 * k, [['#06001a', 2.6 * k]], '#00eaff', 1];
   if (c === 'r') return [5.4 * k, [[O[0], O[1] * k], [O[2], O[3] * k]], n === 1 ? 'g1' : n === 2 ? '#9dff3a' : '#ff1f4b', 1];
@@ -5665,7 +5686,7 @@ function numStyle(st) { // → [Schriftgröße (Welt-px), [[Umrissfarbe, Breite]
 var NATL = {}, NCHARS = '0123456789!+-.', natlOk = null;
 function fontsReady() {
   if (natlOk) return true;
-  try { if (!D.fonts || !D.fonts.check || D.fonts.check('8px "Press Start 2P"')) { natlOk = true; return true; } } catch (e) { natlOk = true; return true; }
+  try { if (!D.fonts || !D.fonts.check || D.fonts.check('italic 700 8px ' + F3)) { natlOk = true; return true; } } catch (e) { natlOk = true; return true; }
   return false;
 }
 try { if (D.fonts && D.fonts.addEventListener) D.fonts.addEventListener('loadingdone', function () { NATL = {}; natlOk = null; }); } catch (e) {}
@@ -5676,11 +5697,11 @@ function numAtlas(st) {
   try {
     var Y = numStyle(st), R = S * Y[3], fs = Y[0] * R, outs = Y[1], mw = 0, i, j;
     for (i = 0; i < outs.length; i++) mw = max(mw, outs[i][1]);
-    var pad = Math.ceil(mw * R / 2) + 2, font = fs + 'px "Press Start 2P", monospace';
+    var pad = Math.ceil(mw * R / 2) + 2, font = fn3(fs);
     var mx = mk(4, 4).getContext('2d'); mx.font = font;
     var g = {}, cw = 0;
     for (i = 0; i < NCHARS.length; i++) { var w = Math.ceil(mx.measureText(NCHARS[i]).width); g[NCHARS.charCodeAt(i)] = { x: 0, a: w }; cw = max(cw, w); }
-    cw += pad * 2; var ch = Math.ceil(fs) + pad * 2, rows = outs.length + 1;
+    cw += pad * 2; var ch = Math.ceil(fs * 1.5) + pad * 2, rows = outs.length + 1;
     var c = mk(cw * NCHARS.length, ch * rows), x = c.getContext('2d');
     x.font = font; x.textAlign = 'left'; x.textBaseline = 'middle'; x.lineJoin = 'round';
     for (j = 0; j < rows; j++) {
@@ -5711,7 +5732,7 @@ function drawNumAtlas(A, s, x, y, sc) { // Zahl mittig bei (x, y) in Weltkoordin
   return true;
 }
 function drawNumText(n, Y, x, y, sc) { // Rückfall (Schrift noch nicht geladen / Zeichen nicht im Atlas)
-  ctx.font = (Y[0] * sc).toFixed(2) + 'px "Press Start 2P", monospace';
+  ctx.font = fn3(Y[0] * sc);
   var o = Y[1]; ctx.strokeStyle = o[0][0]; ctx.lineWidth = o[0][1] * sc; ctx.strokeText(n.s, x, y);
   ctx.fillStyle = Y[2].charAt(0) === 'g' ? '#ff9a2a' : Y[2]; ctx.fillText(n.s, x, y);
 }
@@ -5818,12 +5839,12 @@ function drawCutIn(p, img, title, sub, cA, cB, tFill, tStroke, edge, mir) { // m
   }
   // Text
   var fsz = min(26, floor(VW / (title.length + 6)));
-  ctx.font = fsz + 'px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.font = fh(fsz); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   var tx = (VW * .1 + (1 - inT) * -80) * sg;
   ctx.lineWidth = 6; ctx.strokeStyle = '#1a0020'; ctx.strokeText(title, tx, -4);
   ctx.lineWidth = 3; ctx.strokeStyle = tStroke || '#ff2bd6'; ctx.strokeText(title, tx, -4);
   ctx.fillStyle = tFill || '#ffe600'; ctx.fillText(title, tx, -4);
-  ctx.font = '8px "Press Start 2P", monospace'; ctx.fillStyle = '#e8ffff'; ctx.fillText(sub, tx, fsz * .5 + 12);
+  ctx.font = fp(8); ctx.fillStyle = '#e8ffff'; ctx.fillText(sub, tx, fsz * .5 + 12);
   ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
 /* ---- Ulti-Stufen-Effekte (Bildschirmraum): Pinsel-Emblem, bildschirmweites Kreuz ---- */
@@ -5931,138 +5952,136 @@ function drawCinematics() {
   drawUltPop(); // Runde 14: kleines Pop-up für Teil 2 der Ultis
 }
 
-/* ---- HUD ---- */
+/* ---- HUD (Runde 16 neu: Lebens-/Ulti-Block unten Mitte, Fähigkeiten daneben, mehrlagige Bossleiste) ---- */
+function cutBox(x, y, w, h, c) { ctx.beginPath(); ctx.moveTo(x + c, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h - c); ctx.lineTo(x + w - c, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + c); ctx.closePath(); }
+function hGrad(y, h, a, b) { var g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, a); g.addColorStop(1, b); return g; }
+function hPanel(x, y, w, h, col, al) { cutBox(x, y, w, h, 4); ctx.fillStyle = hGrad(y, h, 'rgba(24,18,58,.9)', 'rgba(7,4,20,.9)'); ctx.fill(); var a = ctx.globalAlpha; ctx.globalAlpha = a * al; ctx.strokeStyle = col; ctx.lineWidth = .8; ctx.stroke(); ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(x + 4, y, 14, 1.2); }
+function skewBar(x, y, w, h, k) { ctx.beginPath(); ctx.moveTo(x + k, y); ctx.lineTo(x + w + k, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.closePath(); }
+var hudHp = 1, hudHpG = null;
+function hBar(x, y, w, h, f, g, c0, c1, tick) { // schräge Leiste: Hintergrund, verzögerter weißer Rest (g), Füllung mit Glanzkante, Teilstriche
+  var k = h * .5; skewBar(x - 1, y - 1, w + 2, h + 2, k); ctx.fillStyle = 'rgba(5,3,16,.92)'; ctx.fill(); ctx.strokeStyle = 'rgba(150,170,255,.4)'; ctx.lineWidth = .6; ctx.stroke();
+  if (g > f + .002) { skewBar(x, y, w * g, h, k); ctx.fillStyle = 'rgba(255,245,235,.85)'; ctx.fill(); }
+  if (f > 0) { skewBar(x, y, w * f, h, k); ctx.fillStyle = hGrad(y, h, c0, c1); ctx.fill(); skewBar(x + k * .6, y + h * .12, w * f, h * .22, k * .22); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fill(); }
+  if (tick) { ctx.fillStyle = 'rgba(4,2,14,.55)'; for (var i = 1; i < tick; i++) ctx.fillRect(x + w * i / tick + k * .5 - .3, y, .6, h); }
+}
+var BLAY = [['#ff5a72', '#b00a2c'], ['#ffa24a', '#c24a06'], ['#c06bff', '#5a1ab8'], ['#4ab4ff', '#1550c0'], ['#ff62d6', '#a80c86']];
+function hudBoss(b, x, y, w, h, t) { // Lost-Ark-Prinzip: viele Lebensbalken übereinander, „×N“ zählt herunter
+  var N = b.prime ? 40 : b.rb != null ? 15 : 20 + (b.bi | 0) * 5, f = clamp(b.hp / b.mhp, 0, 1), d = r3Dt || 0;
+  if (b.hv == null || b.hv < f) b.hv = f; if (b.hvL !== f) { b.hvL = f; b.hvT = .28; } if ((b.hvT -= d) <= 0) b.hv = max(f, b.hv - d * max(.04, (b.hv - f) * 3.2));
+  var v = f * N, n = f > 0 ? Math.ceil(v - 1e-6) : 0, lf = n ? v - (n - 1) : 0, vv = b.hv * N - (n - 1), A = BLAY[n % 5], B = n > 1 ? BLAY[(n - 1) % 5] : null, k = h * .5;
+  skewBar(x - 2, y - 2, w + 4, h + 4, k); ctx.fillStyle = 'rgba(5,3,16,.94)'; ctx.fill(); ctx.strokeStyle = b.enr ? '#ff2650' : cstr(b.col, .9); ctx.lineWidth = .9; ctx.stroke();
+  if (B) { skewBar(x, y, w, h, k); ctx.fillStyle = hGrad(y, h, B[0], B[1]); ctx.globalAlpha = .55; ctx.fill(); ctx.globalAlpha = 1; }
+  if (vv > lf) { skewBar(x, y, w * min(1, vv), h, k); ctx.fillStyle = '#fff4e0'; ctx.fill(); }
+  skewBar(x, y, w * lf, h, k); ctx.fillStyle = b.shield > 0 && floor(t * 12) % 2 ? '#ffffff' : hGrad(y, h, A[0], A[1]); ctx.fill();
+  skewBar(x + k * .7, y + h * .12, w * lf, h * .2, k * .2); ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fill();
+  if (b.prime) { ctx.fillStyle = '#ffe600'; ctx.fillRect(x + w / 2, y - 2, .8, h + 4); }
+  txt('×' + n, x + w - 3, y + h - 1.4, h * .72, '#ffffff', 'right');
+  txt(Math.ceil(f * 100) + ' %', x + 5, y + h - 1.6, h * .55, 'rgba(255,255,255,.85)', 'left');
+}
+function hDiamond(x, y, r, col, s) { // Stufe im Karo (All on Diamond)
+  ctx.globalCompositeOperation = 'lighter'; glowAt('cy', x, y, r * 1.9, .3); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fillStyle = hGrad(y - r, r * 2, '#1a2c5e', '#0a0620'); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, y - r + 2.6); ctx.lineTo(x + r - 2.6, y); ctx.lineTo(x, y + r - 2.6); ctx.lineTo(x - r + 2.6, y); ctx.closePath(); ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = .5; ctx.stroke();
+  txt(s, x, y + r * .26, r * (s.length > 2 ? .46 : .58), '#ffffff', 'center');
+}
 function drawHUD() {
-  var t = realT, i;
-  ctx.textBaseline = 'alphabetic';
-  // XP-Leiste
+  var t = realT, i, PT = PORT, RX = hudRX(), MX = mouse.x * hudK, MY = mouse.y * hudK;
+  ctx.textBaseline = 'alphabetic'; ctx.imageSmoothingEnabled = true;
+  var sh = ctx.createLinearGradient(0, 0, 0, 46); sh.addColorStop(0, 'rgba(6,2,20,.62)'); sh.addColorStop(1, 'rgba(6,2,20,0)'); ctx.fillStyle = sh; ctx.fillRect(-60, 0, VW + 120, 46);
+  // Erfahrungsleiste: schmale Lichtlinie ganz oben
   var fr = clamp(G.xp / G.need, 0, 1);
-  ctx.fillStyle = 'rgba(6,2,16,.88)'; ctx.fillRect(0, 0, VW, 9);
-  ctx.fillStyle = '#0a3550'; ctx.fillRect(1, 1, VW - 2, 6);
-  ctx.fillStyle = '#00d8ff'; ctx.fillRect(1, 1, round((VW - 2) * fr), 6);
-  ctx.fillStyle = '#c8fbff'; ctx.fillRect(1, 1, round((VW - 2) * fr), 1);
-  ctx.fillStyle = '#ff2bd6'; ctx.fillRect(0, 8, VW, 1);
-  txt('LV ' + G.level, VW - 4, 8, 6, '#ffe600', 'right', true);
-  var PT = PORT, RX = hudRX(); // Mobil-Hochformat: kompaktes HUD (Waffen klein links, Timer Mitte, Pause rechts)
-  // Timer
-  var tl = fmtT(G.t), tcol = !G.endless && G.t >= G.len - 30 ? (floor(t * 4) % 2 ? '#ffe600' : '#ff2bd6') : '#e8ffff';
-  ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; glowAt('cy', VW / 2, PT ? 20 : 22, PT ? 26 : 34, .18); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-  if (PT) {
-    txt(tl, VW / 2, 25, 11, tcol, 'center');
-    txt((G.endless ? 'ENDLOS · ' : '') + mapDef().short.toUpperCase(), VW / 2, 32, 4, G.endless ? '#ff6be0' : '#8fd8e8', 'center');
-    txt('KILLS ' + G.kills, VW / 2, 41, 5, '#ff6be0', 'center');
-  } else {
-    txt(tl, VW / 2, 31, 16, tcol, 'center');
-    txt((G.endless ? 'ENDLOS · ' : 'ZIEL ' + fmtT(G.len) + ' · ') + mapDef().short.toUpperCase(), VW / 2, 39, 4, G.endless ? '#ff6be0' : '#8fd8e8', 'center');
-    // Kills
-    txt('KILLS ' + G.kills, RX, 22, 7, '#ff6be0', 'right');
-  }
+  ctx.fillStyle = 'rgba(6,3,20,.9)'; ctx.fillRect(-60, 0, VW + 120, 4.4);
+  var xg = ctx.createLinearGradient(0, 0, VW, 0); xg.addColorStop(0, '#0a78ff'); xg.addColorStop(.6, '#00e4ff'); xg.addColorStop(1, '#a8fbff'); ctx.fillStyle = xg; ctx.fillRect(0, .8, VW * fr, 2.8);
+  ctx.globalCompositeOperation = 'lighter'; glowAt('cy', VW * fr, 2.2, 12, .75); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(255,43,214,.8)'; ctx.fillRect(-60, 4.4, VW + 120, .6);
+  // Zeit
+  var tl = fmtT(G.t), tcol = !G.endless && G.t >= G.len - 30 ? (floor(t * 4) % 2 ? '#ffe600' : '#ff2bd6') : '#f4fbff', tw0 = PT ? 62 : 96, th0 = PT ? 15 : 20, ty0 = PT ? 11 : 9;
+  skewBar(VW / 2 - tw0 / 2 - 4, ty0, tw0, th0, 8); ctx.fillStyle = 'rgba(10,5,30,.72)'; ctx.fill(); ctx.strokeStyle = 'rgba(0,240,255,.45)'; ctx.lineWidth = .7; ctx.stroke();
+  txt(tl, VW / 2, ty0 + (PT ? 12 : 15.6), PT ? 11 : 14, tcol, 'center');
+  txt((G.endless ? 'ENDLOS · ' : PT ? '' : 'ZIEL ' + fmtT(G.len) + ' · ') + mapDef().short.toUpperCase(), VW / 2, ty0 + th0 + 7, 4.4, G.endless ? '#ff6be0' : '#9fe4f2', 'center');
+  if (PT) txt(G.kills + ' KILLS', VW / 2, 42, 5, '#ff8be8', 'center');
+  else { txt(G.kills + '', RX, 21, 9, '#ffffff', 'right'); ctx.font = fp(9); txt('KILLS', RX - ctx.measureText(G.kills + '').width - 4, 21, 5, '#ff6be0', 'right'); }
   // Waffen + Module
-  var x0 = 4, y0 = 13;
-  var tip = null;
-  if (PT) { ctx.save(); ctx.translate(3, 12); ctx.scale(.7, .7); x0 = 0; y0 = 0; }
+  var x0 = 6, y0 = 10, tip = null, gp = 20;
+  if (PT) { ctx.save(); ctx.translate(3, 11); ctx.scale(.7, .7); x0 = 0; y0 = 0; }
   for (i = 0; i < G.wepOrder.length; i++) {
-    var wid = G.wepOrder[i], W0 = WEAPONS[wid], sx0 = x0 + i * 19;
-    drawSlot(sicon(W0.icon), sx0, y0, G.wep[wid], W0.max, W0.rar >= 1 ? RAR[W0.rar].c : '#00f0ff', W0.rar);
+    var wid = G.wepOrder[i], W0 = WEAPONS[wid], sx0 = x0 + i * gp;
+    drawSlot(hicon(W0.icon), sx0, y0, G.wep[wid], W0.max, W0.rar >= 1 ? RAR[W0.rar].c : '#00f0ff', W0.rar);
     var wp = evoPartner(W0);
-    if (wp) { // Mini-Icon des Evolutions-Partners unter dem Slot
-      ctx.globalAlpha = wp.ok ? 1 : .55; ctx.drawImage(sicon(PASSIVES[wp.id].icon), sx0 + 9, y0 + 9, 8, 8); ctx.globalAlpha = 1;
-      if (wp.ok) { ctx.fillStyle = '#0a0414'; ctx.fillRect(sx0 + 13, y0 + 6, 4, 4); ctx.fillStyle = '#4dff88'; ctx.fillRect(sx0 + 14, y0 + 7, 2, 2); }
+    if (wp) { // kleines Symbol des Evolutions-Partners unten rechts
+      ctx.globalAlpha = wp.ok ? 1 : .5; ctx.drawImage(hicon(PASSIVES[wp.id].icon), sx0 + 10, y0 + 10, 8, 8); ctx.globalAlpha = 1;
+      if (wp.ok) { ctx.fillStyle = '#0a0414'; ctx.beginPath(); ctx.arc(sx0 + 16.5, y0 + 9.5, 2.2, 0, TAU); ctx.fill(); ctx.fillStyle = '#4dff88'; ctx.beginPath(); ctx.arc(sx0 + 16.5, y0 + 9.5, 1.4, 0, TAU); ctx.fill(); }
     }
-    if (mouse.has && mouse.x >= sx0 - 1 && mouse.x < sx0 + 17 && mouse.y >= y0 - 1 && mouse.y < y0 + 20)
+    if (mouse.has && MX >= sx0 - 1 && MX < sx0 + 18 && MY >= y0 - 1 && MY < y0 + 21)
       tip = [W0.name, W0.rar >= 2 ? RAR[W0.rar].n : (W0.rar === 1 ? 'Selten · ' : '') + 'Stufe ' + G.wep[wid] + '/' + W0.max, RAR[W0.rar].c,
         wp ? (W0.trans ? 'Transzendiert mit: ' : 'Entwickelt mit: ') + wp.names + wp.tl + (wp.ok ? ' ✓' : '') : '', wp ? PASSIVES[wp.id].icon : null, wp && wp.ok];
   }
   for (i = 0; i < G.pasOrder.length; i++) {
-    var pid = G.pasOrder[i], sx1 = x0 + i * 19;
-    drawSlot(sicon(PASSIVES[pid].icon), sx1, y0 + 22, G.pas[pid], 5, '#ff2bd6', -1);
-    if (mouse.has && mouse.x >= sx1 - 1 && mouse.x < sx1 + 17 && mouse.y >= y0 + 21 && mouse.y < y0 + 42)
+    var pid = G.pasOrder[i], sx1 = x0 + i * gp;
+    drawSlot(hicon(PASSIVES[pid].icon), sx1, y0 + 24, G.pas[pid], 5, '#ff2bd6', -1);
+    if (mouse.has && MX >= sx1 - 1 && MX < sx1 + 18 && MY >= y0 + 23 && MY < y0 + 45)
       tip = [PASSIVES[pid].name, PASSIVES[pid].d + ' · Stufe ' + G.pas[pid], '#ff6be0'];
   }
   if (PT) { ctx.restore(); tip = null; }
   if (tip) {
-    ctx.font = '6px "Press Start 2P", monospace';
-    var tw = max(ctx.measureText(tip[0]).width, ctx.measureText(tip[1]).width) + 8, th2 = tip[3] ? 34 : 22;
-    if (tip[3]) { ctx.font = '5px "Press Start 2P", monospace'; tw = max(tw, ctx.measureText(tip[3]).width + 20); }
-    var tx0 = min(VW - tw - 2, mouse.x + 12), ty0 = mouse.y + 12;
-    ctx.fillStyle = 'rgba(6,2,16,.92)'; ctx.fillRect(tx0, ty0, tw, th2); ctx.strokeStyle = tip[2]; ctx.lineWidth = 1; ctx.strokeRect(tx0 + .5, ty0 + .5, tw - 1, th2 - 1);
-    txt(tip[0], tx0 + 4, ty0 + 9, 6, tip[2], 'left'); txt(tip[1], tx0 + 4, ty0 + 18, 5, '#cde', 'left');
-    if (tip[3]) { ctx.drawImage(sicon(tip[4]), tx0 + 4, ty0 + 22, 9, 9); txt(tip[3], tx0 + 16, ty0 + 30, 5, tip[5] ? '#6dff9a' : '#ffd77a', 'left'); }
+    ctx.font = fp(6); var tw = ctx.measureText(tip[0]).width; ctx.font = fp(5); tw = max(tw, ctx.measureText(tip[1]).width) + 12; var th2 = tip[3] ? 37 : 25;
+    if (tip[3]) tw = max(tw, ctx.measureText(tip[3]).width + 24);
+    var tx0 = min(VW - tw - 2, MX + 12), ty1 = MY + 12; hPanel(tx0, ty1, tw, th2, tip[2], 1);
+    txt(tip[0], tx0 + 6, ty1 + 11, 6, tip[2], 'left'); txt(tip[1], tx0 + 6, ty1 + 20, 5, '#dde8f6', 'left');
+    if (tip[3]) { ctx.drawImage(hicon(tip[4]), tx0 + 5, ty1 + 24, 10, 10); txt(tip[3], tx0 + 18, ty1 + 32, 5, tip[5] ? '#6dff9a' : '#ffd77a', 'left'); }
   }
-  // HP-Anzeige (Zahl)
-  var hpc = P.hp / ST.maxHp < .3 ? '#ff2650' : '#6dff9a';
-  if (PT) { // Hochformat: HP-Leiste oben links unter den Waffen
-    var hpw = 70, hpf = clamp(P.hp / ST.maxHp, 0, 1);
-    ctx.fillStyle = 'rgba(6,2,16,.85)'; ctx.fillRect(3, 45, hpw + 2, 5); ctx.fillStyle = '#1a3a22'; ctx.fillRect(4, 46, hpw, 3);
-    ctx.fillStyle = hpc; ctx.fillRect(4, 46, round(hpw * hpf), 3);
-    txt('HP ' + ceil(max(0, P.hp)) + '/' + ST.maxHp, 4, 57, 5, hpc, 'left');
-  } else txt('HP ' + ceil(max(0, P.hp)) + '/' + ST.maxHp, 4, VH - 6 - hudB, 6, hpc, 'left');
-  // Ulti-Leiste (bei Touch im ULTI-Knopf integriert)
-  var uw = min(160, VW * .4), ux = round(VW / 2 - uw / 2), uy = round(VH - 16 - hudB), full = G.ult >= 1;
-  if (!TOUCH) {
-  ctx.fillStyle = 'rgba(6,2,16,.85)'; ctx.fillRect(ux - 2, uy - 2, uw + 4, 9);
-  ctx.fillStyle = '#2a0a33'; ctx.fillRect(ux, uy, uw, 5);
-  var uc = full ? (floor(t * 8) % 2 ? '#ffe600' : '#ff2bd6') : '#ff2bd6';
-  if (!full && ultTier()) uc = ultTier() === 2 ? '#ffd84a' : '#b45aff';
-  ctx.fillStyle = uc; ctx.fillRect(ux, uy, round(uw * G.ult), 5);
-  ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(ux, uy, round(uw * G.ult), 1);
-  ctx.strokeStyle = full ? '#ffe600' : '#7a2a7a'; ctx.lineWidth = 1; ctx.strokeRect(ux - 1.5, uy - 1.5, uw + 3, 8);
-  var utr = ultTier(); txt(ultTiers()[utr].hud, ux, uy - 4, 5, full ? '#ffe600' : utr === 2 ? '#ffe9a0' : utr ? '#d6a8ff' : '#c9a0d8', 'left');
-  txt(floor(G.ult * 100) + '%', ux + uw, uy - 4, 5, '#c9a0d8', 'right');
-  txt('R', ux - 5, uy + 6, 5, full ? '#ffe600' : '#8a6a9a', 'right'); // Runde 14: Ulti-Taste
-  skHUD(ux + uw + 8, uy); // Runde 13: Fähigkeiten-Slots
-  if (full && !ult && !fin) {
-    var pa = .55 + .45 * sin(t * 7);
-    ctx.globalAlpha = pa; txt('R / RECHTSKLICK: ULTI', VW / 2, uy - 12, 7, '#ffe600', 'center'); ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; glowAt('ye', VW / 2, uy + 2, uw * .6, .25 * pa); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  // Leben
+  var hpF = clamp(P.hp / ST.maxHp, 0, 1), low = hpF < .3, h0 = low ? '#ff5a78' : '#5dffa0', h1 = low ? '#b00828' : '#0a9a58', hpS = ceil(max(0, P.hp)) + ' / ' + ST.maxHp;
+  if (hudHpG !== G || hudHp < hpF) { hudHpG = G; hudHp = hpF; } hudHp = max(hpF, hudHp - (r3Dt || 0) * .45);
+  if (PT) { hBar(5, 46, 74, 6, hpF, hudHp, h0, h1, 0); txt(hpS, 45, 51.4, 4.4, '#ffffff', 'center'); hDiamond(VW - 14, hudPauseBot() + 14, 11, '#00f0ff', G.level + ''); }
+  else if (TOUCH) { var tw3 = min(150, VW * .3), tx3a = VW / 2 - tw3 / 2, tyh = VH - 14 - hudB; hBar(tx3a, tyh, tw3, 8, hpF, hudHp, h0, h1, 10); txt(hpS, VW / 2, tyh + 6.6, 5, '#ffffff', 'center'); hDiamond(tx3a - 15, tyh + 3, 12, '#00f0ff', G.level + ''); }
+  else {
+    var nS = G.sk ? G.sk.length : 0, bw0 = 190, tot = 30 + bw0 + 12 + 25 + nS * 25, bx0 = round(VW / 2 - tot / 2), byy = VH - 32 - hudB, full = G.ult >= 1, utr = ultTier();
+    var gs = ctx.createLinearGradient(0, byy - 16, 0, VH - hudB); gs.addColorStop(0, 'rgba(6,2,20,0)'); gs.addColorStop(1, 'rgba(6,2,20,.72)'); ctx.fillStyle = gs; ctx.fillRect(-60, byy - 16, VW + 120, VH - hudB - byy + 16);
+    hDiamond(bx0 + 13, byy + 9, 15, full ? '#ffe600' : '#00f0ff', G.level + '');
+    var lx = bx0 + 32; hBar(lx, byy, bw0, 10, hpF, hudHp, h0, h1, 10); txt(hpS, lx + bw0 / 2 + 2, byy + 8, 6, '#ffffff', 'center');
+    if (low && floor(t * 6) % 2) { skewBar(lx - 1, byy - 1, bw0 + 2, 12, 5); ctx.strokeStyle = '#ff2650'; ctx.lineWidth = 1.2; ctx.stroke(); }
+    var U0 = full ? ['#fff3a0', '#ff9a00'] : utr === 2 ? ['#ffe28a', '#c07a10'] : utr ? ['#d09aff', '#5a1ab8'] : ['#ff7ae6', '#a00c86'];
+    hBar(lx - 3, byy + 14, bw0, 5, clamp(G.ult, 0, 1), 0, U0[0], U0[1], 0);
+    txt(ultTiers()[utr].hud, lx - 2, byy + 27, 4.4, full ? '#ffe600' : utr === 2 ? '#ffe9a0' : utr ? '#d6a8ff' : '#e0b8ee', 'left'); txt(floor(G.ult * 100) + ' %', lx + bw0 - 4, byy + 27, 4.4, '#e0b8ee', 'right');
+    var kx = lx + bw0 + 14; kx += skHUD(kx, byy - 2);
+    var ux = kx, uy = byy - 2, pu = .55 + .45 * sin(t * 7); // Ulti-Feld (R)
+    if (full && !ult) { ctx.globalCompositeOperation = 'lighter'; glowAt('ye', ux + 11, uy + 11, 26, .6 * pu); glowAt('mg', ux + 11, uy + 11, 34, .3); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+    hSlot(ux, uy, 22, hicon(G.char === 'apu' ? 'kat' : 'servo'), 0, 0, full ? '#ffe600' : '#7a3a8a', 'R', false);
+    if (!full) { ctx.save(); cutBox(ux, uy, 22, 22, 4.4); ctx.clip(); ctx.fillStyle = 'rgba(4,2,14,.72)'; ctx.fillRect(ux, uy, 22, 22 * (1 - clamp(G.ult, 0, 1))); ctx.restore(); }
+    if (full && !ult && !fin) { ctx.globalAlpha = pu; txt('ULTI BEREIT', VW / 2, byy - 9, 7, '#ffe600', 'center'); ctx.globalAlpha = 1; }
   }
-  }
-  // Boss-Leiste
+  // Bossleiste
   var bossL = []; for (i = 0; i < en.length && bossL.length < 2; i++) if (en[i].boss && !en[i].dead) bossL.push(en[i]);
-  var by0 = PT ? 70 : 52;
-  hudGy = PT ? 66 + bossL.length * 17 : 60; hudBB = bossL.length ? by0 + bossL.length * 17 : 0;
+  var by0 = PT ? 74 : 54, bst = PT ? 21 : 24;
+  hudGy = PT ? 66 + bossL.length * bst : 64; hudBB = bossL.length ? by0 + bossL.length * bst - 6 : 0;
   for (var bj = 0; bj < bossL.length; bj++) {
-    var boss = bossL[bj], bw = PT ? round(VW - (boss.prime ? 44 : 24)) : min(240, VW * .6), bx = round(VW / 2 - bw / 2), by = by0 + bj * 17;
-    txtFit(boss.bname || BOSS_NAMES[boss.bi], VW / 2, by - 3, 7, boss.prime ? (boss.enr ? '#ff5070' : '#7ff6ff') : boss.rb != null ? '#ffb020' : '#ff5070', 'center', VW - 8);
-    ctx.fillStyle = 'rgba(6,2,16,.9)'; ctx.fillRect(bx - 2, by - 1, bw + 4, 8);
-    ctx.fillStyle = '#3a0812'; ctx.fillRect(bx, by + 1, bw, 4);
-    ctx.fillStyle = boss.shield > 0 && floor(t * 12) % 2 ? '#ffffff' : cstr(boss.col, 1); ctx.fillRect(bx, by + 1, round(bw * clamp(boss.hp / boss.mhp, 0, 1)), 4);
-    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(bx, by + 1, round(bw * clamp(boss.hp / boss.mhp, 0, 1)), 1);
-    if (boss.prime) {
-      ctx.fillStyle = '#ffe600'; ctx.fillRect(bx + round(bw / 2), by - 1, 1, 8);
-      txt(PT ? (boss.enr ? 'P2' : 'P1') : boss.enr ? 'PHASE 2' : 'PHASE 1', bx + bw + 4, by + 5, 5, boss.enr ? '#ff5070' : '#7ff6ff', 'left');
-    }
-    // Richtungspfeil wenn ausserhalb
-    var sx = boss.x - camX, sy = boss.y - camY;
+    var boss = bossL[bj], bw = PT ? VW - 24 : min(290, VW * .6), bx = VW / 2 - bw / 2 - 3, by = by0 + bj * bst, bh = PT ? 8 : 10;
+    txtFit((boss.bname || BOSS_NAMES[boss.bi]) + (boss.prime ? boss.enr ? ' · PHASE 2' : ' · PHASE 1' : ''), VW / 2, by - 4.5, 7, boss.prime ? (boss.enr ? '#ff5070' : '#7ff6ff') : boss.rb != null ? '#ffb020' : '#ff8a9e', 'center', VW - 8);
+    hudBoss(boss, bx, by, bw, bh, t);
+    var sx = hsx(boss.x), sy = hsy(boss.y); // Richtungspfeil, wenn außerhalb
     if (sx < 0 || sx > VW || sy < 0 || sy > VH) {
-      var a = atan2(boss.y - P.y, boss.x - P.x), ax = clamp(VW / 2 + cos(a) * VW, 14, VW - 14), ay = clamp(VH / 2 + sin(a) * VH, PT ? 90 : 60, VH - 24);
-      ctx.save(); ctx.translate(ax, ay); ctx.rotate(a); ctx.fillStyle = floor(t * 6) % 2 ? '#ff2650' : '#ffe600';
-      ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-4, -5); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill(); ctx.restore();
+      var a = atan2(boss.y - P.y, boss.x - P.x), ax = clamp(VW / 2 + cos(a) * VW, 14, VW - 14), ay = clamp(VH / 2 + sin(a) * VH, PT ? 96 : 66, VH - 46);
+      chestArrow(ax, ay, a, floor(t * 6) % 2 ? '#ff2650' : '#ffe600', 1.3);
     }
   }
   drawChestArrows();
   drawR8HUD();
-  // Alarm-Texte
+  // Alarm-Texte: Lichtstreifen + große Schrift
   if (alertT > 0 && !fin) {
-    var at = alertT, ap = min(1, at / .3), sc = at > 1.7 ? 1 + (at - 1.7) * 1.5 : 1;
-    ctx.globalAlpha = ap;
-    var col = alertCol === 'rd' ? '#ff2650' : alertCol === 'cy' ? '#00f0ff' : alertCol === 'ye' ? '#ffe600' : alertCol === 'or' ? '#ffa020' : '#ff2bd6';
-    var fz0 = alertTxt.length > 14 ? 11 : 16, fitK = 1; // schmale Bildschirme: Banner passend skalieren
-    ctx.font = fz0 + 'px "Press Start 2P", monospace'; var aw = ctx.measureText(alertTxt).width;
-    if (alertSub) { ctx.font = '7px "Press Start 2P", monospace'; aw = max(aw, ctx.measureText(alertSub).width); }
-    if (aw > VW - 8) fitK = (VW - 8) / aw;
-    ctx.save(); ctx.translate(VW / 2, VH * .3); ctx.scale(min(1.6, sc) * fitK, min(1.6, sc) * fitK);
-    ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; glowAt(alertCol, 0, -6, 70, .25 * ap); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = ap;
-    var fz = alertTxt.length > 14 ? 11 : 16;
-    if (alertCol === 'rd' && floor(t * 8) % 2) col = '#ffe600';
-    txt(alertTxt, 0, 0, fz, col, 'center');
-    if (alertSub) txt(alertSub, 0, 14, 7, '#e8f6ff', 'center');
-    ctx.restore(); ctx.globalAlpha = 1;
+    var at = alertT, ap = min(1, at / .3), sc = min(1.6, at > 1.7 ? 1 + (at - 1.7) * 1.5 : 1), ck = COL[alertCol] ? alertCol : 'mg', col = alertCol === 'rd' ? '#ff3a5c' : alertCol === 'cy' ? '#00f0ff' : alertCol === 'ye' ? '#ffe600' : alertCol === 'or' ? '#ffa020' : '#ff4fe0';
+    var fz = alertTxt.length > 14 ? 12 : 17, fitK = 1; ctx.font = fh(fz); var aw = ctx.measureText(alertTxt).width;
+    if (alertSub) { ctx.font = fp(7); aw = max(aw, ctx.measureText(alertSub).width); }
+    if (aw > VW - 12) fitK = (VW - 12) / aw;
+    ctx.save(); ctx.translate(VW / 2, VH * .3); ctx.globalAlpha = ap;
+    var hb = alertSub ? 34 : 24, lg = ctx.createLinearGradient(-VW * .42, 0, VW * .42, 0); lg.addColorStop(0, 'rgba(8,2,24,0)'); lg.addColorStop(.3, 'rgba(8,2,24,.72)'); lg.addColorStop(.7, 'rgba(8,2,24,.72)'); lg.addColorStop(1, 'rgba(8,2,24,0)'); ctx.fillStyle = lg; ctx.fillRect(-VW * .42, -fz - 3, VW * .84, hb);
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ap * .9; var lw = min(1, (2.4 - min(2.4, at)) * 5 + .15) * VW * .4; ctx.drawImage(txCut(ck), -lw, -fz - 5, lw * 2, 4); ctx.drawImage(txCut(ck), -lw, -fz - 5 + hb, lw * 2, 4); ctx.globalCompositeOperation = 'source-over';
+    ctx.scale(sc * fitK, sc * fitK); ctx.globalAlpha = ap; if (alertCol === 'rd' && floor(t * 8) % 2) col = '#ffe600';
+    ctx.font = fh(fz); ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,2,20,.9)'; ctx.strokeText(alertTxt, 0, 0); ctx.fillStyle = col; ctx.fillText(alertTxt, 0, 0);
+    if (alertSub) txt(alertSub, 0, 12.5, 7, '#eef6ff', 'center');
+    ctx.restore(); ctx.globalAlpha = 1; ctx.textAlign = 'left'; ctx.lineJoin = 'miter';
   }
-  if (G.dead) {
-    ctx.globalAlpha = min(.8, G.deadT * .6); ctx.fillStyle = '#000'; ctx.fillRect(-60, -60, VW + 120, VH + 120); ctx.globalAlpha = 1;
-  }
+  if (G.dead) { ctx.globalAlpha = min(.8, G.deadT * .6); ctx.fillStyle = '#000'; ctx.fillRect(-60, -60, VW + 120, VH + 120); ctx.globalAlpha = 1; }
 }
 function chestArrow(x, y, a, col, s) { // Pfeil (Spitze bei x,y) mit dunklem Rand
   ctx.save(); ctx.translate(round(x), round(y)); ctx.rotate(a); ctx.scale(s, s);
@@ -6076,7 +6095,7 @@ function drawChestArrows() { // Playtest 4: jede Truhe immer markiert – Randpf
   var t = realT, cxs = VW / 2, cys = VH / 2;
   for (var i = 0; i < items.length; i++) {
     var it = items[i]; if (it.k !== 'chest') continue;
-    var col = floor(t * 5) % 2 ? '#ffc21a' : '#ffd84a', sx = it.x - camX, sy = it.y - camY, m = 10;
+    var col = floor(t * 5) % 2 ? '#ffc21a' : '#ffd84a', sx = hsx(it.x), sy = hsy(it.y), m = 10;
     ctx.globalAlpha = 1;
     if (sx > m && sx < VW - m && sy > 16 && sy < VH - m) {
       var bob = abs(sin(t * 5 + it.ph)) * 4;
@@ -6098,16 +6117,14 @@ function evoPartner(W0) { // Partner-Modul für HUD-Slot/Tooltip: Transzendenz, 
   var b = EL.slice().sort(function (a, c) { return pl(c.pas) - pl(a.pas); })[0];
   return { id: b.pas, ok: pl(b.pas) >= 1, tl: '', names: EL.map(function (ev) { return PASSIVES[ev.pas].name; }).join(' / ') };
 }
-function drawSlot(ic, x, y, lv, mx, col, rar) {
-  ctx.fillStyle = 'rgba(6,2,16,.8)'; ctx.fillRect(x - 1, y - 1, 18, 21);
-  if (rar >= 1) { // Seltenheits-Rahmen
-    var pul = rar === 3 ? .55 + .45 * abs(sin(realT * 6)) : 1;
-    ctx.globalAlpha = pul; ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(x - .5, y - .5, 17, 20); ctx.globalAlpha = 1;
-    if (rar >= 2) { ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; glowAt(RAR[rar].k, x + 8, y + 8, rar === 3 ? 16 : 12, (rar === 3 ? .5 : .3) * pul); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
-  }
-  ctx.drawImage(ic, x, y, 16, 16);
-  if (rar >= 2) { ctx.fillStyle = col; ctx.fillRect(x + 1, y + 17, 14, 2); if (rar === 3) { ctx.fillStyle = '#fff'; ctx.fillRect(x + 1 + floor(realT * 20) % 14, y + 17, 2, 2); } return; }
-  for (var i = 0; i < mx; i++) { ctx.fillStyle = i < lv ? col : '#2a2440'; ctx.fillRect(x + (mx > 5 ? i * 2 : i * 3 + 1), y + 17, mx > 5 ? 1 : 2, 2); }
+function drawSlot(ic, x, y, lv, mx, col, rar) { // 17×17-Rahmen mit gekappten Ecken, Stufen-Striche darunter
+  var pul = rar === 3 ? .55 + .45 * abs(sin(realT * 6)) : 1;
+  if (rar >= 2) { ctx.globalCompositeOperation = 'lighter'; glowAt(RAR[rar].k, x + 8.5, y + 8.5, rar === 3 ? 17 : 13, (rar === 3 ? .5 : .32) * pul); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+  cutBox(x, y, 17, 17, 3.2); ctx.fillStyle = hGrad(y, 17, rar >= 0 ? '#15203f' : '#2a1238', '#070512'); ctx.fill();
+  ctx.drawImage(ic, x + 1.5, y + 1.5, 14, 14);
+  cutBox(x, y, 17, 17, 3.2); ctx.globalAlpha = rar >= 1 ? pul : .8; ctx.strokeStyle = col; ctx.lineWidth = rar >= 1 ? 1 : .7; ctx.stroke(); ctx.globalAlpha = 1;
+  if (rar >= 2) { ctx.fillStyle = col; ctx.fillRect(x + 3, y + 18.4, 11, 1.2); if (rar === 3) { ctx.fillStyle = '#fff'; ctx.fillRect(x + 3 + (realT * 20) % 9, y + 18.4, 2, 1.2); } return; }
+  var w = 14 / mx; for (var i = 0; i < mx; i++) { ctx.fillStyle = i < lv ? col : 'rgba(120,110,170,.35)'; ctx.fillRect(x + 1.5 + i * w, y + 18.4, w - .6, 1.2); }
 }
 function gearHTML(withDmg) {
   if (!G) return '';
@@ -7709,7 +7726,7 @@ function drawKyraUltLight() {
     if (p < .5) { var r3 = ult.R0 * .55 * easeOut(p * 2); ctx.globalAlpha = (1 - p * 2) * .8; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(P.x, P.y, r3, 0, TAU); ctx.stroke(); }
     kyFoot(kfp); // Fersen-Einschlag
     glowAt('wh', kfp[0], kfp[1], 9 * fa + 3, fa); glowAt(U.cA, kfp[0], kfp[1], 30 * fa, .7 * fa);
-    if (p < .7) { var kp = p / .7; ctx.globalAlpha = 1 - kp; ctx.font = '10px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#05001a'; ctx.fillText('KIAI!', P.x + 1, hipY - 23 - kp * 14); ctx.fillStyle = '#e8f8ff'; ctx.fillText('KIAI!', P.x, hipY - 24 - kp * 14); ctx.textAlign = 'left'; }
+    if (p < .7) { var kp = p / .7; ctx.globalAlpha = 1 - kp; ctx.font = fp(10); ctx.textAlign = 'center'; ctx.fillStyle = '#05001a'; ctx.fillText('KIAI!', P.x + 1, hipY - 23 - kp * 14); ctx.fillStyle = '#e8f8ff'; ctx.fillText('KIAI!', P.x, hipY - 24 - kp * 14); ctx.textAlign = 'left'; }
   }
   ctx.globalAlpha = 1;
 }
@@ -8190,7 +8207,7 @@ registerSkill({ id: 'sturm', name: 'Sturmklinge', icon: 'katana', cd: 9, up: tru
     if (cur) {
       ctx.lineWidth = 2.5; ctx.strokeStyle = col; ctx.globalAlpha = .9;
       ctx.beginPath(); ctx.arc(B.x, B.y, B.r + 2.5, -PI / 2, -PI / 2 + TAU * clamp(s.win / SK_STURM_WIN, 0, 1)); ctx.stroke(); ctx.globalAlpha = 1;
-      ctx.font = '7px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff'; ctx.fillText((cur + 1) + '/3', B.x, B.y - B.r + 7);
+      ctx.font = fp(7); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff'; ctx.fillText((cur + 1) + '/3', B.x, B.y - B.r + 7);
     }
   } });
 
@@ -8377,7 +8394,7 @@ registerSkill({ id: 'eiszeit', name: 'Eiszeit', icon: 'hammer', cd: 8, up: true,
       ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = .35 + .3 * pu;
       ctx.drawImage(glowSpr(pu > .5 ? 'ic' : 'or'), B.x - r * 1.8, B.y - r * 1.8, r * 3.6, r * 3.6);
       ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-      ctx.font = '6px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText('GLUT+FROST', B.x, B.y - r - 7);
+      ctx.font = fp(6); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText('GLUT+FROST', B.x, B.y - r - 7);
     }
   } });
 function skInit(list) { // Slots für den aktuellen Lauf (Kit: [Q, E, Leertaste], null = leer)
@@ -8410,18 +8427,28 @@ function skDraw(dark) { // Welt-Effekte der Fähigkeiten (dark = normaler Pass, 
   for (var i = 0; i < G.sk.length; i++) { var S = G.sk[i], fn = dark ? S.def.dark : S.def.draw; if (fn) try { fn(S); } catch (e) { if (!W.__skErr) W.__skErr = String(e && e.stack || e); } }
   ctx.globalAlpha = 1;
 }
-function skHUD(ux, uy) { // Desktop: kleine Slots rechts neben der Ulti-Leiste (Icon, Taste, Abklingzeit als Abdeckung + Sekunden)
-  if (!G || !G.sk || !G.sk.length) return;
+function skHUD(ux, uy) { // Desktop: Fähigkeiten-Felder (Symbol, Taste, Abklingzeit als kreisende Abdeckung + Sekunden)
+  if (!G || !G.sk || !G.sk.length) return 0;
+  var w = 22, gap = 25;
   for (var i = 0; i < G.sk.length; i++) {
-    var S = G.sk[i], x = ux + i * 20, y = uy - 9, f = S.cd > 0 ? S.cd / max(.01, skCdMax(S)) : 0;
-    ctx.fillStyle = 'rgba(6,2,16,.85)'; ctx.fillRect(x - 1, y - 1, 18, 18);
-    ctx.drawImage(sicon(S.def.icon), x, y, 16, 16);
-    if (f > 0) { ctx.fillStyle = 'rgba(6,2,16,.72)'; ctx.fillRect(x, y, 16, round(16 * f)); txt(ceil(S.cd) + '', x + 8, y + 11, 6, '#e8f6ff', 'center'); }
-    ctx.strokeStyle = S.deny > 0 ? '#ff5070' : f > 0 ? '#4a3a6a' : S.flash > 0 ? '#ffffff' : cstr(kitOf().aura[0], 1); ctx.lineWidth = 1; ctx.strokeRect(x - .5, y - .5, 17, 17);
-    txt(SKILL_LBL[S.i], x + 16, y + 16, 4, '#ffe600', 'right');
-    if (S.def.up && G.skLv) txt('+' + G.skLv, x + 1, y + 5, 4, '#9ff8ff', 'left');
-    if (S.def.hud) S.def.hud(S, x, y, false, null); // Stufen-Pips / Eiszeit-Leiste
+    var S = G.sk[i], x = ux + i * gap, y = uy, f = S.cd > 0 ? S.cd / max(.01, skCdMax(S)) : 0, col = cstr(kitOf().aura[0], 1);
+    hSlot(x, y, w, hicon(S.def.icon), f, S.cd, S.deny > 0 ? '#ff5070' : f > 0 ? '#5a4a86' : S.flash > 0 ? '#ffffff' : col, SKILL_LBL[S.i], f <= 0);
+    if (S.def.up && G.skLv) txt('+' + G.skLv, x + 2.5, y + 6.5, 4, '#9ff8ff', 'left');
+    if (S.def.hud) S.def.hud(S, x + 3, S.def.id === 'eiszeit' ? y : y - 25, false, null); // Stufen-Pips / Eiszeit-Leiste
   }
+  return G.sk.length * gap;
+}
+function hSlot(x, y, w, ic, f, sec, col, key, rdy) {
+  var c = w * .2;
+  if (rdy) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .3; ctx.drawImage(glowSpr('cy'), x - w * .35, y - w * .35, w * 1.7, w * 1.7); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+  cutBox(x, y, w, w, c); ctx.fillStyle = hGrad(y, w, '#1c2550', '#070512'); ctx.fill();
+  if (f > 0) ctx.globalAlpha = .55; ctx.drawImage(ic, x + 2, y + 2, w - 4, w - 4); ctx.globalAlpha = 1;
+  if (f > 0) {
+    ctx.save(); cutBox(x, y, w, w, c); ctx.clip(); ctx.fillStyle = 'rgba(4,2,14,.7)'; ctx.beginPath(); ctx.moveTo(x + w / 2, y + w / 2); ctx.arc(x + w / 2, y + w / 2, w, -PI / 2 + TAU * (1 - f), -PI / 2 + TAU); ctx.closePath(); ctx.fill(); ctx.restore();
+    ctx.textAlign = 'center'; txt(sec >= 1 ? ceil(sec) + '' : sec.toFixed(1), x + w / 2, y + w / 2 + 4, 8, '#ffffff', 'center');
+  }
+  cutBox(x, y, w, w, c); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.stroke();
+  if (key) { ctx.font = fp(4); var kw = max(7, ctx.measureText(key).width + 4); ctx.fillStyle = 'rgba(6,3,18,.95)'; ctx.fillRect(x + w / 2 - kw / 2, y + w - 3.5, kw, 7); ctx.strokeStyle = col; ctx.lineWidth = .5; ctx.strokeRect(x + w / 2 - kw / 2, y + w - 3.5, kw, 7); txt(key, x + w / 2, y + w + 1.8, 4, '#ffe680', 'center', false); }
 }
 var SK_ANG = [PI + .74, PI + 1.5, PI]; // Mobil: Q oben links, (E oberhalb), Dash direkt links neben ULTI – alles im Daumenbogen
 function skTouchPos(L, i) { var a = SK_ANG[i] || PI, d = L.uR + 42; return { x: L.ux + cos(a) * d, y: L.uy + sin(a) * d, r: 25 }; }
@@ -8436,11 +8463,11 @@ function skTouchDraw(L) {
   for (var i = 0; i < G.sk.length; i++) {
     var S = G.sk[i], B = skTouchPos(L, S.i), f = S.cd > 0 ? S.cd / max(.01, skCdMax(S)) : 0, col = cstr(kitOf().aura[0], 1);
     ctx.fillStyle = 'rgba(10,4,24,.72)'; ctx.beginPath(); ctx.arc(B.x, B.y, B.r, 0, TAU); ctx.fill();
-    ctx.imageSmoothingEnabled = false; ctx.drawImage(sicon(S.def.icon), B.x - 12, B.y - 14, 24, 24);
-    ctx.font = '6px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(hicon(S.def.icon), B.x - 13, B.y - 15, 26, 26);
+    ctx.font = fp(6); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = f > 0 ? '#8a7aa8' : '#ffe600'; ctx.fillText(SKILL_TLBL[S.i], B.x, B.y + B.r - 6);
     if (f > 0) { ctx.fillStyle = 'rgba(6,2,16,.66)'; ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.arc(B.x, B.y, B.r, -PI / 2, -PI / 2 + TAU * f); ctx.closePath(); ctx.fill();
-      ctx.font = '9px "Press Start 2P", monospace'; ctx.fillStyle = '#e8f6ff'; ctx.fillText(ceil(S.cd) + '', B.x, B.y - 1); }
+      ctx.font = fp(9); ctx.fillStyle = '#e8f6ff'; ctx.fillText(ceil(S.cd) + '', B.x, B.y - 1); }
     ctx.lineWidth = 2; ctx.strokeStyle = S.deny > 0 ? '#ff5070' : f > 0 ? 'rgba(120,100,160,.6)' : S.flash > 0 ? '#ffffff' : col; ctx.beginPath(); ctx.arc(B.x, B.y, B.r, 0, TAU); ctx.stroke();
     if (S.def.hud) S.def.hud(S, B.x, B.y, true, B); // Stufen-Pips / Eiszeit-Ring
   }
@@ -8451,12 +8478,10 @@ function ultPop(s, col) { upop = { s: s, c: col || 'au', t0: realT, d: 1.5 }; }
 function drawUltPop() {
   if (!upop) return; var a = realT - upop.t0; if (a >= upop.d || a < 0) { upop = null; return; }
   var fi = min(1, a / .12), al = min(fi, min(1, (upop.d - a) / .25)), fs = VW < 300 ? 5 : 6;
-  ctx.font = fs + 'px "Press Start 2P", monospace';
+  ctx.font = fp(fs);
   var tw = ctx.measureText(upop.s).width, bw = round(min(VW - 12, tw + 22)), bh = fs + 12;
   var x = round(VW / 2 - bw / 2), y = round((TOUCH ? VH * .73 : VH - hudB - 54) + (1 - fi) * 5);
-  ctx.globalAlpha = .9 * al; ctx.fillStyle = '#07031a'; ctx.fillRect(x, y, bw, bh);
-  ctx.globalAlpha = al; ctx.strokeStyle = cstr(upop.c, 1); ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, bw - 1, bh - 1);
-  ctx.globalAlpha = .18 * al; ctx.strokeStyle = '#ffffff'; ctx.strokeRect(x + 2.5, y + 2.5, bw - 5, bh - 5);
+  ctx.globalAlpha = al; hPanel(x, y, bw, bh, cstr(upop.c, 1), 1);
   ctx.globalAlpha = al; txtFit(upop.s, VW / 2, y + bh / 2 + fs / 2, fs, '#eef4ff', 'center', bw - 14);
   if (floor(realT * 3) % 2) { ctx.fillStyle = cstr(upop.c, 1); ctx.fillRect(x + bw - 7, y + bh - 6, 3, 1); ctx.fillRect(x + bw - 6, y + bh - 5, 1, 1); }
   ctx.globalAlpha = 1;
@@ -8598,7 +8623,7 @@ function drawR8Light(cy) {
   ctx.globalAlpha = 1;
 }
 function hudArrow(wx, wy, col, label) { // Randpfeil zu einem Weltpunkt (wie Truhen-Pfeile)
-  var sx = wx - camX, sy = wy - camY, cxs = VW / 2, cys = VH / 2, t = realT;
+  var sx = hsx(wx), sy = hsy(wy), cxs = VW / 2, cys = VH / 2, t = realT;
   if (sx > 10 && sx < VW - 10 && sy > 16 && sy < VH - 10) { chestArrow(sx, sy - 20 - abs(sin(t * 5)) * 4, PI / 2, col, 1.2); return; }
   var dx = sx - cxs, dy = sy - cys, tx = dx ? (cxs - 14) / abs(dx) : 1e9, ty = dy ? (cys - 16) / abs(dy) : 1e9, tt = min(tx, ty);
   var ax = cxs + dx * tt, ay = clamp(cys + dy * tt, 56, VH - 26), a = atan2(dy, dx);
@@ -8616,14 +8641,14 @@ function drawDpsMeter() {
   rows = rows.slice(0, 8);
   if (PORT) rows = rows.slice(0, 5);
   var w = PORT ? 100 : 116, x = PORT ? VW - w - 4 : hudRX() - w, y = PORT ? hudGy + 22 + mgPanH : TOUCH ? max(30, hudPauseBot() + 4, MOB ? hudBB + 2 : 0) : 30, lh = 8, h = 16 + max(1, rows.length) * lh + 10, mx = rows.length ? rows[0][1] : 1;
-  ctx.fillStyle = 'rgba(6,2,16,.82)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = 'rgba(0,240,255,.55)'; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
+  hPanel(x, y, w, h, '#00f0ff', .55);
   txt('DPS · 5 s', x + 4, y + 8, 5, '#7ff6ff', 'left', false); txt('[T]', x + w - 4, y + 8, 4, '#678', 'right', false);
   ctx.fillStyle = 'rgba(0,240,255,.3)'; ctx.fillRect(x + 3, y + 11, w - 6, 1);
   for (var i = 0; i < rows.length; i++) {
     var ry = y + 14 + i * lh, W0 = WEAPONS[rows[i][0]], col = W0 ? RAR[W0.rar].c : '#ff6be0';
     ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(x + 3, ry, w - 6, lh - 1);
     ctx.fillStyle = col; ctx.globalAlpha = .35; ctx.fillRect(x + 3, ry, round((w - 6) * rows[i][1] / mx), lh - 1); ctx.globalAlpha = 1;
-    if (W0) ctx.drawImage(sicon(W0.icon), x + 4, ry, 7, 7);
+    if (W0) ctx.drawImage(hicon(W0.icon), x + 4, ry, 7, 7);
     var nm = wname(rows[i][0]); if (nm.length > 17) nm = nm.slice(0, 16) + '…';
     txt(nm, x + 13, ry + 6, 4, '#e8f6ff', 'left', false); txt(fmtN(rows[i][1]), x + w - 5, ry + 6, 4, '#ffe680', 'right', false);
   }
@@ -8662,7 +8687,7 @@ function drawR8HUD() {
     if (G.inSpot) txt('SPOTLIGHT +50 %', lx, ly, 6, floor(realT * 6) % 2 ? '#ffe680' : '#ffffff', 'left');
     else txt('Spotlight suchen: +50 % Schaden', lx, ly, 5, '#c9a0d8', 'left');
     if (G.orw > 0) txt('OHRWURM ' + ceil(G.orw) + ' s', lx, ly + 9, 6, '#ff6be0', 'left');
-    if (G.spot && !fin && !G.dead && !G.inSpot) { var sx = G.spot.x - camX, sy = G.spot.y - camY; if (sx < 0 || sx > VW || sy < 0 || sy > VH) hudArrow(G.spot.x, G.spot.y, '#ffe680', 'SPOT'); }
+    if (G.spot && !fin && !G.dead && !G.inSpot) { var sx = hsx(G.spot.x), sy = hsy(G.spot.y); if (sx < 0 || sx > VW || sy < 0 || sy > VH) hudArrow(G.spot.x, G.spot.y, '#ffe680', 'SPOT'); }
   }
 }
 
@@ -8696,7 +8721,7 @@ function drawWText(dt) {
     var k = w.t / w.d, sc = w.t < .12 ? 1 + (1 - w.t / .12) * .6 : 1;
     ctx.globalAlpha = k > .7 ? (1 - k) / .3 : 1;
     ctx.save(); ctx.translate(round(w.x), round(w.y - k * 14)); ctx.scale(sc, sc);
-    ctx.font = '7px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.font = fp(7); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     ctx.lineWidth = 3; ctx.strokeStyle = '#0a0414'; ctx.strokeText(w.s, 0, 0); ctx.fillStyle = w.c; ctx.fillText(w.s, 0, 0);
     ctx.restore();
   }
@@ -8733,7 +8758,7 @@ function drawCheers(dt) {
   for (var i = cheers.length - 1; i >= 0; i--) {
     var c = cheers[i]; c.t += dt; if (c.t < 0) continue; if (c.t >= c.d) { cheers.splice(i, 1); continue; }
     var k = c.t / c.d; ctx.globalAlpha = k < .15 ? k / .15 : k > .7 ? (1 - k) / .3 : 1;
-    ctx.font = '7px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = '#0a0414';
+    ctx.font = fp(7); ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = '#0a0414';
     var x = round(c.x * VW + sin(c.t * 9 + i) * 2), y = round(c.y * VH - k * 22);
     ctx.strokeText(c.s, x, y); ctx.fillStyle = c.c; ctx.fillText(c.s, x, y);
   }
@@ -9217,7 +9242,7 @@ function mgHUD() {
   if (c && !fin && !G.dead) {
     var I = MG_INFO[c.k], left = max(0, c.dur - c.t), st = '';
     h = 24;
-    ctx.fillStyle = 'rgba(6,2,16,.82)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = I.c; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
+    hPanel(x, y, w, h, I.c, 1);
     txtFit(I.n, x + 4, y + 8, 6, I.c, 'left', w - 34); txt(ceil(left) + 's', x + w - 4, y + 8, 6, left < 6 && floor(realT * 6) % 2 ? '#ff5070' : '#ffffff', 'right', false);
     ctx.fillStyle = '#1a1430'; ctx.fillRect(x + 4, y + 11, w - 8, 3); ctx.fillStyle = I.c; ctx.fillRect(x + 4, y + 11, round((w - 8) * clamp(left / c.dur, 0, 1)), 3);
     if (c.k === 'bags') st = 'Koffer ' + c.got + '/5';
@@ -9393,7 +9418,7 @@ function audUnlock() { try { W.AUD.init(); } catch (e) {} if (!audOn) audInit();
 var TC = { joy: null, aim: null, tgt: null, aimT: 0, ultF: 0, pauseF: 0, used: false, noUltF: 0 };
 function tcLayout() {
   var w = CSSW, h = CSSH, sh = min(w, h), R = clamp(sh * .105, 34, 46);
-  var px = w - SAFE.r - 50, py = SAFE.t + 9 * S / DPR + 6;
+  var px = w - SAFE.r - 50, py = SAFE.t + 9 * (MOB ? min(CW, CH) / 240 : max(1, CH / 360)) / DPR + 6;
   return { uR: R, ux: w - SAFE.r - R - 18, uy: h - SAFE.b - R - (h > w ? 36 : 20), px: px, py: py, ps: 42, jR: clamp(sh * .14, 46, 64), jx: SAFE.l + 86, jy: h - SAFE.b - 120 };
 }
 function tcReset() { TC.joy = null; TC.aim = null; }
@@ -9495,7 +9520,7 @@ function drawTouchUI(dt) {
       ctx.globalAlpha = a0; ctx.strokeStyle = '#00f0ff'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
       ctx.beginPath(); ctx.arc(L.jx, L.jy, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(0,240,255,.25)'; ctx.beginPath(); ctx.arc(L.jx, L.jy, R * .42, 0, TAU); ctx.fill();
-      ctx.globalAlpha = min(1, a0 + .4); ctx.font = '8px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.globalAlpha = min(1, a0 + .4); ctx.font = fp(8); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = '#bff8ff'; ctx.fillText('BEWEGEN', L.jx, L.jy + R + 14); ctx.globalAlpha = 1;
     }
     if (TC.aim) { // manuelles Zielen
@@ -9518,12 +9543,12 @@ function drawTouchUI(dt) {
   if (u > 0) { ctx.strokeStyle = uc; ctx.beginPath(); ctx.arc(ux, uy, uR - 3, -PI / 2, -PI / 2 + TAU * u); ctx.stroke(); }
   ctx.lineWidth = 1.5; ctx.strokeStyle = rdy ? '#fff6c8' : 'rgba(255,43,214,.5)'; ctx.beginPath(); ctx.arc(ux, uy, uR, 0, TAU); ctx.stroke();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = (rdy ? 11 : 9) + 'px "Press Start 2P", monospace';
+  ctx.font = fp((rdy ? 11 : 9));
   ctx.fillStyle = '#000'; ctx.fillText('ULTI', ux + 1, uy - (rdy ? 0 : 6) + 1);
   ctx.fillStyle = rdy ? '#ffe600' : TC.noUltF > 0 ? '#ff5070' : '#e6c8f0'; ctx.fillText('ULTI', ux, uy - (rdy ? 0 : 6));
-  if (!rdy) { ctx.font = '8px "Press Start 2P", monospace'; ctx.fillStyle = '#c9a0d8'; ctx.fillText(floor(u * 100) + '%', ux, uy + 9); }
-  else { ctx.globalAlpha = pa; ctx.font = '7px "Press Start 2P", monospace'; ctx.fillStyle = '#ffe600'; ctx.fillText('BEREIT!', ux, uy - uR - 10); ctx.globalAlpha = 1; }
-  if (utr && !rdy) { ctx.font = '5px "Press Start 2P", monospace'; ctx.fillStyle = utr === 2 ? '#ffe9a0' : '#d6a8ff'; ctx.fillText(ultTiers()[utr].hud, ux + 4, uy - uR - 8); } // Runde 14: kleiner, damit der Q-Knopf frei bleibt
+  if (!rdy) { ctx.font = fp(8); ctx.fillStyle = '#c9a0d8'; ctx.fillText(floor(u * 100) + '%', ux, uy + 9); }
+  else { ctx.globalAlpha = pa; ctx.font = fp(7); ctx.fillStyle = '#ffe600'; ctx.fillText('BEREIT!', ux, uy - uR - 10); ctx.globalAlpha = 1; }
+  if (utr && !rdy) { ctx.font = fp(5); ctx.fillStyle = utr === 2 ? '#ffe9a0' : '#d6a8ff'; ctx.fillText(ultTiers()[utr].hud, ux + 4, uy - uR - 8); } // Runde 14: kleiner, damit der Q-Knopf frei bleibt
   skTouchDraw(L); // Runde 13
   // Pause
   var px = L.px, py = L.py, ps = L.ps;
@@ -9535,21 +9560,27 @@ function drawTouchUI(dt) {
 }
 /* ---- HUD-Rahmen innerhalb der Safe-Area (Notch, Home-Indikator) ---- */
 var hudSv = null;
+/* Runde 16: Das HUD hat einen eigenen Maßstab (HS), unabhängig vom Zoom der Welt. hudPush tauscht S/VW/VH/camX/camY aus,
+   hsx/hsy rechnen Weltpunkte in HUD-Koordinaten um. */
+var hudK = 1, hudCX = 0, hudCY = 0;
 function hudPush() {
-  var l = SAFE.l * DPR / S, t = SAFE.t * DPR / S, r = SAFE.r * DPR / S, b = SAFE.b * DPR / S;
-  if (!l && !t && !r && !b) { hudSv = null; return; }
-  hudSv = [VW, VH, camX, camY];
-  ctx.setTransform(S, 0, 0, S, round(l * S), round(t * S));
-  VW -= l + r; VH -= t + b; camX += l; camY += t;
+  if (hudSv) hudPop();
+  hudSv = [VW, VH, camX, camY, S]; var HS = MOB ? min(CW, CH) / 240 : max(1, CH / 360);
+  var l = SAFE.l * DPR / HS, t = SAFE.t * DPR / HS, r = SAFE.r * DPR / HS, b = SAFE.b * DPR / HS;
+  hudK = S / HS; hudCX = camX + l / hudK; hudCY = camY + t / hudK; S = HS;
+  ctx.setTransform(S, 0, 0, S, round(l * S), round(t * S)); ctx.imageSmoothingEnabled = true;
+  VW = CW / S - l - r; VH = CH / S - t - b;
 }
-function hudPop() { if (!hudSv) return; VW = hudSv[0]; VH = hudSv[1]; camX = hudSv[2]; camY = hudSv[3]; hudSv = null; ctx.setTransform(S, 0, 0, S, 0, 0); }
+function hudPop() { if (!hudSv) return; VW = hudSv[0]; VH = hudSv[1]; camX = hudSv[2]; camY = hudSv[3]; S = hudSv[4]; hudSv = null; ctx.setTransform(S, 0, 0, S, 0, 0); ctx.imageSmoothingEnabled = false; }
+function hsx(x) { return (x - hudCX) * hudK; }
+function hsy(y) { return (y - hudCY) * hudK; }
 function hudRX() { // rechter HUD-Rand (bei Touch links vom Pause-Knopf)
   if (!TOUCH) return VW - 4;
   var L = tcLayout(); return min(VW - 4, (L.px - SAFE.l) * DPR / S - 4);
 }
 function hudPauseBot() { if (!TOUCH) return 0; var L = tcLayout(); return (L.py + L.ps - SAFE.t) * DPR / S; }
 function txtFit(s, x, y, size, col, align, maxW) {
-  ctx.font = size + 'px "Press Start 2P", monospace';
+  ctx.font = fp(size);
   var w = ctx.measureText(s).width;
   if (w > maxW && w > 0) size = max(4, floor(size * maxW / w * 10) / 10);
   txt(s, x, y, size, col, align);
@@ -10514,6 +10545,17 @@ function r3Por(id, w, h, pose) { // 3D-Porträt (Menü, Cut-in); null, solange n
   try { c = L.shot(id, w, h, pose === 'cut' ? { b: L.apuBones(m, s), yaw: .75, el: .2, bw: 26, bh: 26 * h / w, fy: .98 * (w / h) * .9 + .55, noShadow: true, ra: [.1, 1, 1], rb: [1, .2, .85] } : { b: L.apuBones(m, s), yaw: pose === 'back' ? -2.2 : 1.15, el: .38, bw: 30, bh: 30 * h / w, fy: .87, ra: [.1, 1, 1], rb: [1, .2, .85] }); } catch (e) { return null; }
   if (c) R3POR[k] = c; return c;
 }
+var R3MH = {}; // großer Apu rechts im Startbildschirm
+function r3MenuHero(cx, cy) {
+  var L = W.L3, sk = save.skin, m = L.model(sk && sk !== 'default' && L.defs['apu_' + sk] ? 'apu_' + sk : 'apu'); if (!m) return;
+  if (R3MH.m !== m) { R3MH.m = m; m.geo.blade = L.model('blade_kat').geo.blade; m.buf = null; }
+  var t = realT, k = VH / 46, cyc = t % 9, e = cyc > 6.2 ? 1 : 0, sw = cyc > 6.2 && cyc < 6.55 ? easeOut((cyc - 6.2) / .35) : 1, x = cx + VW * .73, y = cy + VH * .82, i;
+  R3MH.b = L.apuBones(m, { q: 0, t: t * .7, run: 0, dash: 0, sw: .35 + .15 * sin(t * .8), dir: 1, e: 1, ba: e ? 1.5 - 2.6 * sw : -.9 + .06 * sin(t * 1.4) }); R3MH.yaw = 1.05 + .06 * sin(t * .5); R3MH.px = S * k; R3MH.bw = m.bw; R3MH.bh = m.bh; R3MH.ra = [.1, 1, 1]; R3MH.rb = [1, .2, .85]; R3MH.noShadow = false;
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .5; ctx.drawImage(glowSpr('mg'), x - VH * .62, y - VH * .85, VH * 1.24, VH * 1.1); ctx.globalAlpha = .4; ctx.drawImage(glowSpr('cy'), x - VH * .45, y - VH * .2, VH * .9, VH * .42);
+  ctx.globalAlpha = .55; ctx.lineWidth = 1.2; for (i = 0; i < 3; i++) { ctx.strokeStyle = cstr(i & 1 ? 'mg' : 'cy', 1); ctx.beginPath(); ctx.ellipse(x, y, VH * (.2 + i * .07), VH * (.13 + i * .046), 0, t * (.3 + i * .15) * (i & 1 ? -1 : 1), t * (.3 + i * .15) * (i & 1 ? -1 : 1) + 4.6); ctx.stroke(); }
+  if (e && cyc < 6.75) { var q = min(1, (cyc - 6.2) / .28), f = 1 - max(0, (cyc - 6.45) / .3), R = VH * .5; ctx.save(); ctx.translate(x, y - VH * .3); ctx.scale(1, .72); ctx.rotate(2.2 - 3.4 * easeOut(q)); ctx.scale(1, -1); ctx.globalAlpha = f; ctx.drawImage(txSlash('cy', 2), -R, -R, R * 2, R * 2); ctx.restore(); }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; L.live([R3MH]); L.put(ctx, R3MH, x, y, k);
+}
 function r3Menu(cx, cy) { // Menü-Hintergrund: Flughafen bei Nacht mit patrouillierenden Drohnen
   ctx.imageSmoothingEnabled = true; var i, L = W.L3;
   r3Props.sort(r3YSort); for (i = 0; i < r3Props.length; i++) L.draw(ctx, r3Props[i].n, r3Props[i].x, r3Props[i].y + 6, 0, 0, 0, r3Props[i].sc);
@@ -10521,6 +10563,7 @@ function r3Menu(cx, cy) { // Menü-Hintergrund: Flughafen bei Nacht mit patrouil
   for (i = 0; i < 9; i++) { var sp = 15 + i * 3, x = cx + ((i * 97 + realT * sp) % (VW + 60)) - 30, y = cy + 34 + ((i * 53) % max(60, VH - 60)) + sin(realT * .6 + i * 1.7) * 7; D3.push({ n: i % 3 ? 'drone' : 'tdrone', x: x, y: y, i: i }); }
   D3.sort(r3YSort);
   for (i = 0; i < D3.length; i++) L.draw(ctx, D3[i].n, D3[i].x, D3[i].y + 6, .25, realT * 1.6 + D3[i].i, 0, 1.15);
+  if (curScreen === 'scr-main' && CSSW >= 900 && CSSH > 500) r3MenuHero(cx, cy);
   ctx.globalCompositeOperation = 'lighter';
   for (i = 0; i < D3.length; i++) glowAt(D3[i].n === 'drone' ? 'cy' : 'mg', D3[i].x + 3, D3[i].y - 4, 16, .3);
   drawParticlesLight();
@@ -10528,7 +10571,6 @@ function r3Menu(cx, cy) { // Menü-Hintergrund: Flughafen bei Nacht mit patrouil
 }
 
 /* ---- Effekt-Texturen ---- */
-var F3 = '"Chakra Petch", "Segoe UI", sans-serif', F3T = '"Orbitron", "Chakra Petch", sans-serif';
 var SL3 = [1.15, 1.9, 2.9, 5.2];
 function txSlash(c, si, dk) { // Klingensichel: Vorderkante bei Winkel 0, Schweif läuft gegen den Uhrzeiger aus
   return tx3('sl' + c + si + (dk ? 'd' : ''), 256, 256, function (g) {
@@ -10807,7 +10849,7 @@ function boot() {
   try { renderDpsBtns(); renderCtrlBtns(); } catch (e) {}
   showScreen('scr-main');
   music('menu');
-  try { if (D.fonts && D.fonts.load) { D.fonts.load('16px "Press Start 2P"'); } } catch (e) {}
+  try { if (D.fonts && D.fonts.load) { D.fonts.load(fp(16)); D.fonts.load(fh(16)); D.fonts.load('italic 700 16px ' + F3); } } catch (e) {}
   W.requestAnimationFrame(frame);
 }
 if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', boot); else boot();
