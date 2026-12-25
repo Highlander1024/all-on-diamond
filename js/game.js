@@ -1181,7 +1181,7 @@ function spawnBoss(n) {
   if (!e) return;
   var nm = air ? BOSS_NAMES[i] : MB.names[i], lines = air ? BOSS_LINES[i] : MB.lines[i];
   e.boss = true; e.bi = i; e.bcyc = cyc; e.bname = nm + (cyc ? ' ' + ['', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][min(7, cyc)] : ''); e.lines = lines;
-  e.type = air ? 'bjorn' + i : MB.spr[i]; e.r = i === 3 ? 26 : i === 4 ? 27 : 17; e.sc = i >= 3 ? 3 : 2;
+  e.type = air ? 'bjorn' + i : MB.spr[i]; e.r = i === 3 ? 29 : i === 4 ? 30 : 20; e.sc = i >= 3 ? 3 : 2;
   e.dmg = (i === 4 ? 26 : 18 + i * 3.5) * (1 + .25 * cyc); e.kbr = .97; e.col = air ? BOSS_COL[i] : MB.col[i]; e.spd = [41, 43, 60, 36, 40][i];
   e.bq = []; e.step = null; e.chase = 2; e.cyc = 0; e.dir = 0; e.tele = 0; e.spiralA = 0; e.shield = 0; e.dirS = 1;
   if (!air) e.mb = G.map;
@@ -1959,7 +1959,7 @@ function spawnRBoss(k) {
   if (!e) { for (var i = en.length - 1; i >= 0; i--) if (!en[i].boss && !en[i].elite) { en[i] = en[en.length - 1]; en.pop(); break; } e = spawnEnemy('mech', x, y, 1); }
   if (!e) return null;
   e.boss = true; e.rb = k; e.rbp = R.p != null ? R.p : k; e.bi = min(3, floor(tS() / 150)); e.bname = R.n; e.lines = R.lines; e.type = R.type;
-  setBossHP(e, rbHP(tS()), RBOSS_EST_S); modeBoss(e); e.r = R.r; e.sc = 2; e.dmg = (R.dmg * .7 + tS() / 60 * 1.3) * (G.nm ? NMK.bdmg : 1); e.kbr = .95; e.col = R.col; e.spd = R.spd;
+  setBossHP(e, rbHP(tS()), RBOSS_EST_S); modeBoss(e); e.r = round(R.r * 1.18); e.sc = 2; e.dmg = (R.dmg * .7 + tS() / 60 * 1.3) * (G.nm ? NMK.bdmg : 1); e.kbr = .95; e.col = R.col; e.spd = R.spd;
   e.bq = []; e.step = null; e.chase = 1.6; e.cyc = 0; e.dir = 0; e.tele = 0; e.spiralA = 0; e.shield = 0; e.dirS = 1; e.trailT = 0;
   music('boss'); sfx('siren'); addTrauma(.4);
   burst(e.x, e.y, 36, e.col, 160, .8, 2); ring(e.x, e.y, 56, e.col, .5); ring(e.x, e.y, 30, 'wh', .3);
@@ -4255,7 +4255,7 @@ function drawTalks() { if (R3 && ult) return;
     var ls = wrapLines(b.s, big ? 190 : 120), w = 0, j;
     for (j = 0; j < ls.length; j++) w = max(w, ctx.measureText(ls[j]).width);
     var bw = round(w + (big ? 14 : 10)), bh = ls.length * lh + (big ? 8 : 6);
-    var top = e.boss ? (sget(e.type, 0, false, false).height * (e.sc || 2)) / 2 + 4 : e.r + 14;
+    var top = e.boss ? bossTop(e) : e.r + 14;
     var ax = round(e.x - camX), ay = round(e.y - camY - top);
     var bx = round(clamp(ax - bw / 2, 3, VW - bw - 3)), by = round(clamp(ay - bh - 6, e.boss ? 76 : 50, VH - bh - 28));
     b.hid = overlapsAlert(AB, bx - 3, by - 9, bw + 6, bh + 15);
@@ -4852,9 +4852,9 @@ function updateExtras(dt) {
 }
 
 /* ======================= Tutorial mit Florian (25.12.) =======================
-   Nur über das Hauptmenü, höchstens rund eine Minute, eigene kleine Runde mit festen Schritten (TUT_STEPS): laufen → zielen → XP → Karte 1 (Waffe auf MAX) →
+   Nur über das Hauptmenü, rund zwei Minuten (Weiter-Knopf kürzt ab), eigene kleine Runde mit festen Schritten (TUT_STEPS): laufen → zielen → XP → Karte 1 (Waffe auf MAX) →
    Karte 2 (Modul) → Truhe → Entwicklung → Ulti → Florian als leichter Boss. Verlieren geht nicht (hurt() lässt mindestens 30 % HP), jeder Schritt hat
-   eine Höchstdauer (cap) und erledigt sich danach selbst. Kein Einfluss auf Bestenliste, Erfolge und Statistik (G.cheat).
+   eine Höchstdauer (Lesezeit + x) und erledigt sich danach selbst. Jede Erklärung bleibt mindestens ihre Lesezeit (T.rd) stehen, auch wenn die Aufgabe schon erledigt ist (T.ok). Kein Einfluss auf Bestenliste, Erfolge und Statistik (G.cheat).
    G.tut = { i: Schritt, t: Zeit im Schritt, T: Gesamtzeit, n/need: Fortschritt, bar: XP-Leiste, flo: Florian, ph: 'play' | 'boss' | 'win' } */
 var tutGo = false, TUT_CR = 250;
 var TUT_TXT = {
@@ -4880,10 +4880,27 @@ var TUT_GOAL = {
 var TUT_NO = ['Nein. Die LEUCHTENDE. Sucks to be you.', 'Falsch! Dein Geschmack breaks my fucking heart.', 'Bei allen Kampfwerten … die, die LEUCHTET!'];
 var TUT_BOSS = ['Mein Kampfwert liegt über 1024!', 'Sucks to be you!', 'Irgendwann koche ich dich, du kleiner Wicht!', 'Ich bin ein PRINZ, verdammt!'];
 var TUT_LOW = 'Steh gerade! Wann du verlierst, entscheide ICH.', TUT_TRIP = 'Mein Umhang! Wer hat diesen verdammten Umhang so lang genäht?!';
-var TUT_STEPS = [ // cap = Höchstdauer in s, min = Mindestdauer (Lesezeit); Karten- und Truhenbildschirme zählen mit
-  { id: 'move', cap: 7, min: 2.6 }, { id: 'kill', cap: 7, min: 3 }, { id: 'xp', cap: 4.5, min: 3.2 }, { id: 'card1', cap: 7 }, { id: 'kill2', cap: 5, min: 3.2 }, { id: 'card2', cap: 7 },
-  { id: 'chest', cap: 5 }, { id: 'evo', cap: 6 }, { id: 'ult', cap: 6 }, { id: 'boss', cap: 14 }, { id: 'win', cap: 3.6 }
+var TUT_STEPS = [ // x = Zeit in s nach der Lesezeit, bis sich der Schritt selbst erledigt; Karten- und Truhenbildschirme zählen mit
+  { id: 'move', x: 7 }, { id: 'kill', x: 5 }, { id: 'xp', x: 3 }, { id: 'card1', x: 9 }, { id: 'kill2', x: 5 }, { id: 'card2', x: 9 },
+  { id: 'chest', x: 5 }, { id: 'evo', x: 8 }, { id: 'ult', x: 6 }, { id: 'boss', x: 12 }, { id: 'win', x: 0 }
 ];
+function tutTxt(id) { return TX(TUT_TXT[id + (TOUCH && TUT_TXT[id + 'T'] ? 'T' : '')]); }
+function tutRead(id) { return 2.5 + tutTxt(id).length / 12; } // gemütliches Lesetempo
+function tutOk() { // Aufgabe erledigt: Text bleibt stehen, bis er gelesen ist (oder „Weiter“)
+  var T = G.tut, g; if (T.ok) return; if (T.t >= T.rd) { tutNext(); return; }
+  T.ok = true; T.mk = null; T.need = 0; T.goal = TX('Erledigt!'); g = D.getElementById('tut-g'); if (g) g.textContent = T.goal; tutVis();
+}
+function tutGoOn() { // Weiter-Knopf / Enter
+  var T = G && G.tut; if (!T || levelOpen || evoOpen || paused || ult) return false;
+  if (T.arm) { tutArm(); return true; } if (!T.ok) return false;
+  sfx('click'); if (tutId() === 'win') tutDone(); else tutNext(); return true;
+}
+function tutArm() { // Erklärung vorbei: Truhe erscheint bzw. Florian legt los
+  var T = G.tut, F = T.flo; T.arm = false;
+  if (tutId() === 'chest') { spawnChest(P.x + 130, P.y + 40); alertT = 0; T.goal = TX(TUT_GOAL.chest); D.getElementById('tut-g').textContent = T.goal; ring(P.x + 130, P.y + 40, 60, 'ye', .5); sfx('chest'); tutVis(); return; }
+  F.npc = false; F.bornT = G.t;
+  ring(F.x, F.y, 90, 'vi', .6); ring(F.x, F.y, 50, 'ye', .4); burst(F.x, F.y, 44, 'vi', 200, .8, 2); flashC = max(flashC, .3); flashCK = 'vi'; punch(.5, .7, .4, .4); addTrauma(.4); sfx('boom'); T.said = max(T.said, 5); D.getElementById('tut').classList.add('mini'); tutVis();
+}
 function tutStart() { tutGo = true; newRun(); }
 function tutInit() {
   G.tut = { i: -1, t: 0, T: 0, n: 0, need: 0, bar: 0, no: 0, low: false, flo: null, ph: 'play', mk: null };
@@ -4899,21 +4916,21 @@ function tutWave(n, r) { // Drohnen als lockerer Bogen, immer von einer Seite
 }
 function tutLeft() { var n = 0; for (var i = 0; i < en.length; i++) if (!en[i].dead && !en[i].flo) n++; return n; }
 function tutNext() {
-  var T = G.tut, id, F = T.flo; T.i++; T.t = 0; T.n = T.need = 0; T.mk = null; T.no = 0; id = tutId();
+  var T = G.tut, id, F = T.flo; T.i++; T.t = 0; T.n = T.need = 0; T.mk = null; T.no = 0; T.ok = T.arm = false; T.rest = 0; id = tutId(); T.rd = tutRead(id);
   if (id === 'move') { T.mk = { x: P.x - 118, y: P.y + 34 }; }
   else if (id === 'kill') { T.need = 9; tutWave(9, 120); }
   else if (id === 'xp') { T.need = 1; if (!gems.length) for (var i = 0; i < 8; i++) dropGem(P.x + cos(i) * 60, P.y + sin(i) * 44, 1); }
   else if (id === 'card1') { T.bar = 1; tutCards([{ t: 'w', id: 'nade' }, { t: 'w', id: 'drone' }, { t: 't', id: 'katana' }]); }
   else if (id === 'kill2') { T.bar = 0; T.need = 8; tutWave(8, 105); }
   else if (id === 'card2') { T.bar = 1; tutCards([{ t: 'p', id: 'magnet' }, { t: 't', id: 'ueber' }, { t: 'p', id: 'servo' }]); }
-  else if (id === 'chest') { T.bar = 0; tutKill(); spawnChest(P.x + 160, P.y + 46); alertT = 0; }
+  else if (id === 'chest') { T.bar = 0; tutKill(); T.arm = true; } // Truhe kommt, sobald erklärt ist, wozu sie gut ist
   else if (id === 'ult') { tutWave(16, 95); G.ult = 1; }
   else if (id === 'boss') {
     tutKill(); T.ph = 'boss'; G.ult = 0; P.hp = ST.maxHp; if (!F) { tutNext(); return; }
-    F.npc = false; F.hp = F.mhp = max(2600, round(dpsEst() * 6)); F.bA = 0; F.bT = null; F.bornT = G.t; F.talkT = 3.6; F.chase = 1.6; F.r = 17; F.sc = 2;
-    ring(F.x, F.y, 90, 'vi', .6); ring(F.x, F.y, 50, 'ye', .4); burst(F.x, F.y, 44, 'vi', 200, .8, 2); flashC = max(flashC, .3); flashCK = 'vi'; punch(.5, .7, .4, .4); addTrauma(.4); music('boss'); sfx('boom');
-  } else if (id === 'win') { T.ph = 'win'; }
-  tutSay(TX(TUT_TXT[id + (TOUCH && TUT_TXT[id + 'T'] ? 'T' : '')]), id === 'boss' || id === 'win' || id === 'move');
+    T.arm = true; F.hp = F.mhp = max(2600, round(dpsEst() * 6)); F.bA = 0; F.bT = null; F.bornT = G.t; F.talkT = 3.6; F.chase = 1.6; F.r = 17; F.sc = 2;
+    music('boss');
+  } else if (id === 'win') { T.ph = 'win'; T.ok = true; }
+  tutSay(tutTxt(id), id === 'boss' || id === 'win' || id === 'move');
 }
 function tutCards(list) {
   if (PORT) list.sort(function (a, b) { return (a.t === 't' ? 0 : 1) - (b.t === 't' ? 0 : 1); }); // Hochformat: richtige Karte zuerst, sonst müsste man scrollen
@@ -4931,46 +4948,49 @@ function tutPick(i, auto) {
   var c = curChoices[i], T = G.tut; if (!c) return;
   if (c.t !== 't' && !auto) {
     var b = D.getElementById('cards').children[i]; if (b) { b.classList.remove('tutsh'); void b.offsetWidth; b.classList.add('tutsh'); }
-    sfx('hurt'); tutSay(TX(TUT_NO[T.no++ % TUT_NO.length])); return;
+    sfx('hurt'); tutSay(TX(TUT_NO[T.no++ % TUT_NO.length])); T.rest = 2.4; return;
   }
   var u = c.id === 'katana' ? { t: 'w', id: 'katana' } : { t: 'p', id: 'ueber' }; levelOpen = false; showScreen(null); P.inv = max(P.inv, .8);
   if (u.t === 'w') G.wep.katana = WEAPONS.katana.max; else { G.pas.ueber = 1; if (G.pasOrder.indexOf('ueber') < 0) G.pasOrder.push('ueber'); }
-  recalc(); upgradeFx(u); tutNext();
+  recalc(); upgradeFx(u); tutOk();
 }
 function tutClock(dt) { // läuft auch hinter Karten- und Truhenbildschirm (nur nicht in der Pause)
   var T = G.tut, S0 = TUT_STEPS[T.i]; T.T += dt; T.t += dt; T.said += dt; if (!S0) return;
-  if (T.ph === 'boss' && T.said - dt < 4.2 && T.said >= 4.2) D.getElementById('tut').classList.add('mini'); // im Kampf nur noch das Ziel zeigen
-  var k = clamp(T.t / S0.cap, 0, 1), id = S0.id; if (T.el !== k) { T.el = k; tutBar(k); }
-  if (T.t < S0.cap) return;
+  if (T.rest > 0 && (T.rest -= dt) <= 0) { T.t = max(0, T.t - 2.4); tutSay(tutTxt(S0.id)); } // nach einem Zwischenruf wieder die Erklärung zeigen
+  if (T.arm && T.t >= T.rd * (S0.id === 'chest' ? .75 : 1)) tutArm();
+  if (T.ph === 'boss' && !T.arm && T.said - dt < 5 && T.said >= 5) D.getElementById('tut').classList.add('mini'); // im Kampf irgendwann nur noch das Ziel zeigen
+  var cap = T.rd + S0.x, k = T.ok ? clamp(T.t / T.rd, 0, 1) : 0, id = S0.id; if (T.el !== k || T.need) { T.el = k; tutBar(k); }
+  if (T.ok) { if (T.t >= T.rd && !ult && !levelOpen && !evoOpen) { if (id === 'win') tutDone(); else tutNext(); } return; }
+  if (T.t < cap) return;
   if (levelOpen) { for (var i = 0; i < curChoices.length; i++) if (curChoices[i].t === 't') { tutPick(i, true); return; } }
   if (evoOpen) { claimEvo(0, true); return; }
   if (ult) return;
-  if (id === 'win') { tutDone(); return; }
   if (id === 'move') { tutNext(); return; }
-  if (id === 'ult') { if (G.ult >= 1) tryUlt(); T.t = S0.cap - 1; return; }
+  if (id === 'ult') { if (G.ult >= 1) tryUlt(); T.t = cap - 1; return; }
   if (id === 'chest') { for (i = 0; i < items.length; i++) items[i].pull = true; return; }
   if (id === 'boss') { if (!T.trip) { T.trip = true; tutSay(TX(TUT_TRIP)); } return; }
 }
 function tutUpdate(dt) {
-  var T = G.tut, id = tutId(), i, F = T.flo, rdy = T.t >= (TUT_STEPS[T.i].min || 0);
+  var T = G.tut, id = tutId(), i, F = T.flo, rdy = T.t >= .8;
   if (id !== 'ult') G.ult = min(G.ult, id === 'boss' ? .99 : 0);
-  if (id === 'move') { var dx = P.x - T.mk.x, dy = P.y - T.mk.y; if (rdy && dx * dx + dy * dy < 28 * 28) { ring(T.mk.x, T.mk.y, 50, 'ye', .4); sfx('perfect'); tutNext(); } }
+  if (T.ok) { for (i = 0; i < gems.length; i++) gems[i].pull = true; return; }
+  if (id === 'move') { var dx = P.x - T.mk.x, dy = P.y - T.mk.y; if (rdy && dx * dx + dy * dy < 28 * 28) { ring(T.mk.x, T.mk.y, 50, 'ye', .4); sfx('perfect'); tutOk(); } }
   else if (id === 'kill' || id === 'kill2') {
-    T.n = T.need - min(T.need, tutLeft()); if (T.t > TUT_STEPS[T.i].cap - 1) tutKill();
+    T.n = T.need - min(T.need, tutLeft()); if (T.t > T.rd + TUT_STEPS[T.i].x - 1) tutKill();
     if (id === 'kill2') { T.bar = T.n / T.need * .8; for (i = 0; i < gems.length; i++) if (T.t > 1.2) gems[i].pull = true; }
-    if (rdy && !tutLeft() && (id === 'kill' || !gems.length || T.t > 6.5)) tutNext();
+    if (rdy && !tutLeft() && (id === 'kill' || !gems.length || T.t > T.rd + 6)) tutOk();
   } else if (id === 'xp') {
     if (T.t > 2.2) for (i = 0; i < gems.length; i++) gems[i].pull = true;
-    T.bar = max(T.bar, 1 - gems.length / 9); if (rdy && (!gems.length || T.t > 6)) { T.bar = 1; tutNext(); }
-  } else if (id === 'evo') tutNext(); // Waffe gewählt
-  else if (id === 'ult') { if (G.ultUses && !ult) { tutKill(); tutNext(); } }
+    T.bar = max(T.bar, 1 - gems.length / 9); if (rdy && (!gems.length || T.t > T.rd)) { T.bar = 1; tutOk(); }
+  } else if (id === 'evo') tutOk(); // Waffe gewählt
+  else if (id === 'ult') { if (G.ultUses && !ult) { tutKill(); tutOk(); } }
   else if (id === 'boss' && F) {
     if (F.talkT > 4.5) F.talkT = 4.5;
     if (!T.low && P.hp < ST.maxHp * .45) { T.low = true; tutSay(TX(TUT_LOW)); }
     if (T.trip && !F.dead) { SRC = 'debug'; hitEnemy(F, ceil(F.mhp * dt * .6), false, rnd() * TAU, 0, false); }
   }
 }
-function tutEvo() { G.tut.i++; G.tut.t = 0; tutSay(TX(TUT_TXT.evo)); } // openEvo(): Truhe geöffnet
+function tutEvo() { var T = G.tut; T.i++; T.t = 0; T.ok = false; T.rd = tutRead('evo'); tutSay(TX(TUT_TXT.evo)); } // openEvo(): Truhe geöffnet
 function floNpc(e, dt) { // Florian als Zuschauer: schwebt neben dem Spieler
   var sd = PORT || G.tut.ph === 'win' ? 66 : 104, k = min(1, dt * 3.2); e.x = lerp(e.x, P.x + sd, k); e.y = lerp(e.y, P.y + 6 + sin(realT * 2) * 3, k); e.kx = e.ky = 0; e.tele = 0; e.step = null;
 }
@@ -5007,7 +5027,7 @@ function floCv(el, pose) { // Bild in ein vorhandenes <canvas> malen
 function tutSay(s, loud) {
   var t = D.getElementById('tut-t'), g = D.getElementById('tut-g'), id = tutId(), T = G.tut; if (!t) return;
   floCv(D.getElementById('tut-p'), 'head'); t.textContent = s; t.classList.remove('in'); void t.offsetWidth; t.classList.add('in');
-  var k = id === 'kill2' ? 'kill' : id === 'card1' || id === 'card2' ? 'card' : id; if (TOUCH && TUT_GOAL[k + 'T']) k += 'T'; T.goal = TX(TUT_GOAL[k] || ''); if (g) g.textContent = T.goal;
+  var k = id === 'kill2' ? 'kill' : id === 'card1' || id === 'card2' ? 'card' : id; if (TOUCH && TUT_GOAL[k + 'T']) k += 'T'; T.goal = id === 'chest' && T.arm ? TX('Gleich kommt eine Truhe') : TX(TUT_GOAL[k] || ''); if (g) g.textContent = T.goal;
   tutRecipe(D.getElementById('tut-r'), id === 'card1' ? 0 : id === 'kill2' || id === 'card2' ? 1 : id === 'chest' ? 2 : id === 'evo' ? 3 : -1);
   T.said = 0; sfx(loud ? 'bossVoice' : 'voice'); tutVis();
 }
@@ -5020,7 +5040,7 @@ function tutRecipe(el, n) { // Waffe MAX + Modul + Truhe → Entwicklung (n = sc
 function tutBar(k) { var b = D.getElementById('tut-b'); if (b) b.style.transform = 'scaleX(' + (1 - k).toFixed(3) + ')'; var g = D.getElementById('tut-g'), T = G.tut; if (g && T.need > 1) { var s = T.goal + ' · ' + T.n + '/' + T.need; if (g.textContent !== s) g.textContent = s; } }
 function tutVis() { // Sprechfeld nur im Spiel und hinter Karten/Truhe, nie über Pause oder Menü
   var on = !!(G && G.tut && mode === 'play' && !paused && !ended && (!curScreen || curScreen === 'scr-level' || curScreen === 'scr-evo')), el = D.getElementById('tut');
-  if (el) { el.hidden = !on; el.classList.toggle('low', on && G.tut.ph === 'boss'); if (on && !(G.tut.said > 4.2)) el.classList.remove('mini'); }
+  if (el) { el.hidden = !on; el.classList.toggle('low', on && G.tut.ph === 'boss'); if (on && (G.tut.ph !== 'boss' || G.tut.arm || G.tut.said < 5)) el.classList.remove('mini'); var nb = D.getElementById('tut-n'); if (nb) nb.hidden = !(on && (G.tut.ok || G.tut.arm) && !levelOpen && !evoOpen); }
   D.body.classList.toggle('tutc', on && !!curScreen); if (on && el) D.body.style.setProperty('--tuth', ceil(el.getBoundingClientRect().bottom) + 'px'); // Karten beginnen unter dem Sprechfeld
 }
 function tutDraw() { // Lichtpass: Ziel der ersten Aufgabe
@@ -5167,7 +5187,7 @@ function render(dt) {
   drawAtmo(dt);
   pfMark('atmo');
   if (mode === 'play' && G) { drawPunchFx(); drawFistScreenFx(); }
-  if (mode === 'play' && G) { var fdt = paused || levelOpen || evoOpen ? 0 : dt; drawBubble(); drawTalks(); drawFloats(fdt); drawCinematics(); pfMark('bubbles+cin'); hudPush(); drawHUD(); evDrawHud(); drawTicker(dt); hudPop(); }
+  if (mode === 'play' && G) { var fdt = paused || levelOpen || evoOpen ? 0 : dt; drawBubble(); bossMarks(); drawTalks(); drawFloats(fdt); drawCinematics(); pfMark('bubbles+cin'); hudPush(); drawHUD(); evDrawHud(); drawTicker(dt); hudPop(); }
   pfMark('hud');
   r3SplitScreen();
   // Blitze
@@ -5469,7 +5489,7 @@ function drawWorld(cx, cy) {
   }
   pfMark('L:gems');
   for (i = 0; i < items.length; i++) glowAt(items[i].k === 'core' ? 'cy' : items[i].k === 'heal' || items[i].k === 'chest' ? 'ye' : 'rd', items[i].x, items[i].y, items[i].k === 'chest' ? 26 : 16, .5 + .2 * sin(t * 6));
-  for (i = 0; i < drawList.length; i++) { e = drawList[i]; if (e !== P && e.boss) glowAt(e.col, e.x, e.y, e.r * 2.5, .35); else if (e !== P && e.elite) glowAt('ye', e.x, e.y, 18, .4 + .15 * sin(t * 6 + e.ph)); }
+  for (i = 0; i < drawList.length; i++) { e = drawList[i]; if (e !== P && e.boss) glowAt(e.col, e.x, e.y - 8, e.r * 3.2, .4); else if (e !== P && e.elite) glowAt('ye', e.x, e.y, 18, .4 + .15 * sin(t * 6 + e.ph)); }
   pfMark('L:items+boss');
   drawMobLight(t); drawHazardsLight(); evDrawLight(t);
   if (dl && R3) orb3Draw(dgm, true);
@@ -6547,7 +6567,7 @@ function chestArrow(x, y, a, col, s) { // Pfeil (Spitze bei x,y) mit dunklem Ran
   ctx.restore(); ctx.lineJoin = 'miter';
 }
 function drawChestArrows() { // Playtest 4: jede Truhe immer markiert – Randpfeil außerhalb, wippender Pfeil darüber im Bild
-  if (fin || G.dead) return;
+  if (fin || G.dead) return; if (R3) dropArrows();
   var t = realT, cxs = VW / 2, cys = VH / 2;
   for (var i = 0; i < items.length; i++) {
     var it = items[i]; if (it.k !== 'chest') continue;
@@ -6878,6 +6898,7 @@ function act(a) {
     case 'reroll': reroll(); break;
     case 'autoreset': setAutoFb(null); renderPauseAuto(); var rb2 = D.querySelector('#scr-pause button.primary'); if (rb2) try { rb2.focus({ preventScroll: true }); } catch (e) {} break;
     case 'tut': tutStart(); break;
+    case 'tutgo': tutGoOn(); break;
     case 'tutskip': if (G && G.tut) tutExit(); break;
     case 'giveup': if (G && G.tut) { tutExit(); break; } if (G && !ended) { paused = false; music('off'); endRun(false, TX('Mission abgebrochen.')); } break;
   }
@@ -6924,6 +6945,7 @@ function bindInput() {
     if (mode === 'play') {
       if (levelOpen) { if (k === '1' || k === '2' || k === '3') { chooseCard(+k - 1); e.preventDefault(); } else if (k === 'r' && !e.repeat) { reroll(); e.preventDefault(); } return; }
       if (evoOpen && arcMode) { if (arcKeyDown(k)) e.preventDefault(); return; } // Runde 15
+      if (k === 'enter' && G && G.tut && tutGoOn()) { e.preventDefault(); return; }
       if (evoOpen) { if (k === '1' || k === '2' || k === '3') { claimEvo(+k - 1); e.preventDefault(); } else if (k === 'enter' || k === ' ') { claimEvo(0); e.preventDefault(); } return; }
       if (k === 'escape' || k === 'p') { if (paused && curScreen === 'scr-opts') backToPause(); else if (paused) resume(); else pause(); e.preventDefault(); return; }
       if (k === 'r') { if (!e.repeat) tryUlt(); e.preventDefault(); return; } // Runde 14: Ulti auf R (Rechtsklick bleibt)
@@ -9251,8 +9273,8 @@ function hSlot(x, y, w, ic, f, sec, col, key, rdy) {
   cutBox(x, y, w, w, c); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.stroke();
   if (key) { ctx.font = fp(4); var kw = max(7, ctx.measureText(key).width + 4); ctx.fillStyle = 'rgba(6,3,18,.95)'; ctx.fillRect(x + w / 2 - kw / 2, y + w - 3.5, kw, 7); ctx.strokeStyle = col; ctx.lineWidth = .5; ctx.strokeRect(x + w / 2 - kw / 2, y + w - 3.5, kw, 7); txt(key, x + w / 2, y + w + 1.8, 4, '#ffe680', 'center', false); }
 }
-var SK_ANG = [PI + .74, PI + 1.5, PI]; // Mobil: Q oben links, (E oberhalb), Dash direkt links neben ULTI – alles im Daumenbogen
-function skTouchPos(L, i) { var a = SK_ANG[i] || PI, d = L.uR + 42; return { x: L.ux + cos(a) * d, y: L.uy + sin(a) * d, r: 25 }; }
+var SK_ANG = [PI + .66, PI + 1.55, PI - .16]; // Mobil: Q oben links, (E oberhalb), Dash direkt links neben ULTI – alles im Daumenbogen
+function skTouchPos(L, i) { var a = SK_ANG[i] || PI, r = i < 2 ? 35 : 27, d = L.uR + (i < 2 ? r + 9 : 40); return { x: L.ux + cos(a) * d, y: L.uy + sin(a) * d, r: r }; } // Q und E größer als DASH
 function skTouchHit(x, y) {
   if (!G || !G.sk || !G.sk.length) return -1;
   var L = tcLayout();
@@ -9264,11 +9286,11 @@ function skTouchDraw(L) {
   for (var i = 0; i < G.sk.length; i++) {
     var S = G.sk[i], B = skTouchPos(L, S.i), f = S.cd > 0 ? S.cd / max(.01, skCdMax(S)) : 0, col = cstr(kitOf().aura[0], 1);
     ctx.fillStyle = 'rgba(10,4,24,.72)'; ctx.beginPath(); ctx.arc(B.x, B.y, B.r, 0, TAU); ctx.fill();
-    ctx.imageSmoothingEnabled = true; ctx.drawImage(hicon(S.def.icon), B.x - 13, B.y - 15, 26, 26);
-    ctx.font = fp(6); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.imageSmoothingEnabled = true; var iz = B.r * 1.06; ctx.drawImage(hicon(S.def.icon), B.x - iz / 2, B.y - iz * .58, iz, iz);
+    ctx.font = fp(S.i < 2 ? 8 : 6); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = f > 0 ? '#8a7aa8' : '#ffe600'; ctx.fillText(SKILL_TLBL[S.i], B.x, B.y + B.r - 6);
     if (f > 0) { ctx.fillStyle = 'rgba(6,2,16,.66)'; ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.arc(B.x, B.y, B.r, -PI / 2, -PI / 2 + TAU * f); ctx.closePath(); ctx.fill();
-      ctx.font = fp(9); ctx.fillStyle = '#e8f6ff'; ctx.fillText(ceil(S.cd) + '', B.x, B.y - 1); }
+      ctx.font = fp(S.i < 2 ? 13 : 9); ctx.fillStyle = '#e8f6ff'; ctx.fillText(ceil(S.cd) + '', B.x, B.y - 1); }
     ctx.lineWidth = 2; ctx.strokeStyle = S.deny > 0 ? '#ff5070' : f > 0 ? 'rgba(120,100,160,.6)' : S.flash > 0 ? '#ffffff' : col; ctx.beginPath(); ctx.arc(B.x, B.y, B.r, 0, TAU); ctx.stroke();
     if (!S.i && f <= 0 && skChain(G.char)) { var cp = .5 + .5 * sin(realT * 16); ctx.lineWidth = 3.5; ctx.strokeStyle = cp > .5 ? '#ffffff' : '#ffd21f'; ctx.beginPath(); ctx.arc(B.x, B.y, B.r + 1, 0, TAU); ctx.stroke(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .3 + .35 * cp; ctx.drawImage(glowSpr('ye'), B.x - B.r * 1.7, B.y - B.r * 1.7, B.r * 3.4, B.r * 3.4); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } // Kette offen: jetzt Q
     if (R3 && r3Cl && S.i === r3Cl.sl) r3CallDraw(B.x, B.y - B.r - 12, 8, 'center');
@@ -9443,23 +9465,18 @@ function drawDpsMeter() {
   var D5 = dpsWin(5), rows = [], s;
   for (s in D5.by) if (D5.by[s] >= .5) rows.push([s, D5.by[s]]);
   rows.sort(function (a, b) { return b[1] - a[1]; });
-  rows = rows.slice(0, 8);
-  if (PORT) rows = rows.slice(0, 5);
-  var w = PORT ? 100 : 116, x = PORT ? VW - w - 4 : hudRX() - w, y = PORT ? hudGy + 22 + mgPanH : TOUCH ? max(30, hudPauseBot() + 4, MOB ? hudBB + 2 : 0) : 30, lh = 8, h = 16 + max(1, rows.length) * lh + 10, mx = rows.length ? rows[0][1] : 1;
-  hPanel(x, y, w, h, '#00f0ff', .55);
-  txt('DPS · 5 s', x + 4, y + 8, 5, '#7ff6ff', 'left', false); txt('[T]', x + w - 4, y + 8, 4, '#678', 'right', false);
-  ctx.fillStyle = 'rgba(0,240,255,.3)'; ctx.fillRect(x + 3, y + 11, w - 6, 1);
-  for (var i = 0; i < rows.length; i++) {
-    var ry = y + 14 + i * lh, W0 = WEAPONS[rows[i][0]], col = W0 ? RAR[W0.rar].c : '#ff6be0';
-    ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(x + 3, ry, w - 6, lh - 1);
-    ctx.fillStyle = col; ctx.globalAlpha = .35; ctx.fillRect(x + 3, ry, round((w - 6) * rows[i][1] / mx), lh - 1); ctx.globalAlpha = 1;
-    if (W0) ctx.drawImage(hicon(W0.icon), x + 4, ry, 7, 7);
-    var nm = wname(rows[i][0]); if (nm.length > 17) nm = nm.slice(0, 16) + '…';
-    txt(nm, x + 13, ry + 6, 4, '#e8f6ff', 'left', false); txt(fmtN(rows[i][1]), x + w - 5, ry + 6, 4, '#ffe680', 'right', false);
+  // kompakt: Kopfzeile mit Summe, darunter je Waffe Symbol und Zahl; am Handy ohne Namen und höchstens 4 Zeilen
+  var M = MOB || TOUCH, lh = 8, i; rows = rows.slice(0, M ? 4 : 5);
+  var w = M ? 40 : 78, x = PORT ? VW - w - 4 : hudRX() - w, y = PORT ? hudGy + 22 + mgPanH : M ? max(30, hudPauseBot() + 4, hudBB + 2) : 30, h = 11 + rows.length * lh + (rows.length ? 1 : 0), mx = rows.length ? rows[0][1] : 1;
+  hPanel(x, y, w, h, '#00f0ff', .5);
+  txt('DPS', x + 3, y + 7.6, 4.4, '#7ff6ff', 'left', false); txt(fmtN(D5.tot), x + w - 3, y + 7.8, 5.4, '#ffe600', 'right', false);
+  for (i = 0; i < rows.length; i++) {
+    var ry = y + 10.5 + i * lh, W0 = WEAPONS[rows[i][0]], col = W0 ? RAR[W0.rar].c : '#ff6be0', nm = wname(rows[i][0]);
+    ctx.fillStyle = col; ctx.globalAlpha = .3; ctx.fillRect(x + 2, ry, (w - 4) * rows[i][1] / mx, lh - 1); ctx.globalAlpha = 1;
+    if (W0) ctx.drawImage(hicon(W0.icon), x + 3, ry, 7, 7); else if (M) txt(rows[i][0] === 'skill' ? 'Q' : rows[i][0] === 'skille' ? 'E' : nm.slice(0, 2), x + 3.5, ry + 5.6, 4, '#ffd6f6', 'left', false);
+    if (!M) { if (nm.length > 13) nm = nm.slice(0, 12) + '…'; txt(nm, x + (W0 ? 11.5 : 4), ry + 5.6, 3.8, '#e8f6ff', 'left', false); }
+    txt(fmtN(rows[i][1]), x + w - 3, ry + 5.6, 4, '#ffe680', 'right', false);
   }
-  if (!rows.length) txt(TX('kein Schaden'), x + 6, y + 20, 4, '#89a', 'left', false);
-  var fy = y + h - 4;
-  txt(TX('GESAMT'), x + 4, fy, 5, '#ff6be0', 'left', false); txt(fmtN(D5.tot), x + w - 4, fy, 5, '#ffe600', 'right', false);
 }
 function drawRoulette(R) {
   var cx = VW / 2, cy = PORT ? hudGy + 20 : 74, r = 16, n = 12, i;
@@ -10739,6 +10756,7 @@ W.__dbg = {
   redOffer: function (id) { if (!G || evoOpen) return false; return openRedOffer(id || pick(redPool())); },
   redState: function () { return { mode: arcMode, offer: redOffer, red: redWep(), wep: G ? G.wepOrder.slice() : null }; },
   lb: function () { return { on: lbOn(), tab: lbTab, cfg: W.LB_CONFIG }; },
+  drop: function (k, dx, dy) { if (!G) return false; items.push({ k: k, x: P.x + (dx || 0), y: P.y + (dy || 0), ph: 0 }); return true; }, // 'heal' | 'magnet'
   core: function () { if (G) { items.push({ k: 'core', x: P.x + 18, y: P.y, ph: 0 }); return true; } },
   open: function (kind) { if (G) { G.evoQ.push(kind || 'chest'); return evoCands().map(function (c) { return c.to; }); } },
   late: function () { if (G && G.t < transT()) W.__dbg.skip(transT() - G.t + .1); return G && G.t; },
@@ -11170,7 +11188,33 @@ function r3Floor(cx, cy) {
 
 /* ---- Figuren zeichnen ---- */
 var r3L = [], r3Q = [], r3H = null; // r3H: Live-Eintrag des Helden
-function r3YSort(a, b) { return a.y - b.y; }
+/* Ramen und Magnete: groß, mit Lichtsäule, Ring und Schild, über den Gegnern gezeichnet (Rojhat 25.12.) */
+var DROPS = { heal: { c: 'gr', h: '#6dff9a', n: 'RAMEN' }, magnet: { c: 'cy', h: '#7ff6ff', n: 'MAGNET' } }, DROPIMG = {};
+function dropImg(k) {
+  if (DROPIMG[k]) return DROPIMG[k]; var c = null, m = W.L3.model(k);
+  if (m) try { c = W.L3.shot(k, 160, 160, { b: m.pose(0, false), yaw: k === 'magnet' ? 1.25 : .8, bw: 15, bh: 15, fy: k === 'magnet' ? .66 : .6, out: .34, noShadow: true }); } catch (e) {}
+  return c ? (DROPIMG[k] = c) : null;
+}
+function dropsDraw(t) {
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i], K = DROPS[it.k]; if (!K || !r3Seen(40, camX, camY, it)) continue;
+    var p = .5 + .5 * sin(t * 5 + it.ph), q = (t * .9 + it.ph) % 1, im = dropImg(it.k), y = it.y - 8 - 3 * p, z = 21;
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .55 + .2 * p; ctx.drawImage(glowSpr(K.c), it.x - 11, it.y - 96, 22, 124); ctx.globalAlpha = .6; ctx.drawImage(glowSpr(K.c), it.x - 34, it.y - 34, 68, 68);
+    ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = K.h; ctx.lineWidth = 2; ctx.globalAlpha = .9; ctx.beginPath(); ctx.ellipse(it.x, it.y + 7, 18, 11, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1 - q; ctx.beginPath(); ctx.ellipse(it.x, it.y + 7, 18 + 16 * q, 11 + 10 * q, 0, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true;
+    if (im) { ctx.save(); ctx.translate(it.x, y); ctx.rotate(sin(t * 2.4 + it.ph) * .14); ctx.drawImage(im, -z, -z, z * 2, z * 2); ctx.restore(); } else dImg(sget(it.k, 0, false, false), it.x, y);
+    worldLabel(K.n, it.x, y - z - 1, K.h);
+  }
+  ctx.globalAlpha = 1;
+}
+function dropArrows() { // kleiner Randpfeil, solange der Drop in der Nähe, aber nicht im Bild ist
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i], K = DROPS[it.k]; if (!K) continue; var sx = hsx(it.x), sy = hsy(it.y); if (sx > 0 && sx < VW && sy > 0 && sy < VH) continue;
+    var dx = it.x - P.x, dy = it.y - P.y; if (dx * dx + dy * dy > 520 * 520) continue; var cx = VW / 2, cy = VH / 2, ex = sx - cx, ey = sy - cy, q = min(ex ? (cx - 14) / abs(ex) : 1e9, ey ? (cy - 16) / abs(ey) : 1e9);
+    chestArrow(cx + ex * q, clamp(cy + ey * q, max(60, hudBB + 12), VH - (TOUCH ? 26 : 46)), atan2(ey, ex), K.h, 1);
+  }
+}
+function r3YSort(a, b) { return a.y + (a.boss ? 24 : 0) - b.y - (b.boss ? 24 : 0); } // Bosse vor den Gegnern, die dicht vor ihren Füßen stehen
 function r3Seen(m, cx, cy, o) { return o.x > cx - m && o.x < cx + VW + m && o.y > cy - m && o.y < cy + VH + m + 14; }
 function r3Actors(cx, cy, t) {
   var i, e, x1 = cx + VW, y1 = cy + VH, L = W.L3;
@@ -11180,7 +11224,7 @@ function r3Actors(cx, cy, t) {
     if (!L.draw(ctx, g.k, g.x, g.y + 4, 0, t * .7 + g.ph * .16, 0, g.k === 'gem1' ? .82 : .9)) dImg(sget(g.k, 0, false, false), g.x, g.y);
   }
   for (i = 0; i < items.length; i++) {
-    var it = items[i]; if (!r3Seen(30, cx, cy, it)) continue;
+    var it = items[i]; if (DROPS[it.k] || !r3Seen(30, cx, cy, it)) continue;
     if (!L.draw(ctx, it.k, it.x, it.y + 6, 0, t * .6, 0, 1.05)) dImg(sget(it.k, 0, false, false), it.x, it.y);
     if (it.fr) worldLabel(it.fr, it.x, it.y - 20, '#ffc21a');
   }
@@ -11217,6 +11261,7 @@ function r3Actors(cx, cy, t) {
   }
   corpses3Draw(false);
   debris3Draw();
+  dropsDraw(t);
   ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
 }
 function r3Prop(e) {
@@ -11271,6 +11316,19 @@ function r3Enemy(e, t) {
   L.draw(ctx, ty, x, fy, e.yw, e.q3, st, sc);
   ctx.globalAlpha = 1;
 }
+// Bosse deutlich größer als alles andere (Rojhat 25.12.); nur die Darstellung, die Trefferfläche wächst in spawnBoss/spawnRBoss leicht mit
+function bossV(e) { return e.npc ? 1 : (e.sc || 2) >= 3 ? 1.25 : e.flo ? 1.35 : 1.5; }
+function bossTop(e) { return (R3 ? 27 * (e.sc || 2) / 2 * bossV(e) + 20 : sget(e.type, 0, false, false).height * (e.sc || 2) / 2 + 4); } // Höhe über e.y bis über den Kopf
+function bossMarks() { // Name, Leben und Pfeil über jedem Boss, damit er im Gedränge sofort auffällt
+  if (!G || fin || G.dead || ult) return; var t = realT, i, j;
+  for (i = 0; i < en.length; i++) {
+    var e = en[i]; if (!e.boss || e.dead || e.npc) continue; for (j = 0; j < talks.length; j++) if (talks[j].e === e && !talks[j].hid) break; if (j < talks.length) continue;
+    var x = e.x - camX, y = e.y - camY - bossTop(e), c = e.enr ? '#ff3a5c' : cstr(e.col || 'rd', 1), w = 46, k = clamp(e.hp / e.mhp, 0, 1), b = abs(sin(t * 4)) * 3;
+    if (x < -20 || x > VW + 20 || y < 40 || y > VH) continue;
+    ctx.fillStyle = 'rgba(6,2,16,.85)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); ctx.fillStyle = c; ctx.fillRect(x - w / 2, y, w * k, 3);
+    ctx.save(); ctx.translate(x, y - 3 - b); ctx.beginPath(); ctx.moveTo(-8, -9); ctx.lineTo(0, -5.5); ctx.lineTo(8, -9); ctx.lineTo(0, 0); ctx.closePath(); ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = '#0a0414'; ctx.stroke(); ctx.fillStyle = floor(t * 5) % 2 ? '#ffffff' : c; ctx.fill(); ctx.restore(); ctx.lineJoin = 'miter';
+  }
+}
 function r3BossPrep(e, t) {
   var L = W.L3, m = L.model(e.type) || L.model('bjorn' + clamp(e.bi | 0, 0, 4)); if (!m || !m.bones) { e.e3 = null; return; }
   if (e.prime && e.enr && L.defs.bjorn4r) m = L.model('bjorn4r');
@@ -11282,9 +11340,9 @@ function r3BossPrep(e, t) {
   var k = e.step && e.step[0], wind = e.tele > 0 || k === 'charge' || (e.radar && e.radar.t < RADAR_TELE) ? 1 : 0, act = k && k !== 'wait' && k !== 'tele' && k !== 'charge' ? 1 : 0;
   if (e.w3 && !wind) e.sl3 = 1; if (act && !e.a3) e.sl3 = 1; e.w3 = wind; e.a3 = act;
   e.wd3 = lerp(e.wd3, wind, min(1, r3Dt * 8)); e.sl3 = max(0, e.sl3 - r3Dt * 2.2);
-  var h3 = e.h3 ? t - e.h3 : 9, E = e.e3 || (e.e3 = {}), k3 = (e.sc || 2) / 2;
+  var h3 = e.h3 ? t - e.h3 : 9, E = e.e3 || (e.e3 = {}), k3 = (e.bv3 = lerp(e.bv3 || bossV(e), bossV(e), min(1, r3Dt * 4))) * (e.sc || 2) / 2, rc = COL[e.enr ? 'rd' : e.col] || COL.rd;
   E.m = m; E.b = m.bones({ q: e.q3, t: t, move: e.mv3, wind: e.wd3, slam: e.sl3 > 0 ? sin(PI * min(1, (1 - e.sl3) * 1.6 + .25)) * min(1, e.sl3 * 2) : 0 });
-  E.yaw = e.yw; E.px = S * max(1, k3); E.fc = [1, 1, 1]; E.flash = h3 < .05 ? .55 : h3 < .12 ? .2 : 0; E.k3 = k3; r3L.push(E);
+  E.ra = [rc[0] / 255, rc[1] / 255, rc[2] / 255]; E.rb = [1, .92, .8]; E.out = .5; E.yaw = e.yw; E.px = S * clamp(k3, 1, LOWFX ? 1.4 : 2); E.fc = [1, 1, 1]; E.flash = h3 < .05 ? .55 : h3 < .12 ? .2 : 0; E.k3 = k3; r3L.push(E);
 }
 function r3Boss(e, t) {
   var E = e.e3, fy = e.y + e.r * .85; if (!E || !E.rect) { var s0 = sget(e.type, 0, P.x < e.x, false), w0 = s0.width * (e.sc || 2), h0 = s0.height * (e.sc || 2); ctx.drawImage(s0, e.x - w0 / 2, e.y - h0 / 2, w0, h0); return; }
@@ -11298,9 +11356,10 @@ function r3Boss(e, t) {
     }
     return;
   }
-  // Bodenring in Bossfarbe (lesbar im Gedränge)
-  var R = e.r * 1.9 + sin(t * 3), en2 = e.enr;
-  ctx.globalAlpha = .55; ctx.strokeStyle = en2 ? '#ff2650' : cstr(e.col, 1); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(e.x, fy - 2, R, R * .62, 0, 0, TAU); ctx.stroke();
+  // Bodenring in Bossfarbe, dunkler Hof darunter (lesbar im Gedränge)
+  var R = e.r * 2.2 + sin(t * 3), en2 = e.enr, dk = tx3('bosshof', 128, 128, function (g) { var q = g.createRadialGradient(64, 64, 8, 64, 64, 64); q.addColorStop(0, 'rgba(4,0,12,.85)'); q.addColorStop(.6, 'rgba(4,0,12,.55)'); q.addColorStop(1, 'rgba(4,0,12,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); });
+  ctx.globalAlpha = e.npc ? .4 : 1; ctx.drawImage(dk, e.x - R * 1.35, fy - 2 - R * .85, R * 2.7, R * 1.7);
+  ctx.globalAlpha = .85; ctx.strokeStyle = en2 ? '#ff2650' : cstr(e.col, 1); ctx.lineWidth = 2.4; ctx.beginPath(); ctx.ellipse(e.x, fy - 2, R, R * .62, 0, 0, TAU); ctx.stroke();
   var rk = en2 ? 'rd' : e.col, rt = tx3('dash' + rk, 256, 256, function (g) { g.strokeStyle = cstr(rk, 1); g.lineWidth = 7; for (var i = 0; i < 24; i++) { g.beginPath(); g.arc(128, 128, 122, i / 24 * TAU, (i + .45) / 24 * TAU); g.stroke(); } });
   ctx.save(); ctx.translate(e.x, fy - 2); ctx.scale(1, .62); ctx.rotate(t * .45); ctx.globalAlpha = .45; ctx.drawImage(rt, -R * 1.22, -R * 1.22, R * 2.44, R * 2.44); ctx.restore(); ctx.globalAlpha = 1;
   var hq = e.h3 ? t - e.h3 : 9, ox = hq < .1 ? cos(e.ha3 || 0) * 1.6 * (1 - hq / .1) : 0;

@@ -1413,7 +1413,7 @@ var EN = {
   'Daumen links: laufen · Zielen automatisch · rechts unten: DASH, Q, E, ULTI · ❚❚ Pause': 'Left thumb: move · Auto-aim · Bottom right: DASH, Q, E, ULT · ❚❚ Pause',
   'CHARAKTERAUSWAHL': 'CHARACTER SELECT',
   'Zurück': 'Back',
-  'Weiter': 'Continue',
+  'Weiter': 'Continue', 'Weiter ➜': 'Next ➜', 'Erledigt!': 'Done!', 'Gleich kommt eine Truhe': 'A chest is on its way',
   'MAP-AUSWAHL': 'MAP SELECT',
   'WAFFENARCHIV': 'WEAPON ARCHIVE',
   'ERFOLGE': 'ACHIEVEMENTS',
