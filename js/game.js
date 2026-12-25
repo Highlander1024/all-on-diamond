@@ -12948,7 +12948,7 @@ var PROP_X = {
 /* ======================= Modi: Nightmare und Tagesflug ======================= */
 var NMK = { hp: 1.55, dmg: 1.15, spd: 1.08, bhp: 1.3, bdmg: 1.15, up: .4, alp: .022 }; // Faktoren Gegner/Bosse, up = Schadens-Zuwachs bis 10:00, Anteil „Alptraum"-Gegner
 /* Runde 21: Classic schwerer – stärkere statt mehr Gegner. Werte je Map: [Start, Ende des Laufs], dazwischen linear; Flughafen als Einstieg milder */
-var CLK = { hp: { airport: [1, 1.5], def: [1.1, 2.2] }, dmg: { airport: [1, 1.45], def: [1.05, 2] }, bhp: 1.1, ov: 15, cap: 700, n: .92 }; // ov = Deckel für den Überlauf-Bonus, cap/n = höchstens so viele Gegner bzw. Anteil der Dichte (bleibt flüssig, obwohl sie länger leben)
+var CLK = { hp: { airport: [1, 1.6], def: [1.1, 2.6] }, dmg: { airport: [1, 1.55], def: [1.05, 2.4] }, bhp: 1.1, ov: 15, cap: 700, n: .92 }; // ov = Deckel für den Überlauf-Bonus, cap/n = höchstens so viele Gegner bzw. Anteil der Dichte (bleibt flüssig, obwohl sie länger leben)
 function clRamp(o) { var a = o[G.map] || o.def; return lerp(a[0], a[1], min(1, G.t / G.len)); }
 function clHp() { return clRamp(CLK.hp); }
 function clDmg() { return G.cl && hurtSrc !== 'train' ? clRamp(CLK.dmg) : 1; }
