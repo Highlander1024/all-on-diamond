@@ -105,7 +105,7 @@ function sget(name, f, flip, white) {
   return ph(name, white);
 }
 var ICONC = {};
-var IALIAS = { fist: 'club', gravity: 'emp', thunder: 'donner', koffer: 'club', eiswand: 'hammer' };
+var IALIAS = { fist: 'club', gravity: 'emp', thunder: 'donner', aura: 'gravity', bruch: 'emp', eiswand: 'hammer' };
 function hasIcon(id) {
   var S = W.SPR; if (!S || typeof S.icon !== 'function') return false;
   try { var a = S.icon(id), b = S.icon('__kein_icon__'); return !!a && a !== b && a.width > 0; } catch (e) { return false; }
@@ -441,8 +441,8 @@ var WEAPONS = {
     '+25% Schaden, −22% Abklingzeit, +6% Reichweite.', 'Wirbelsturm: jeder 3. Angriff trifft 360°, +10% Schaden.', '+23% Schaden, +12% Reichweite, breiterer Bogen.',
     'Klingenwelle: durchdringendes Klingen-Projektil, +10% Schaden.', 'Neon-Sensei: +15% Krit-Chance, +100% Krit-Schaden, Doppel-Klingenwelle.'] },
   fist: { name: 'Fäuste', icon: 'fist', max: 8, rar: 0, char: 'urek', evo: { to: 'flut', pas: 'leucht' }, desc: [
-    'Wuchtige Faust-Kombo in Zielrichtung.', '+50% Schaden, +15% Reichweite.', 'Goldfaust: jeder 3. Schlag schießt eine durchschlagende Goldfaust.',
-    'Bodenbeben-Stampf: regelmäßiges Beben um dich herum, verlangsamt.', 'Blitz-Kombo: Treffer springen als Kettenblitz weiter.', '+25% Schaden, −15% Abklingzeit, dreifache Goldfaust.',
+    'Schläge aus bloßer Aura: Druckwellen in Zielrichtung.', '+50% Schaden, +15% Reichweite.', 'Goldwelle: jeder 3. Schlag schickt eine durchschlagende Aura-Welle los.',
+    'Bodenbeben-Stampf: regelmäßiges Beben um dich herum, verlangsamt.', 'Blitz-Kombo: Treffer springen als Kettenblitz weiter.', '+25% Schaden, −15% Abklingzeit, dreifache Goldwelle.',
     'Donnerschlag: Blitze schlagen in Gegnergruppen ein.', 'Gravitationsfeld: zieht Gegner in einen Schacht und zerquetscht sie. +15% Krit, +100% Krit-Schaden.'] },
   hammer: { name: 'Kampfhammer', icon: 'hammer', max: 8, rar: 0, char: 'kyra', evo: { to: 'himmel', pas: 'kampf' }, desc: [
     'Überkopf-Schlag in Zielrichtung mit Schockwellen-Ring.', 'Breitseite: jeder 2. Angriff ist ein weiter Horizontal-Schwung. +45% Schaden.', 'Hammer-Wirbel: jeder 4. Angriff trifft 360°.',
@@ -558,7 +558,7 @@ var CHARS = {
   apu: { id: 'apu', name: 'APU', spr: 'apu', wep: 'katana', hp: 175, spd: 122, crit: .12, dmg: 1.45, armor: 2, ult: 'Neon-Iaido', wname: 'Katana',
     por: 'portrait', back: 'back', desc: 'Iaijutsu-Klinge, Neon-Iaido-Ulti.' },
   urek: { id: 'urek', name: 'UREK', spr: 'urek', wep: 'fist', hp: 160, spd: 124, crit: .12, dmg: 1.3, armor: 1, ult: 'Leuchtturm-Sturz', wname: 'Fäuste',
-    por: 'portraitUrek', back: 'backUrek', desc: 'Faustkämpfer mit Leuchtturm-Tattoo. Hyper-DPS mit dickem Fell: schlägt Löcher in die Realität.' },
+    por: 'portraitUrek', back: 'backUrek', desc: 'Aura-Kämpfer mit Leuchtturm-Tattoo. Hyper-DPS mit dickem Fell: schlägt Löcher in die Realität.' },
   kyra: { id: 'kyra', name: 'KYRA', spr: 'kyra', wep: 'hammer', hp: 140, spd: 118, crit: .1, dmg: 1.1, armor: 1, ult: "Kyra's Karatekick", wname: 'Kampfhammer',
     por: 'portraitKyra', back: 'backKyra', desc: 'Blond, blauäugig, Kampfhammer. Wirft ihn – und tritt hinterher.', hint: 'Karaoke-Bar · Classic schaffen' }
 };
@@ -568,7 +568,7 @@ var CHARS = {
    Ulti auf R / Rechtsklick; Mobil: Knöpfe neben ULTI). Fähigkeiten stehen in SKILLS (s. unten bei „Aktive Fähigkeiten“); API-Doku: docs/CHARACTER_KITS.md. */
 var CHAR_KITS = {
   apu:  { weapon: 'katana', perk: 'rabe',   legendary: 'kuro',   ult: 'Neon-Iaido',        aura: ['cy', 'mg'], skills: ['sturm', 'tausch', 'dash'] },
-  urek: { weapon: 'fist',   perk: 'leucht', legendary: 'flut',   ult: 'Leuchtturm-Sturz',  aura: ['au', 'wh'], skills: ['brecher', 'gepaeck', 'dash'] },
+  urek: { weapon: 'fist',   perk: 'leucht', legendary: 'flut',   ult: 'Leuchtturm-Sturz',  aura: ['au', 'wh'], skills: ['brecher', 'aura', 'dash'] },
   kyra: { weapon: 'hammer', perk: 'kampf',  legendary: 'himmel', ult: "Kyra's Karatekick", aura: ['ic', 'eb'], skills: ['eiszeit', 'eiswall', 'dash'] }
 };
 function kitOf(id) { return CHAR_KITS[id || (G && G.char) || save.char] || CHAR_KITS.apu; }
@@ -584,7 +584,7 @@ var SKIN_SHOP = [
   { id: 'block', ch: 'urek', name: 'Block-König', cost: 2500, d: 'Pufferweste, Leuchtvisier, Diamant an der Kette. All on Diamond, wörtlich.' },
   { id: 'himmel', ch: 'urek', name: 'Himmelsfürst', cost: 4000, d: 'Weißer Goldmantel, wilde Mähne, Strahlenkranz. Kommt nicht zu spät, sondern herab.' },
   { id: 'gurt', ch: 'kyra', name: 'Schwarzgurt', cost: 1500, d: 'Weißer Gi, rotes Stirnband, barfuß. Der Karatekick hat jetzt den passenden Dresscode.' },
-  { id: 'walk', ch: 'kyra', name: 'Frost-Walküre', cost: 2500, d: 'Flügelhelm, Silberharnisch, Schwingen aus Eis. Bestellt wird trotzdem am Tresen.' },
+  { id: 'walk', ch: 'kyra', name: 'Frost-Walküre', cost: 2500, d: 'Flügeldiadem, Silberharnisch, Schwingen aus Eis. Bestellt wird trotzdem am Tresen.' },
   { id: 'glut', ch: 'kyra', name: 'Glutschmiedin', cost: 4000, d: 'Obsidianpanzer, Feuermähne, Hörner. Der Hammer kommt frisch aus der Lava.' }
 ];
 function skinCh(id) { for (var i = 0; i < SKIN_SHOP.length; i++) if (SKIN_SHOP[i].id === id) return SKIN_SHOP[i].ch || 'apu'; return ''; }
@@ -2034,7 +2034,7 @@ function roll(base, cb, cmb) {
   rD = max(1, round(rD));
 }
 function hitEnemy(e, dmg, crit, kbA, kbP, heavy) {
-  if (e.dead || e.npc || (e.held && SRC !== 'debug')) return; // held: Urek hält ihn gerade (Handgepäck)
+  if (e.dead || e.npc) return;
   if (e.shield > 0) { e.fl = .05; return; }
   if (e.gs === 1) return; // Pilotengeist beim Verblassen nicht treffbar
   if (e.curse > G.t) dmg = round(dmg * 1.3);
@@ -5558,7 +5558,7 @@ function drawPlayer() {
   ctx.globalAlpha = 1;
   if (kyK < 0) drawOniEyes(true);
   drawEyeSmoke();
-  if (isUrek()) drawUrekGloves();
+  if (isUrek()) drawUrekHands();
   if (lgU) ctx.translate(-lgU[0], -lgU[1]);
   else if (isKyra() && !kyB && (!redWep() || ult)) drawKyraHammer();
   drawKatana(false);
@@ -5939,16 +5939,14 @@ function drawWave(p) {
   glowAt(c, p.x, p.y, r * (p.big ? 2.4 : 1.8), (p.big ? .6 : .45) * f);
 }
 function drawShot(p) {
-  if (R3 && p.k === 'gfist') { var gf = min(1, p.l / .15), gl3 = p.r * 6.4, gc = isFlut() ? 'or' : 'au'; drill3(p.x - cos(p.a) * gl3 * .82, p.y - sin(p.a) * gl3 * .82, p.a, gl3, p.r * 2.7, gc, gf); for (var gm = 0; gm < 2; gm++) { var gq = (realT * 3.4 + gm * .5) % 1; mach3(p.x - cos(p.a) * p.r * 4.6 * gq, p.y - sin(p.a) * p.r * 4.6 * gq, p.a, p.r * (.7 + 1.1 * gq), gm ? 'vi' : gc, .8 * (1 - gq) * gf); } glowW(gc, p.x, p.y, p.r * 1.8, .5 * gf); ctx.globalAlpha = 1; return; }
+  if (R3 && p.k === 'gfist') { var gf = min(1, p.l / .15), gh = p.r * 2.1, gc = isFlut() ? 'or' : 'au'; for (var gm = 2; gm >= 0; gm--) { var gb = p.r * 1.5 * gm; r3Dir(txMoon(gm === 1 ? 'vi' : gc), p.x - cos(p.a) * gb, p.y - sin(p.a) * gb, p.a, -gh * 1.5, -gh * (1 - gm * .14), gh * 1.9, gh * 2 * (1 - gm * .14), gf * [1, .7, .5][gm]); } r3Dir(txSpray(gc), p.x, p.y, p.a, -gh * 1.7, -gh * .7, gh * 1.8, gh * 1.4, .55 * gf); glowW(gc, p.x, p.y, p.r * 2, .5 * gf); return; }
   if (R3) { drawShot3(p); return; }
   var f = min(1, p.l / .15), ca = cos(p.a), sa = sin(p.a);
   ctx.globalAlpha = f; ctx.lineCap = 'round';
-  if (p.k === 'gfist') { // Runde 8: Ureks Goldfaust
+  if (p.k === 'gfist') { // Ureks Goldwelle
     ctx.strokeStyle = cstr('au', .55); ctx.lineWidth = p.r * 1.3; ctx.beginPath(); ctx.moveTo(p.x - ca * p.r * 2.6, p.y - sa * p.r * 2.6); ctx.lineTo(p.x, p.y); ctx.stroke();
     ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 1.5; for (var gl = -1; gl <= 1; gl++) { ctx.beginPath(); ctx.moveTo(p.x - ca * p.r * 3.2 - sa * gl * p.r * .5, p.y - sa * p.r * 3.2 + ca * gl * p.r * .5); ctx.lineTo(p.x - ca * p.r * 1.2 - sa * gl * p.r * .5, p.y - sa * p.r * 1.2 + ca * gl * p.r * .5); ctx.stroke(); }
     glowAt('au', p.x, p.y, p.r * 2.6, .9 * f); glowAt('wh', p.x, p.y, p.r * .9, f);
-    ctx.globalAlpha = f; ctx.fillStyle = '#2a1408'; ctx.fillRect(round(p.x) - 3, round(p.y) - 3, 6, 6); // Energie-Faust: nackte Faust im Goldschein
-    ctx.fillStyle = '#d8985e'; ctx.fillRect(round(p.x) - 2, round(p.y) - 2, 4, 4); ctx.fillStyle = '#ffd0a0'; ctx.fillRect(round(p.x + ca * 1.5) - 1, round(p.y + sa * 1.5) - 1, 2, 2);
   } else if (p.k === 'dag') {
     ctx.strokeStyle = cstr(p.c, 1); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(p.x - ca * 5, p.y - sa * 5); ctx.lineTo(p.x + ca * 4, p.y + sa * 4); ctx.stroke();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x - ca * 2, p.y - sa * 2); ctx.lineTo(p.x + ca * 5, p.y + sa * 5); ctx.stroke();
@@ -7015,7 +7013,7 @@ function setBossHP(e, base, secs) {
   var est = dpsEst(), hp = round(max(base, est * secs) * arcK('bhp')); // Runde 15: Arcana-Fluch Boss-HP
   e.hp = e.mhp = hp; e.hpBase = round(base); e.hpEst = round(est); e.bornT = G.t;
 }
-var ULT_HV_RAW = 1.8; // Runde 12: Kyras Karatekick + Ureks Leuchtturm-Sturz/Inferno-Faust treffen Bosse roh ×1,8 (Deckel + Budget mitskaliert)
+var ULT_HV_RAW = 1.8; // Runde 12: Kyras Karatekick + Ureks Leuchtturm-Sturz/Inferno-Phönix treffen Bosse roh ×1,8 (Deckel + Budget mitskaliert)
 function bossDmgCap(e, dmg) {
   var ul = SRC === 'ulti', cap = e.boss ? (ul ? .12 : .06) : (ul ? .4 : .25);
   var mul = ul && e.boss && ult && (ult.kyra || ult.urek) ? ULT_HV_RAW : 1;
@@ -7102,7 +7100,7 @@ function updateFists(dt) {
   updateGrav(dt);
   updateFlut(dt);
   if (!fistLv()) return;
-  var hg = skSlot(1); if (hg && hg.def.id === 'gepaeck' && (hg.st.ph === 1 || hg.st.ph === 4)) return; // Hände voll
+  var hg = skSlot(0); if (hg && hg.def.id === 'brecher' && hg.st.tt && hg.st.ph && hg.st.k < .3) return; // Titanenbruch: beide Hände sammeln Aura
   var K = fistBase();
   if (K.flut) { G.fbT = (G.fbT == null ? 2 : G.fbT) - dt; if (G.fbT <= 0 && !G.beam) { G.fbT = 5.2 * ST.cd * 1.2; flutBeam(K); } }
   G.fpT -= dt;
@@ -7318,9 +7316,8 @@ function fistBlock(x, y, gs, side, col, a) { // einzelne Pixel-Faust
   ctx.fillStyle = '#c4885a'; ctx.fillRect(fx0, fy0, gs, gs);                         // Haut
   ctx.fillStyle = '#e8b088'; ctx.fillRect(fx0, fy0, gs, 1);                          // Knöchel-Licht
   ctx.fillStyle = '#8e5a36'; ctx.fillRect(fx0, fy0 + gs - 1, gs, 1);                 // eingerollte Finger
-  ctx.fillStyle = '#ece6d6'; ctx.fillRect(fx0 + (side < 0 ? gs : -1), fy0 + 1, 1, gs - 1); // Handgelenk-Bandage
 }
-function drawUrekGloves() { // normaler Pass: nackte Fäuste; die schlagende Faust schießt mit gestrecktem Arm nach vorn (+ Nachbilder)
+function drawUrekHands() { // normaler Pass: nackte Fäuste; die schlagende Faust schießt mit gestrecktem Arm nach vorn (+ Nachbilder)
   var ly = apuDrawY() + 2 * pScale(), k = pScale(), cur = null, i, j;
   for (j = fpunch.length - 1; j >= 0; j--) if (fpunch[j].t < fpunch[j].pd) { cur = fpunch[j]; break; }
   var FF = ult && ult.urek && ult.ff ? ult.ff : null;
@@ -7345,31 +7342,7 @@ function drawUrekGloves() { // normaler Pass: nackte Fäuste; die schlagende Fau
       }
     }
     fistBlock(gx, gy, gs, i, null, 1);
-    UGL[i > 0 ? 2 : 0] = gx; UGL[i > 0 ? 3 : 1] = gy; UGL[4] = gs;
   }
-}
-var UGL = [0, 0, 0, 0, 3]; // letzte Faust-Positionen (für glühende Knöchel im Lichtpass)
-function drawFlutKnuckles() { // Runde 15: Sturmflut-Fäuste – glühende Knöchel mit kleinen Flammenzungen + Licht-Streak beim Schlag
-  if (!isUrek() || !isFlut() || ult || G.dead) return;
-  var t = realT, gs = UGL[4], i, j;
-  for (i = 0; i < 2; i++) {
-    var x = UGL[i * 2], y = UGL[i * 2 + 1] - gs * .5, fl = .75 + .25 * sin(t * 21 + i * 2.1) * sin(t * 7.3 + i);
-    glowAt('or', x, y + gs * .4, 6 + gs * .6, .45 * fl); glowAt('ye', x, y + gs * .4, 2.5 + gs * .2, .55 * fl);
-    for (j = 0; j < 3; j++) { // Flammenzungen über den Knöcheln
-      var bx = x + (j - 1) * gs * .35, h = (3 + 2.5 * fl + sin(t * 17 + j * 2.4 + i) * 1.2) * (j === 1 ? 1.3 : 1), w = 1.1 + gs * .12, sw = sin(t * 11 + j + i * 3) * 1.2;
-      ctx.globalAlpha = .5 * fl; ctx.fillStyle = j === 1 ? '#ffd060' : '#ff7a1a';
-      ctx.beginPath(); ctx.moveTo(bx - w, y + 1); ctx.quadraticCurveTo(bx - w * .6, y - h * .5, bx + sw, y - h); ctx.quadraticCurveTo(bx + w * .6, y - h * .5, bx + w, y + 1); ctx.closePath(); ctx.fill();
-    }
-  }
-  for (i = 0; i < fpunch.length; i++) { // Licht-Streak entlang der Schlagbahn
-    var p = fpunch[i], f = p.t / p.pd; if (f >= 1) continue;
-    var e = f < .3 ? easeOut(f / .3) : 1 - (f - .3) / .7, a = p.a, L0 = min(p.r * .42, p.big ? 38 : 30) * 1.4, ox = P.x + cos(a) * 4, oy = P.y - 3 + sin(a) * 4;
-    ctx.lineCap = 'round';
-    ctx.globalAlpha = .35 * e; ctx.strokeStyle = '#ff9a2a'; ctx.lineWidth = p.big ? 5 : 3.5; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + cos(a) * L0 * e, oy + sin(a) * L0 * e); ctx.stroke();
-    ctx.globalAlpha = .85 * e; ctx.strokeStyle = '#fff4d8'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(ox + cos(a) * L0 * .2, oy + sin(a) * L0 * .2); ctx.lineTo(ox + cos(a) * L0 * e * 1.1, oy + sin(a) * L0 * e * 1.1); ctx.stroke();
-    ctx.lineCap = 'butt';
-  }
-  ctx.globalAlpha = 1;
 }
 /* weicher Schockwellen-Kegel: vorgerendert (einmal), additiv gezeichnet; Ursprung links-mittig, zeigt nach +x */
 var FCONE = {}, RTEX = {};
@@ -7430,7 +7403,6 @@ function drawFistFx() { if (R3) { fist3Fx(); return; } // Lichtpass (additiv): S
     glowAt('vi', g.x, g.y, g.R * (.6 + .4 * k), .45); glowAt('wh', g.x, g.y, 6 + 10 * k, .7);
   }
   drawUrekFireLight();
-  drawFlutKnuckles();
   ctx.globalAlpha = 1;
 }
 function drawFistScreenFx() { if (R3) return; // Bildschirmraum: weiche Schockringe (Finisher/Krit, Ulti-Einschläge)
@@ -7451,17 +7423,17 @@ function drawGravDark() {
   ctx.globalAlpha = 1;
 }
 
-/* ======================= Urek: Ulti „Leuchtturm-Sturz" → Phase 2 „Inferno-Faust" ======================= */
-/* Runde 11: Zwei-Phasen-Ulti. Phase 1 = Leuchtturm-Sturz (Energiekugel-Einschlag), Phase 2 = Inferno-Faust: Urek holt aus, die Faust
-   entzündet sich, dann rast eine riesige Feuerfaust-Walze Richtung Cursor (Touch: Auto-Ziel) – Schaden entlang der Bahn, Brand,
+/* ======================= Urek: Ulti „Leuchtturm-Sturz" → Phase 2 „Inferno-Phönix" ======================= */
+/* Runde 11: Zwei-Phasen-Ulti. Phase 1 = Leuchtturm-Sturz (Energiekugel-Einschlag), Phase 2 = Inferno-Phönix: Ureks Aura
+   entzündet sich, dann rast ein riesiger Feuerphönix Richtung Cursor (Touch: Auto-Ziel) – Schaden entlang der Bahn, Brand,
    brennender Boden, kolossale Explosion am Ende. Boss-Bonus: insgesamt höchstens 25 % (Phase 1: 10 %, Phase 2: 15 %) je Boss und Einsatz (Runde 12, vorher 8 % + 10 %). */
 var URK_TIERS = [
   { n: 'LEUCHTTURM-STURZ', sub: 'UREK · DAS LEUCHTFEUER FÄLLT', hud: 'LEUCHTTURM', dmg: 1, R: 1, orbs: 0, grav: false, cA: 'au', cB: 'vi', hx: '#ffc21a',
-    n2: 'INFERNO-FAUST', s2: 'PHASE 2 · DIE FAUST BRENNT', fL: 300, fW: 30, fE: 95, fD: 1 },
+    n2: 'INFERNO-PHÖNIX', s2: 'PHASE 2 · DIE AURA BRENNT', fL: 300, fW: 30, fE: 95, fD: 1 },
   { n: 'LEUCHTTURM-STURZ II', sub: 'DOPPELFEUER · SECHS SPLITTER', hud: 'LEUCHTTURM II', dmg: 1.6, R: 1.25, orbs: 6, grav: false, cA: 'au', cB: 'cy', hx: '#ffd84a',
-    n2: 'INFERNO-FAUST II', s2: 'PHASE 2 · DOPPELTE GLUT', fL: 360, fW: 38, fE: 120, fD: 1.6 },
+    n2: 'INFERNO-PHÖNIX II', s2: 'PHASE 2 · DOPPELTE GLUT', fL: 360, fW: 38, fE: 120, fD: 1.6 },
   { n: 'LEUCHTTURM: SUPERNOVA', sub: 'DER SCHACHT DES LICHTS', hud: 'SUPERNOVA', dmg: 2.4, R: 1.5, orbs: 12, grav: true, cA: 'vi', cB: 'au', hx: '#b45aff',
-    n2: 'INFERNO-FAUST: WELTENBRAND', s2: 'PHASE 2 · ALLES BRENNT', fL: 430, fW: 48, fE: 150, fD: 2.4 }
+    n2: 'INFERNO-PHÖNIX: WELTENBRAND', s2: 'PHASE 2 · ALLES BRENNT', fL: 430, fW: 48, fE: 150, fD: 2.4 }
 ];
 var UK_IN = .45, UK_UP = 1.1, UK_DN = 1.2, UK_P2 = 2.0, FF_WIND = .78, FF_TRAV = .55, URK_BON_A = .10 / .25, URK_BON_B = .15 / .25; // Runde 12: 10 % + 15 % = 25 %
 function startUrekUlt(tr) {
@@ -7531,7 +7503,7 @@ function updateUrekUlt(dt) {
   updateUrekFire(dt);
   if (t >= ult.T.tDone) { ult = null; P.inv = max(P.inv, 1); P.mv = false; say('ult'); }
 }
-/* ---- Phase 2: Inferno-Faust ---- */
+/* ---- Phase 2: Inferno-Phönix ---- */
 function updateFireFist(dt, U) {
   var t = ult.t, F = ult.ff, tr = ult.tier, i;
   if (!F) {
@@ -7539,14 +7511,14 @@ function updateFireFist(dt, U) {
       dmg: (300 + 26 * G.level) * U.fD, tb: 0 };
     P.fl = cos(F.a) < 0;
     sfx(hasSfx('fireFistCharge') ? 'fireFistCharge' : 'ultCharge', 0); addTrauma(.3); punch(.3 + tr * .1, .4 + tr * .15, .2, .3);
-    ultPop([TX('Urek entfacht die Inferno-Faust!'), TX('Urek entfacht die doppelte Glut!'), TX('Urek entfesselt den Weltenbrand!')][tr] || TX('Urek entfacht die Inferno-Faust!'), 'or');
+    ultPop([TX('Urek entfesselt den Inferno-Phönix!'), TX('Urek entfacht die doppelte Glut!'), TX('Urek entfesselt den Weltenbrand!')][tr] || TX('Urek entfesselt den Inferno-Phönix!'), 'or');
   }
   var q = t - F.t0;
   if (!F.fired) {
     if (mouse.has && !TOUCH) F.a = urekAim(); // Desktop: während des Ausholens dem Cursor folgen
     P.fl = cos(F.a) < 0;
-    var fpx = P.x - cos(F.a) * 6 + 4, fpy = apuDrawY() - 2;
-    var nE = MOB ? 2 : 4; // Glut wird in die Faust gesogen
+    var fpx = P.x, fpy = apuDrawY() - 12;
+    var nE = MOB ? 2 : 4; // Glut wird in die Aura gesogen
     for (i = 0; i < nE; i++) { var ea = rnd() * TAU, er = rr(26, 70); part(fpx + cos(ea) * er, fpy + sin(ea) * er * .7, -cos(ea) * er * 3, -sin(ea) * er * 2.1, .3, rnd() < .5 ? 'or' : 'ye', 1, 1, 0); }
     if (rnd() < .5) part(fpx + rr(-3, 3), fpy, rr(-15, 15), rr(-70, -30), rr(.3, .5), rnd() < .6 ? 'or' : 'rd', 2, 0, 1, -40);
     if (q > FF_WIND * .55) addTrauma(dt * .9);
@@ -7660,7 +7632,7 @@ function drawUrekUltCin() {
   drawCutIn(ult.t / (UK_IN + .05), charImg('back'), U.n, U.sub, U.cA, U.cB, ult.tier === 2 ? '#ffffff' : '#ffe680', U.hx, U.hx);
   // Runde 14: kein zweites Cut-in mehr für Phase 2 – stattdessen kleines Pop-up (ultPop in updateFireFist)
 }
-function drawUrekUltLight() { if (R3) { urekUlt3(); return; } // Energiekugel über Urek, Leuchtturm-Strahlen, Sturz; Phase 2: Feuerfaust
+function drawUrekUltLight() { if (R3) { urekUlt3(); return; } // Energiekugel über Urek, Leuchtturm-Strahlen, Sturz; Phase 2: Feuerphönix
   if (!ult || !ult.urek) return;
   var U = URK_TIERS[ult.tier], t = ult.t, rt = realT;
   if (!ult.boom && t > UK_IN) {
@@ -7690,10 +7662,10 @@ function drawUrekUltLight() { if (R3) { urekUlt3(); return; } // Energiekugel ü
 }
 function drawFireFistLight(F, rt) {
   var t = ult.t, q = t - F.t0, i, ca = cos(F.a), sa = sin(F.a);
-  if (!F.fired) { // Ausholen: Faust entzündet sich, Hitzeflimmern
-    var ig = easeOut(min(1, q / FF_WIND)), fx = P.x - ca * 6 + 4, fy = apuDrawY() - 2, fl = .85 + .15 * sin(rt * 31);
+  if (!F.fired) { // Ausholen: Aura entzündet sich, Phönix steigt hinter Urek auf
+    var ig = easeOut(min(1, q / FF_WIND)), fx = P.x, fy = apuDrawY() - 10, fl = .85 + .15 * sin(rt * 31);
     glowAt('rd', fx, fy, (14 + 46 * ig) * fl, .55 * ig); glowAt('or', fx, fy, (8 + 26 * ig) * fl, .8 * ig); glowAt('ye', fx, fy, (4 + 10 * ig) * fl, .9 * ig); glowAt('wh', fx, fy, 3 + 4 * ig, ig);
-    drawFlameTongues(fx, fy, -PI / 2, 6 + 16 * ig, ig, rt, 7);
+    phoenix3(fx, fy - 22 * ig, -PI / 2, 40 + 70 * ig, .7 * ig);
     drawHeatShimmer(fx, fy - 18, 26 + 30 * ig, .1 * ig, rt);
     return;
   }
@@ -7711,11 +7683,11 @@ function drawFireFistLight(F, rt) {
     if (!F.boom) for (i = 0; i < (MOB ? 3 : 6); i++) { var dd = dist * (.25 + i * .12); drawFlameTongues(F.sx + ca * dd, F.sy + sa * dd, F.a + PI - .5 + (i & 1), W * (.5 + i * .12), .6 * fade, rt + i, 3, W * .3); }
     drawHeatShimmer(hx - ca * W, hy - sa * W - W * .4, W * 1.6, .12 * fade, rt);
   }
-  if (!F.boom) { // riesige Faust an der Spitze
+  if (!F.boom) { // riesiger Feuerphönix an der Spitze
     var u = W / 18;
     glowW('rd', hx, hy, W * 2.6, .55); glowW('or', hx, hy, W * 1.7, .75); glowW('ye', hx, hy, W * .9, .7);
     drawFlameTongues(hx, hy, F.a + PI, W * 1.5, 1, rt, MOB ? 9 : 14, W * .75);
-    ctx.globalCompositeOperation = 'source-over'; drawFlameFist(hx, hy, F.a, u, rt); ctx.globalCompositeOperation = 'lighter';
+    phoenix3(hx, hy, F.a, W * 5, 1);
     glowW('wh', hx + ca * 8 * u, hy + sa * 8 * u, W * .55, .55);
   } else { // kolossale Explosion
     var e = (t - F.tb), E = F.E;
@@ -7749,32 +7721,6 @@ function drawHeatShimmer(x, y, w, a, rt) { // angedeutetes Hitzeflimmern: dünne
     ctx.stroke();
   }
 }
-function drawFlameFist(x, y, a, u, rt) { // eigene Silhouette: geballte Riesenfaust (Draufsicht, Knöchel voraus) aus glühender Lava
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(u, u);
-  var jit = sin(rt * 40) * .4;
-  ctx.globalAlpha = 1;
-  // Unterarm (verjüngt sich nach hinten, löst sich in Feuer auf)
-  ctx.fillStyle = '#5a0e00'; ctx.beginPath(); ctx.moveTo(-34, -7); ctx.lineTo(-8, -10); ctx.lineTo(-8, 10); ctx.lineTo(-34, 7); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#c23a08'; ctx.beginPath(); ctx.moveTo(-32, -5); ctx.lineTo(-8, -8); ctx.lineTo(-8, 8); ctx.lineTo(-32, 5); ctx.closePath(); ctx.fill();
-  // Faustkörper (Kontur, Glut, Kern)
-  rrect(-12, -15, 26, 30, 7, '#3a0800');
-  rrect(-10, -13, 23, 26, 6, '#d8480c');
-  rrect(-6, -10, 17, 20, 5, '#ff8a20');
-  // Knöchel
-  for (var i = 0; i < 4; i++) { var ky = -10.5 + i * 7; ctx.fillStyle = '#3a0800'; ctx.beginPath(); ctx.arc(14, ky, 4.6, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffb040'; ctx.beginPath(); ctx.arc(14, ky, 3.6, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff2c0'; ctx.beginPath(); ctx.arc(15.2 + jit, ky - .6, 1.7, 0, TAU); ctx.fill(); }
-  // Fingerfugen
-  ctx.strokeStyle = '#6a1400'; ctx.lineWidth = 1.4; ctx.beginPath();
-  for (i = 0; i < 3; i++) { var fy = -7 + i * 7; ctx.moveTo(3, fy); ctx.lineTo(14, fy); }
-  ctx.stroke();
-  // Daumen quer über die Finger
-  rrect(-4, 9, 15, 7, 3.5, '#3a0800'); rrect(-3, 10, 13, 5, 2.5, '#ff7a18'); ctx.fillStyle = '#ffe08a'; ctx.fillRect(6, 10.5, 3, 1.5);
-  // Lava-Risse
-  ctx.strokeStyle = '#fff0a0'; ctx.lineWidth = 1; ctx.globalAlpha = .7 + .3 * sin(rt * 20);
-  ctx.beginPath(); ctx.moveTo(-8, -4); ctx.lineTo(-3, -1); ctx.lineTo(-5, 4); ctx.moveTo(-2, -9); ctx.lineTo(1, -5); ctx.stroke();
-  ctx.restore(); ctx.globalAlpha = 1;
-}
-function rrect(x, y, w, h, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); ctx.fill(); }
-
 /* ======================= Kyra: Kampfhammer ======================= */
 var hsw = [], hbm = [], hfis = [], hsl = [];
 var HDMG = [1, 1.45, 1.6, 1.8, 2.0, 2.4, 2.7, 3.0];
@@ -8465,6 +8411,65 @@ function skAimPt(D, out) { // Zielpunkt: Desktop-Cursor (auf D begrenzt), Touch:
   out[0] = a; out[1] = d; return out;
 }
 var SKA = [0, 0];
+/* Aufladung der Q (Urek, Kyra): Jede normale Q füllt ein Drittel, voll geladen feuert die nächste Q als Kegel. G.qCh = 0…QCH */
+var QCH = 3;
+function qChAdd(snd, c1, c2) { G.qCh = min(QCH, (G.qCh | 0) + 1); if (G.qCh < QCH) return; sfx(snd, snd === 'eiszeit' ? 2 : 0); ring(P.x, P.y, 34, c1, .45); ring(P.x, P.y, 22, c2, .35); }
+function qChHud(x, y, touch, B, col, full) { // drei Ladestücke, voll: pulsiert in beiden Farben
+  var n = G.qCh | 0, on = n >= QCH, pu = .5 + .5 * sin(realT * 8), c = on ? col[pu > .5 ? 0 : 1] : col[0], i;
+  if (!touch) {
+    var by = y - 8; ctx.fillStyle = 'rgba(6,2,16,.85)'; ctx.fillRect(x - 1, by - 1, 38, 5);
+    for (i = 0; i < QCH; i++) { ctx.fillStyle = i < n ? c : 'rgba(255,255,255,.14)'; ctx.fillRect(x + i * 12.5, by, 11, 3); if (i < n) { ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(x + i * 12.5, by, 11, 1); } }
+    if (on) { ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.strokeRect(x - 1.5, by - 1.5, 39, 6); txt(full, x, by - 2, 4, c, 'left'); }
+    return;
+  }
+  var r = B.r + 5; ctx.lineWidth = 3;
+  for (i = 0; i < QCH; i++) { ctx.strokeStyle = i < n ? c : 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(B.x, B.y, r, -PI / 2 + i * TAU / QCH + .1, -PI / 2 + (i + 1) * TAU / QCH - .1); ctx.stroke(); }
+  if (!on) return;
+  ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = .35 + .3 * pu; ctx.drawImage(glowSpr(COLK[c] || 'wh'), B.x - r * 1.8, B.y - r * 1.8, r * 3.6, r * 3.6); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.font = fp(6); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = c; ctx.fillText(full, B.x, B.y - r - 7);
+}
+var COLK = { '#ffc43c': 'au', '#b45aff': 'vi', '#7adcff': 'ic', '#ff8a2a': 'or' };
+function coneQ(x, y, a, half, R, fn) { // alle Gegner im Kegel: fn(e, Abstand, Winkel)
+  query(x, y, R, function (e, dx, dy) { var d = sqrt(dx * dx + dy * dy) || 1, ea = atan2(dy, dx); if (d < 14 + e.r || abs(wrapA(ea - a)) < half + Math.asin(min(1, e.r / d))) fn(e, d, ea); });
+}
+/* ---- Urek, geladene Q: Titanenbruch – Ureks Aura richtet sich als Riese hinter ihm auf und stößt mit ihm zu: drei Druckwellen im 110°-Kegel ---- */
+var TT_W = .34, TT_HALF = .96;
+function titanCast(S, A) {
+  skAimPt(10, SKA); var a = SKA[0]; G.qCh = 0; G.qChN = (G.qChN | 0) + 1; G.skDR = G.t + 2.5;
+  S.st = { tt: 1, ph: 1, k: 0, a: a, x: P.x, y: P.y + 2, R: 260 * A, n: 0, ch: skChainUse('urek'), wv: [] };
+  P.aim = a; P.fl = cos(a) < 0; P.mv = false; P.inv = max(P.inv, TT_W + .1); P.skI = max(P.skI || 0, TT_W + .12); sfx('urekQ2', 1); addTrauma(.2);
+  if (R3) { r3Focus(.7, 1.3); r3Call('', TX('TITANENBRUCH'), 'au'); }
+}
+function titanStep(s, dt) {
+  if (s.ph === 1) {
+    P.mv = false; s.x = P.x; s.y = P.y + 2; var i = rnd() * TAU, r = rr(40, 110); part(P.x + cos(i) * r, P.y + sin(i) * r * .6, -cos(i) * r * 3, -sin(i) * r * 1.9, .3, rnd() < .6 ? 'au' : 'vi', 1, 1, 0);
+    if (s.k < TT_W) return; s.ph = 2; s.k = 0;
+  }
+  while (s.ph === 2 && s.n < 3 && s.k >= s.n * .12) titanWave(s, s.n++);
+  if (s.k > 1) s.ph = 0;
+}
+function titanWave(s, n) { // drei Stöße, jeder reicht weiter
+  var R = s.R * [.62, .82, 1][n], b = skBase(95, 10) * (s.ch ? 3 : 2.4), hit = 0, ca = cos(s.a), sa = sin(s.a), i, a; SRC = 'skill';
+  coneQ(s.x, s.y, s.a, TT_HALF, R, function (e, d, ea) { hit++; roll(b * (1.15 - .3 * min(1, d / R)), .15, .6); hitEnemy(e, rD, rC, ea, n === 2 ? 460 : 150, true); if (!e.boss && !e.dead) { e.stn = max(e.stn || 0, G.t + .7); e.slow = max(e.slow || 0, 1); } });
+  s.wv.push({ t: 0, R: R, d: .3 + n * .05 });
+  if (!n) { sfx('urekQ2', 2); for (i = ebul.length - 1; i >= 0; i--) { var B = ebul[i], bx = B.x - s.x, by = B.y - s.y; if (bx * bx + by * by < s.R * s.R && abs(wrapA(atan2(by, bx) - s.a)) < TT_HALF) { ebul[i] = ebul[ebul.length - 1]; ebul.pop(); } } }
+  if (hit) doHitstop(n === 2 ? .09 : .04, .2); addTrauma(n === 2 ? .7 : .4); punch(.3 + n * .15, .5 + n * .2, .3, .4); flashC = max(flashC, n ? .05 : .16); flashCK = n === 1 ? 'vi' : 'au';
+  sshock.push({ x: s.x + ca * R * .6, y: s.y + sa * R * .6, t: 0, d: .36, R: R * .8, c: n === 1 ? 'vi' : 'au', a: .6 });
+  if (!R3) { for (i = 0; i < 12; i++) { a = s.a + (i / 11 - .5) * TT_HALF * 2; part(s.x + cos(a) * R * .4, s.y + sin(a) * R * .4, cos(a) * 320, sin(a) * 320, .35, i % 2 ? 'au' : 'vi', 2, 0, 2); } return; }
+  for (i = 0; i < 7; i++) { a = s.a + ((i + .5) / 7 - .5) * TT_HALF * 1.9; var c = cos(a), q = sin(a); if (i % 3 === n) fx3('spray', s.x + c * R * .62, s.y + q * R * .62, a, 26, R * .34, .3, i % 2 ? 'vi' : 'au', .45, { must: 1 }); fx3('smoke', s.x + c * R * .55, s.y + q * R * .55, a, 18, 56, .8, 'wh', .55, { n: 1, v: i % 3, vx: c * 130, vy: q * 130 }); if (n !== 1) r3CrackLine(s.x + c * 26, s.y + q * 20 + 4, s.x + c * R * rr(.75, 1), s.y + q * R * rr(.75, 1) + 4, n ? 4 : 2.6, i % 2 ? '#a84aff' : '#ffb020', 2.4); debris3Add(s.x + c * R * .6, s.y + q * R * .6, 4, 260, i % 2 ? '#b45aff' : '#ffb030'); }
+  if (!n) fx3('spike', s.x + ca * 24, s.y - 10 + sa * 24, s.a, 30, R * .3, .14, 'au', .6, { must: 1 }); r3Shock(s.x, s.y, 70 + n * 20, n === 1 ? 'vi' : 'au', .4); if (n === 2) r3Shake(3, .3);
+}
+function titanBack3(s) { // hinter Urek: die Aura lodert hoch auf und fährt mit den Wellen nach vorn
+  if (!s.ph || !R3) return; var f = s.k; if (s.ph === 1) { var g = min(1, f / TT_W); auraFlame3(P.x, P.y + 6, .4 + 1.5 * easeOut(g), .9 * g); }
+  else if (f < .75) { var k = f < .3 ? 1 : 1 - (f - .3) / .45; auraFlame3(s.x, s.y + 4, .5 + 1.4 * k, .85 * k); } ctx.globalAlpha = 1;
+}
+function titan3(S) { // Lichtpass: laufende Druckwellen
+  var s = S.st, i, t = realT; if (!s.ph) return; ctx.imageSmoothingEnabled = true;
+  if (s.ph === 1) { var g = min(1, s.k / TT_W); r3Flat(txVortex('au'), s.x, s.y + 4, 150 - 80 * g, -t * 10, .8 * g); r3Flat(txRunes('vi'), s.x, s.y + 4, 64, t * 2, .9 * g); return; }
+  var f;
+  for (i = 0; i < s.wv.length; i++) { var w = s.wv[i]; w.t += r3Dt || 1 / 60; f = w.t / w.d; if (f >= 1.35) continue; var q = easeOut(min(1, f)), al = f < .55 ? 1 : max(0, 1 - (f - .55) / .8), R = w.R * (.2 + .84 * q); wave3(s.x, s.y - 4, s.a, R, i === 1 ? 'vi' : 'au', TT_HALF, al); if (i < 2) wave3(s.x, s.y - 4, s.a, R * .8, i ? 'mg' : 'or', TT_HALF, .6 * al); }
+  ctx.globalAlpha = 1;
+}
 function skStroke(ax, ay, bx, by, w, col, al) { if (R3) { var cn = r3ColN(col); if (cn) { r3Line(ax, ay, bx, by, max(2.4, w * 1.1), cn, al * (cn === 'wh' ? 1 : 1.5)); return; } } ctx.globalAlpha = al; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
 var SKILLS = {
   /* ---- Leertaste: Neon-Dash (alle Charaktere) ---- */
@@ -8497,19 +8502,19 @@ var SKILLS = {
       ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
     } },
 
-  /* ---- Urek Q: Bruchpunkt (Runde 15) – Urek springt kurz an und rammt die Faust in den Boden: Telegraph-Risse (0,24 s),
+  /* ---- Urek Q: Bruchpunkt (Runde 15) – Urek springt kurz an und schlägt seine Aura in den Boden: Telegraph-Risse (0,24 s),
      violette Kreis-Detonation (Kern-Schaden, Betäubung, Rückstoß), Bodenrisse, dann ein nachhallender Energiering (zweiter Treffer).
      Schadensreduktion bleibt: 2,5 s −40 % erlittener Schaden (G.skDR, in hurt()). id bleibt 'brecher' (Kits/Spielstände). ---- */
-  brecher: { id: 'brecher', name: 'Bruchpunkt', icon: 'fist', cd: 9, up: true, desc: 'Urek rammt die Faust in den Boden: violette Detonation im Kreis, Bodenrisse und ein nachhallender Energiering. 2,5 s −40 % erlittener Schaden.',
+  brecher: { id: 'brecher', name: 'Bruchpunkt', icon: 'bruch', cd: 9, up: true, desc: 'Violette Detonation im Kreis mit nachhallendem Energiering, 2,5 s −40 % erlittener Schaden. Drei Bruchpunkte laden den Titanenbruch: Die nächste Q schickt drei riesige Aura-Wellen im Kegel nach vorn.',
     cast: function (S) {
-      var A = skAreaK();
+      var A = skAreaK(); if (G.qCh >= QCH) { titanCast(S, A); return true; } qChAdd('urekQ2', 'au', 'vi');
       S.st = { ph: 1, k: 0, x: P.x, y: P.y + 4, R: 74 * A, hit: {}, cr: [], ch: skChainUse('urek') }; // ch = Kette E → Q: zweite Detonation am Einschlagort
       for (var i = 0; i < 7; i++) { var a = i / 7 * TAU + rr(-.25, .25); S.st.cr.push(a, rr(.55, 1)); } // Telegraph-Risse (Richtung, Länge)
       G.skDR = G.t + 2.5; P.mv = false; sfx('urekSkill', 0); return true;
     },
     update: function (S, dt) {
-      var s = S.st; if (!s.ph) return; s.k += dt;
-      if (s.ph === 1) { // Ausholen: kleiner Sprung, Faust über dem Kopf
+      var s = S.st; if (!s.ph) return; s.k += dt; if (s.tt) { titanStep(s, dt); return; }
+      if (s.ph === 1) { // Ausholen: kleiner Sprung, Arme über dem Kopf
         var T0 = .24, q = min(1, s.k / T0); P.mv = false; P.skLift = sin(q * PI * .9) * 7;
         s.x = P.x; s.y = P.y + 4;
         if (rnd() < .5 * QP) { var pa = rnd() * TAU, pr = s.R * rr(.5, 1); part(s.x + cos(pa) * pr, s.y + sin(pa) * pr * .55, -cos(pa) * pr * 2.4, -sin(pa) * pr * 1.3, .3, rnd() < .5 ? 'vi' : 'vx', 1, 1, 0); } // Energie wird angesaugt
@@ -8544,21 +8549,22 @@ var SKILLS = {
         if (q2 >= 1) { s.ph = 3; s.k = 0; }
       } else if (s.ph === 3 && s.k > .9) s.ph = 0;
     },
-    dark: function (S) { if (R3) { brecher3(S, false); return; } // normaler Pass: Krater (dunkle Senke mit violettem Rand), blendet aus
+    hud: function (S, x, y, touch, B) { qChHud(x, y, touch, B, ['#ffc43c', '#b45aff'], TX('TITANENBRUCH!')); },
+    dark: function (S) { if (S.st.tt) { titanBack3(S.st); return; } if (R3) { brecher3(S, false); return; } // normaler Pass: Krater (dunkle Senke mit violettem Rand), blendet aus
       var s = S.st; if (!s.ph || s.ph === 1) return;
       var f = s.ph === 2 ? 1 : 1 - s.k / .9, R = s.R * .42;
       ctx.globalAlpha = .5 * f; ctx.fillStyle = '#0c0416'; ctx.beginPath(); ctx.ellipse(s.x, s.y, R, R * .5, 0, 0, TAU); ctx.fill();
       ctx.globalAlpha = .7 * f; ctx.fillStyle = '#05000a'; ctx.beginPath(); ctx.ellipse(s.x, s.y + 1, R * .55, R * .26, 0, 0, TAU); ctx.fill();
       ctx.globalAlpha = 1;
     },
-    draw: function (S) { if (R3) { brecher3(S, true); return; } // Lichtpass
+    draw: function (S) { if (S.st.tt) { titan3(S); return; } if (R3) { brecher3(S, true); return; } // Lichtpass
       var s = S.st, t = realT, i;
       if (G.skDR > G.t) { // Schutz: feine violette Kontur um Urek, pulsiert leicht
         var rm = G.skDR - G.t, al = min(1, rm / .4) * (.16 + .06 * sin(t * 9));
         ctx.globalAlpha = al; ctx.strokeStyle = cstr('vx', 1); ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(P.x, P.y - 4, 13, 16, 0, 0, TAU); ctx.stroke();
       }
       if (!s.ph) { ctx.globalAlpha = 1; return; }
-      if (s.ph === 1) { // Telegraph: Risse wachsen aus der Mitte, Zielkreis zieht sich zusammen, Faust glüht
+      if (s.ph === 1) { // Telegraph: Risse wachsen aus der Mitte, Zielkreis zieht sich zusammen
         var g = min(1, s.k / .24), R0 = s.R;
         ctx.lineCap = 'round';
         for (i = 0; i < s.cr.length; i += 2) {
@@ -8569,7 +8575,6 @@ var SKILLS = {
         ctx.lineCap = 'butt';
         var rr1 = R0 * (1.25 - .25 * g);
         ctx.globalAlpha = .18 + .3 * g; ctx.strokeStyle = cstr('vi', 1); ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(s.x, s.y, rr1, rr1 * .55, 0, 0, TAU); ctx.stroke();
-        glowW('vi', P.x, P.y - 12 - P.skLift, 6 + 10 * g, .6 * g); glowW('wh', P.x, P.y - 12 - P.skLift, 2 + 3 * g, .8 * g);
         glowW('vi', s.x, s.y, R0 * .5 * g, .25 * g);
       } else {
         var k2 = s.ph === 2 ? s.k : .55 + s.k, fI = max(0, 1 - k2 / .3);
@@ -8595,8 +8600,8 @@ function registerSkill(def) { if (def && def.id && typeof def.cast === 'function
    Sturmklinge: drei Nutzungen ohne Abklingzeit (Fenster SK_STURM_WIN s zwischen den Stufen), erst nach Stufe 3 (oder wenn das Fenster verfällt)
    startet die Abklingzeit. 1 = Dash-Schnitt Richtung Cursor (Schaden auf der Linie), 2 = 360°-Kreisschnitt, 3 = Neon-Wirbelsturm (wandert
    Richtung Cursor, saugt Gegner an, hebt kleine Gegner hoch und lässt sie kreisen, trifft mehrfach, Schlussexplosion).
-   Eiszeit: Frostwelle in einem breiten, geraden Korridor (verlangsamt, friert kurz ein). Kills + Q-Nutzung laden die Glut-&-Frost-Leiste
-   (G.ezC 0..1, etwa halbe Ulti-Ladezeit); voll → nächste Q = Eis-Welle + direkt danach Lava-Welle im selben Korridor, Schaden auf
+   Eiszeit: Kristallgrat im breiten Korridor (verlangsamt, friert kurz ein), nach EZ_POP Sekunden sprengt die Glut ihn von innen (2. Treffer).
+   Jede normale Eiszeit lädt G.qCh; bei QCH wird die nächste Q zu Glut & Frost: Eisdrache, dann Feuerdrache im Kegel, Schaden auf
    Ulti-Niveau (Karatekick-Basis) inkl. Boss-/Elite-Bonus (10 % + 15 % Max-HP, wie Kyras Ulti). */
 var SK_STURM_WIN = 4, SK_STURM_CATCH = 14;
 function stState(S) { var s = S.st; if (!s || !s.v) s = S.st = { v: 1, stg: 0, win: 0, act: null, tor: [] }; return s; }
@@ -8788,8 +8793,8 @@ registerSkill({ id: 'sturm', name: 'Sturmklinge', icon: 'katana', cd: 9, up: tru
   } });
 
 /* ---- Kyra Q: Eiszeit ---- */
-var EZ_KILL = 2.2, EZ_SEC = .02, EZ_Q = .1, EZ_BON_A = .1, EZ_BON_B = .15; // Ladung: Kills ≈ doppelte Ulti-Rate, +2 %/s, +10 % pro normaler Eiszeit
-function ezState(S) { var s = S.st; if (!s || !s.v) s = S.st = { v: 1, w: [], lk: G.kills, cast: null, rdy: G.ezC >= 1, sp: 0 }; if (G.ezC == null) G.ezC = 0; return s; }
+var EZ_BON_A = .1, EZ_BON_B = .15, EZ_POP = .6; // Boss-Bonus Eis/Feuer (geladen) · EZ_POP: Sekunden, bis die Glut die Kristalle sprengt
+function ezState(S) { var s = S.st; if (!s || !s.v) s = S.st = { v: 1, w: [], cast: null, gf: null, sp: 0 }; return s; }
 function ezUltBase() { return (380 + 30 * G.level) * KYR_TIERS[clamp(ultTier() | 0, 0, 2)].dmg; } // wie Kyras Karatekick
 function ezBossBonus(w, e, frac) { // wie ultBossBonus (25 % der Max-HP pro Einsatz bei Bossen, aufgeteilt Eis/Lava), aber ohne laufende Ulti
   if (!e || e.dead || !(e.boss || e.elite) || fin) return;
@@ -8816,15 +8821,23 @@ function ezWaveHit(w, e, along) {
   if (w.enh) {
     SRC = 'ulti'; roll(w.base * (ice ? 1.3 : 1.9) * (1 - .2 * along / w.L), .25, 1); hitEnemy(e, rD, rC, w.a, ice ? 120 : 420, true);
     if (e.boss || e.elite) ezBossBonus(w, e, ice ? EZ_BON_A / .25 : EZ_BON_B / .25);
-  } else { SRC = 'skill'; roll(w.base * 1.7, .1, .4); hitEnemy(e, rD, rC, w.a, 90, true); }
+  } else { SRC = 'skill'; roll(w.base * 1.25, .1, .4); hitEnemy(e, rD, rC, w.a, 90, true); }
   if (!e.boss && !e.dead) {
     if (ice) { e.stn = max(e.stn || 0, G.t + (w.enh ? 1.4 : .9)); e.slow = max(e.slow || 0, w.enh ? 2.5 : 1.8); e.ice = G.t + (w.enh ? 1.6 : 1.1); }
     else { e.ice = 0; e.stn = max(e.stn || 0, G.t + .3); }
   }
 }
+function ezPop(w) { // die Glut im Riss sprengt alle Kristalle: zweiter, feuriger Treffer im ganzen Korridor
+  var ca = cos(w.a), sa = sin(w.a), i; w.pop = 1; sfx('eiszeit', 1); addTrauma(.3); punch(.2, .4, .15, .2); flashC = max(flashC, .12); flashCK = 'or'; SRC = 'skill';
+  skSeg(w.x0, w.y0, w.x0 + ca * w.L, w.y0 + sa * w.L, w.hw, function (e) { roll(w.base * .6, .1, .4); hitEnemy(e, rD, rC, w.a, 170, true); if (!e.boss && !e.dead) e.ice = 0; });
+  if (!R3) { for (i = 0; i < 18; i++) { var d = rnd() * w.L, o = rr(-1, 1) * w.hw; part(w.x0 + ca * d - sa * o, w.y0 + sa * d + ca * o, rr(-40, 40), rr(-120, -40), rr(.3, .6), i % 2 ? 'or' : 'ye', 2, 0, 1, 60); } return; }
+  for (i = 0; i < w.sh.length; i++) { var h = w.sh[i], dl = i * .006; fx3('fire', h.x, h.y - 7, rnd() * TAU, 8, 34, .42, i % 3 ? 'or' : 'rd', .9, { v: i % 3, vy: -26, dl: dl, must: i % 2 }); if (i % 2) ice3(h.x, h.y, h.h * 1.7, .5, dl, true); if (i % 3 === 0) { debris3Add(h.x, h.y - 8, 3, 190, i % 2 ? '#bfeeff' : '#ff9a30'); fx3('spray', h.x, h.y - 6, -PI / 2 + rr(-.6, .6), 8, 30, .26, i % 2 ? 'ic' : 'or', .8, { dl: dl }); } }
+  for (i = 0; i < 3; i++) r3Shock(w.x0 + ca * w.L * (.2 + i * .3), w.y0 + sa * w.L * (.2 + i * .3), w.hw * 1.9, 'or', .32, i * .04);
+}
 function ezUpdateWave(w, dt) {
   var ice = w.k === 'ice'; w.t += dt;
   if (w.t < 0) return;
+  if (ice && !w.pop && w.t >= EZ_POP) ezPop(w);
   if (!w.snd) { // Welle startet
     w.snd = true;
     if (!ice) { sfx('eiszeit', 1); addTrauma(.55); punch(.4, .6, .3, .5); flashC = max(flashC, .25); flashCK = 'or'; }
@@ -8842,6 +8855,65 @@ function ezUpdateWave(w, dt) {
     var fx = w.x0 + ca * f1, fy = w.y0 + sa * f1;
     for (var i = 0; i < 3; i++) { var o2 = rr(-1, 1) * w.hw; part(fx - sa * o2, fy + ca * o2, ca * rr(60, 170) + rr(-30, 30), sa * rr(60, 170) - rr(10, 50), rr(.4, .8), ice ? (rnd() < .6 ? 'wh' : 'ic') : (rnd() < .5 ? 'or' : 'ye'), 1, ice ? 0 : 1, 2, ice ? 15 : -30); }
   }
+}
+/* ---- Kyra, geladene Q: Glut & Frost – ein Eisdrache friert den Kegel ein, 0,5 s später sprengt ein Feuerdrache alles wieder auf ---- */
+var GF_W = .2, GF_F = .5, GF_D = .34;
+function gfCast(s, A, a, ch) {
+  var half = .64 * (ch ? 1.12 : 1), R = 270 * A, b = ezUltBase() * (ch ? 1.2 : 1), n = round((MOB ? 26 : 44) * (QG < .6 ? .6 : 1)), i, L = []; G.qCh = 0; G.qChN = (G.qChN | 0) + 1;
+  for (i = 0; i < n; i++) { var u = sqrt((i + .5) / n), d = R * (.14 + .82 * u), q = a + (((i * .618) % 1) * 2 - 1) * half * .92; L.push({ x: cos(q) * d, y: sin(q) * d, d: d, h: rr(18, 34) * (.8 + .5 * u), i: 0, f: 0 }); }
+  function wv(k) { return { k: k, enh: true, a: a, L: R, base: b, bon: {}, hit: {} }; }
+  s.gf = { t: -GF_W, a: a, x: P.x, y: P.y + 2, R: R, half: half, ice: wv('ice'), lava: wv('lava'), sh: L, n: 0 };
+  sfx('kyraQ2', 0); P.inv = max(P.inv, GF_W + .05); P.skI = max(P.skI || 0, GF_W + .1);
+}
+function gfFront(g, t) { return g.R * easeOut(clamp(t / GF_D, 0, 1)); }
+function gfHit(g, w, fr) { coneQ(g.x, g.y, g.a, g.half, fr, function (e, d, ea) { if (w.hit[e.id]) return; w.hit[e.id] = 1; w.a = ea; ezWaveHit(w, e, min(d, w.L)); }); }
+function gfStep(s, dt) {
+  var g = s.gf; if (!g) return; g.t += dt; var t = g.t, i, h, fr;
+  if (t < 0) { g.x = P.x; g.y = P.y + 2; P.mv = false; return; }
+  if (g.n === 0) { g.n = 1; sfx('kyraQ2', 1); addTrauma(.45); punch(.4, .5, .3, .4); flashC = max(flashC, .22); flashCK = 'ic'; for (i = ebul.length - 1; i >= 0; i--) { h = ebul[i]; var bx = h.x - g.x, by = h.y - g.y; if (bx * bx + by * by < g.R * g.R && abs(wrapA(atan2(by, bx) - g.a)) < g.half) { ebul[i] = ebul[ebul.length - 1]; ebul.pop(); } } if (R3) gfBurst(g, 'ic', 'eb'); }
+  if (g.n === 1 && t >= GF_F) { g.n = 2; sfx('kyraQ2', 2); addTrauma(.75); punch(.7, .9, .5, .7); doHitstop(.06, .2); flashC = max(flashC, .26); flashCK = 'or'; if (R3) { gfBurst(g, 'or', 'rd'); r3Shake(3, .3); } }
+  if (t < GF_D + .05) gfHit(g, g.ice, gfFront(g, t)); if (t >= GF_F && t < GF_F + GF_D + .05) gfHit(g, g.lava, gfFront(g, t - GF_F));
+  if (t > 1.5) { s.gf = null; return; } if (!R3) return;
+  fr = gfFront(g, t); var ff = gfFront(g, t - GF_F);
+  for (i = 0; i < g.sh.length; i++) { h = g.sh[i]; var x = g.x + h.x, y = g.y + h.y;
+    if (!h.i && fr >= h.d) { h.i = 1; ice3(x, y, h.h * 1.35, max(.1, GF_F - t + GF_D * h.d / g.R * .6), 0); }
+    if (!h.f && t >= GF_F && ff >= h.d) { h.f = 1; fx3('fire', x, y - 8, rnd() * TAU, 14, 42, rr(.4, .65), i % 2 ? 'or' : 'rd', .55, { v: i % 3, vy: -30, must: i % 2 }); if (i % 2) ice3(x, y, h.h * 1.9, .7, 0, true); else debris3Add(x, y - 10, 2, 240, '#bfeeff'); if (i % 4 === 0) fx3('smoke', x, y - 8, rnd() * TAU, 16, 46, .9, 'wh', .55, { n: 1, v: i % 3, vy: -30, dl: .1 }); } }
+}
+function gfBurst(g, c, c2) { // Hammerschlag am Ursprung: Risse und Funken über den Kegel
+  var i, a, fire = c === 'or'; r3Shock(g.x, g.y, 90, c, .4); r3Shock(g.x, g.y, 56, 'wh', .22); fx3('spike', g.x + cos(g.a) * 18, g.y - 6 + sin(g.a) * 18, g.a, 24, 74, .18, c, .8, { must: 1 });
+  for (i = 0; i < 7; i++) { a = g.a + (i / 6 - .5) * 2 * g.half * .92; r3CrackLine(g.x + cos(a) * 20, g.y + sin(a) * 16 + 3, g.x + cos(a) * g.R * rr(.75, .98), g.y + sin(a) * g.R * rr(.75, .98) + 3, fire ? 4 : 2.4, fire ? '#ff6a10' : '#7adcff', fire ? 2.4 : 1.2); if (i % 2) fx3('spray', g.x + cos(a) * g.R * .5, g.y + sin(a) * g.R * .5, a, 24, g.R * .3, .32, i % 4 === 1 ? c : c2, .5, { must: 1, dl: .06 }); }
+}
+function txDragon(c, v) { // Drachengeist (nach rechts, Kopf vorn): geschuppter Schlangenleib, Rückenstacheln, Mähne, Hörner, offenes Maul · 3 Körperphasen
+  return tx3('dra' + c + v, 640, 256, function (g) {
+    var ice = c === 'ic', A = ice ? '#0a3a8a' : '#6a0c00', B = ice ? '#2a9cf0' : '#f04a0a', D = ice ? '#9ae8ff' : '#ffb030', E = ice ? '#f2fcff' : '#fff2b8', i, k, u; SEEDR = 91;
+    function X(u) { return 24 + u * 452; } function Y(u) { return 132 + sin(u * 8 + v * TAU / 3) * 44 * (1 - u * .72); } function R(u) { return 3 + 25 * sin(min(1, u * 1.2) * PI / 2) * (1 - .22 * max(0, u - .8) * 5); }
+    function nrm(u) { var dx = X(u + .01) - X(u - .01), dy = Y(u + .01) - Y(u - .01), l = sqrt(dx * dx + dy * dy); return [-dy / l, dx / l]; }
+    function body(k, col, al, off) { var n; g.globalAlpha = al; g.fillStyle = col; g.beginPath(); for (i = 0; i <= 44; i++) { u = i / 44; n = nrm(u); g.lineTo(X(u) + n[0] * (R(u) * k + (off || 0)), Y(u) + n[1] * (R(u) * k + (off || 0))); } for (i = 44; i >= 0; i--) { u = i / 44; n = nrm(u); g.lineTo(X(u) - n[0] * (R(u) * k - (off || 0)), Y(u) - n[1] * (R(u) * k - (off || 0))); } g.closePath(); g.fill(); }
+    g.shadowColor = B; g.shadowBlur = 22; body(1.08, A, .95); g.shadowBlur = 0;
+    for (i = 2; i < 30; i++) { u = i / 30; var n = nrm(u), h = R(u) * (1.5 + .5 * (i % 2)), x = X(u) - n[0] * R(u) * .8, y = Y(u) - n[1] * R(u) * .8; g.globalAlpha = .95; g.fillStyle = i % 2 ? D : B; g.beginPath(); g.moveTo(x + 9, y); g.lineTo(x - n[0] * h - 12, y - n[1] * h); g.lineTo(x - 9, y); g.closePath(); g.fill(); } // Stacheln
+    body(.9, B, 1); body(.42, D, .9, 5); body(.14, E, .9, 7);
+    g.strokeStyle = A; g.lineWidth = 2; for (i = 3; i < 42; i++) { u = i / 43; n = nrm(u); k = R(u) * .85; g.globalAlpha = .5; g.beginPath(); g.moveTo(X(u) - n[0] * k, Y(u) - n[1] * k); g.quadraticCurveTo(X(u) + 9, Y(u), X(u) + n[0] * k, Y(u) + n[1] * k); g.stroke(); }
+    g.globalAlpha = 1; g.save(); g.translate(X(1), Y(1)); g.scale(1.16, 1.16);
+    function st(x0, y0, cx, cy, x1, y1, w, col) { var dx = x1 - x0, dy = y1 - y0, l = sqrt(dx * dx + dy * dy) || 1, nx = -dy / l * w, ny = dx / l * w; g.fillStyle = col; g.beginPath(); g.moveTo(x0 + nx, y0 + ny); g.quadraticCurveTo(cx + nx * .6, cy + ny * .6, x1, y1); g.quadraticCurveTo(cx - nx * .6, cy - ny * .6, x0 - nx, y0 - ny); g.fill(); }
+    for (i = 0; i < 13; i++) { u = (i / 12 - .5) * 2; k = 58 + sr() * 46; st(-2, u * 14, -34, u * 44, -k, u * 58 + (sr() - .5) * 14, 9, i % 3 === 0 ? D : i % 3 === 1 ? B : A); } // Mähne
+    st(10, -22, -26, -62, -78, -64, 7, E); st(22, -22, 2, -56, -38, -76, 5.5, D); // Hörner
+    function poly(p, col) { g.fillStyle = col; g.beginPath(); p.forEach(function (q, i) { g[i ? 'lineTo' : 'moveTo'](q[0], q[1]); }); g.closePath(); g.fill(); }
+    poly([[-14, 8], [18, 16], [62, 30], [94, 30], [86, 42], [44, 44], [4, 34]], A); poly([[-10, 12], [20, 21], [60, 34], [84, 34], [44, 40], [6, 30]], B); // Unterkiefer
+    poly([[0, 10], [40, 12], [76, 14], [60, 30], [20, 20]], ice ? '#062050' : '#3a0400'); // Rachen
+    poly([[-22, -18], [6, -30], [34, -28], [56, -18], [96, -14], [114, -4], [108, 8], [72, 12], [30, 14], [-12, 14]], A); poly([[-16, -14], [8, -25], [32, -23], [54, -13], [94, -9], [106, -2], [102, 4], [68, 7], [28, 8], [-8, 8]], B); poly([[8, -22], [32, -20], [54, -10], [92, -6], [60, -3], [24, -8]], D);
+    for (i = 0; i < 6; i++) { poly([[50 + i * 9, 9], [57 + i * 9, 8], [54 + i * 9, 19 + (i === 5 ? 6 : 0)]], E); if (i < 5) poly([[48 + i * 9, 33 - i * .4], [55 + i * 9, 33 - i * .4], [52 + i * 9, 24]], E); }
+    g.fillStyle = '#ffffff'; g.shadowColor = ice ? '#ffffff' : '#ffe060'; g.shadowBlur = 12; poly([[30, -13], [46, -10], [36, -5]], '#ffffff'); g.shadowBlur = 0; g.strokeStyle = E; g.lineWidth = 2.4; g.lineCap = 'round'; for (i = -1; i < 2; i += 2) { g.beginPath(); g.moveTo(102, i * 3); g.bezierCurveTo(130, i * 34, 70, i * 74, 6, i * 70 - 6); g.stroke(); } // Auge, Barteln
+    g.restore();
+  });
+}
+function dragon3(c, x, y, a, L, al) { if (al <= .02) return; ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = true; ctx.translate(x, y); ctx.rotate(a); if (cos(a) < 0) ctx.scale(1, -1); ctx.globalAlpha = min(1, al); var im = txDragon(c, floor(realT * 14) % 3); ctx.drawImage(im, -L * .94, -L * .2, L, L * .4); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .3 * min(1, al); ctx.drawImage(im, -L * .96, -L * .21, L * 1.04, L * .42); ctx.restore(); } // Kopf liegt bei x, y
+function gf3(s) { // Lichtpass: Kegelfronten und Drachen
+  var g = s.gf, i; if (!g) return; ctx.imageSmoothingEnabled = true;
+  if (g.t < 0) { var k = 1 + g.t / GF_W; r3Flat(txVortex('ic'), P.x, P.y + 4, 110 - 50 * k, -realT * 9, .5 * k); r3Flat(txVortex('or'), P.x, P.y + 4, 84 - 30 * k, realT * 9, .75 * k); r3Flat(txRunes('ic'), P.x, P.y + 4, 48, realT * 2, .9 * k); return; }
+  for (i = 0; i < 2; i++) { var t = g.t - i * GF_F; if (t < 0) continue; var q = min(1, t / GF_D), al = q < 1 ? 1 : max(0, 1 - (t - GF_D) / .28), R = gfFront(g, t), c = i ? 'or' : 'ic', c2 = i ? 'rd' : 'eb', y = g.y - 5;
+    if (al > 0) { wave3(g.x, y, g.a, R * 1.03, c, g.half, .95 * al); wave3(g.x, y, g.a, R * .82, c2, g.half, .7 * al); wave3(g.x, y, g.a, R * .6, i ? 'ye' : 'wh', g.half, .3 * al); }
+    if (t < GF_D + .2) { k = min(1, t / .07) * (t < GF_D ? 1 : 1 - (t - GF_D) / .2); var d = R * .96, w = sin(t * 16) * 12, dx = cos(g.a), dy = sin(g.a); dragon3(c, g.x + dx * d - dy * w, y - 8 + dy * d + dx * w, g.a + cos(t * 16) * .1, min(g.R * .85, 60 + d * .95), k); } }
+  ctx.globalAlpha = 1;
 }
 function ezCorr(w, len, grow) { // Korridor-Viereck ab Kyra bis zur Front
   var ca = cos(w.a), sa = sin(w.a), h = w.hw * grow;
@@ -8867,27 +8939,21 @@ var crw = [0, 0, 1];
 function crownPos(out) { var k = pScale(), fy = apuDrawY() + 10; out[0] = P.x + (P.fl ? -.5 : .5) * k; out[1] = fy - 20 * k - 1 * k - 1.3 * sin(realT * 2.6); out[2] = k; return out; }
 function crownOn() { return G && G.char === 'kyra' && !G.dead && !fin && !(isKyra() && kyPose() >= 0); }
 registerSkill({ id: 'eiszeit', name: 'Eiszeit', icon: 'hammer', cd: 8, up: true,
-  desc: 'Frostwelle in einem breiten Korridor Richtung Cursor: Eiskristalle, Schneesturm, verlangsamt und friert ein. Kills laden Glut & Frost: dann folgt der Eis-Welle eine Lava-Welle mit Ulti-Schaden.',
+  desc: 'Eiskristalle brechen im breiten Korridor auf und frieren alles ein, dann sprengt die Glut sie von innen. Drei Eiszeiten laden Glut & Frost: Die nächste Q schickt einen Eis- und einen Feuerdrachen im Kegel nach vorn.',
   cast: function (S) {
-    var s = ezState(S), A = skAreaK(), enh = G.ezC >= 1, W1 = skSlot(1), ch = skChainUse('kyra');
+    var s = ezState(S), A = skAreaK(), enh = G.qCh >= QCH, W1 = skSlot(1), ch = skChainUse('kyra');
     if (W1 && W1.def.id === 'eiswall' && W1.st.ph === 1) { ewShatter(W1, 1); skEnd(W1); } // Kette E → Q: die Eiszeit sprengt den Wall
-    skAimPt(10, SKA); var a = SKA[0], L = (enh ? 300 : 240) * A, hw = (enh ? 36 : 30) * A;
-    P.aim = a; P.fl = cos(a) < 0; P.mv = false; s.cast = { t: 0, a: a, enh: enh };
-    ezWave(s, 'ice', a, L, hw, enh, 0);
-    if (enh) {
-      G.ezC = 0; s.rdy = false; G.ezN = (G.ezN | 0) + 1; ezWave(s, 'lava', a, L, hw, true, .55);
-      if (!R3) ultPop(TX('Glut & Frost!'), 'ic'); flashC = max(flashC, .3); flashCK = 'ic'; addTrauma(.5); punch(.45, .7, .35, .5);
-    } else { G.ezC = min(1, G.ezC + EZ_Q); addTrauma(.3); punch(.25, .4, .2, .3); flashC = max(flashC, .1); flashCK = 'ic'; }
-    if (ch) for (var ci = 0; ci < s.w.length; ci++) if (s.w[ci].t <= 0) { s.w[ci].base *= enh ? 1.2 : 1.45; s.w[ci].hw *= 1.25; }
+    skAimPt(10, SKA); var a = SKA[0]; P.aim = a; P.fl = cos(a) < 0; P.mv = false; s.cast = { t: enh ? -GF_W : 0, a: a, enh: enh };
+    if (enh) { gfCast(s, A, a, ch); if (!R3) ultPop(TX('Glut & Frost!'), 'ic'); return true; }
+    qChAdd('eiszeit', 'ic', 'or'); ezWave(s, 'ice', a, 240 * A, 30 * A, false, 0); addTrauma(.3); punch(.25, .4, .2, .3); flashC = max(flashC, .1); flashCK = 'ic';
+    if (ch) for (var ci = 0; ci < s.w.length; ci++) if (s.w[ci].t <= 0) { s.w[ci].base *= 1.45; s.w[ci].hw *= 1.25; }
     sfx('eiszeit', 0); ring(P.x, P.y, 30, 'ic', .35); hamDust(P.x, P.y + 4, 6, 120);
     return true;
   },
   update: function (S, dt) {
     var s = ezState(S), i;
-    var dk = G.kills - s.lk; s.lk = G.kills;
-    if (G.ezC < 1) { G.ezC = min(1, G.ezC + max(0, dk) * EZ_KILL * ultFill() + EZ_SEC * dt); }
-    if (G.ezC >= 1 && !s.rdy) { s.rdy = true; sfx('eiszeit', 2); ring(P.x, P.y, 34, 'ic', .45); ring(P.x, P.y, 22, 'or', .35); }
-    if (s.cast) { s.cast.t += dt; if (s.cast.t > .5) s.cast = null; }
+    if (s.cast) { s.cast.t += dt; if (s.cast.t > (s.cast.enh ? .95 : .5)) s.cast = null; }
+    gfStep(s, dt);
     for (i = s.w.length - 1; i >= 0; i--) { ezUpdateWave(s.w[i], dt); if (s.w[i].t >= s.w[i].life) s.w.splice(i, 1); }
     if (crownOn()) { s.sp += dt * 3 * QP; if (s.sp >= 1) { s.sp -= 1; part(P.x + rr(-9, 9), apuDrawY() + rr(-12, 6), rr(-6, 6), rr(-12, -4), rr(.7, 1.2), rnd() < .5 ? 'ic' : 'wh', 1, 0, 1, 10); } } // leichter Frost
   },
@@ -8905,7 +8971,7 @@ registerSkill({ id: 'eiszeit', name: 'Eiszeit', icon: 'hammer', cd: 8, up: true,
     ctx.globalAlpha = 1;
   },
   draw: function (S) { if (R3) { ez3(S, true); return; }
-    var s = S.st, i, j; if (!s || !s.v) return;
+    var s = S.st, i, j; if (!s || !s.v) return; gf3(s);
     if (s.cast) { var cf = 1 - s.cast.t / .5; glowW('ic', P.x + cos(s.cast.a) * 14, P.y + sin(s.cast.a) * 14, (s.cast.enh ? 70 : 46) * (1.2 - cf * .4), .55 * cf); glowW('wh', P.x, P.y - 4, 18, .5 * cf); }
     for (i = 0; i < s.w.length; i++) {
       var w = s.w[i]; if (w.t < 0) { if (w.t > -.25) glowW('or', P.x, P.y, 30, .4 * (1 + w.t / .25)); continue; }
@@ -8955,28 +9021,9 @@ registerSkill({ id: 'eiszeit', name: 'Eiszeit', icon: 'hammer', cd: 8, up: true,
     }
     ctx.globalAlpha = 1;
   },
-  hud: function (S, x, y, touch, B) { // Glut-&-Frost-Leiste (eisblau, voll: pulsierend Eis/Glut)
-    var c = clamp(G.ezC || 0, 0, 1), full = c >= 1, pu = .5 + .5 * sin(realT * 8), col = full ? (pu > .5 ? '#9ae6ff' : '#ff9a3a') : '#5ad0ff';
-    if (!touch) {
-      var bw = 36, bx = x, by = y - 8;
-      ctx.fillStyle = 'rgba(6,2,16,.85)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 5); ctx.fillStyle = '#0c2234'; ctx.fillRect(bx, by, bw, 3);
-      ctx.fillStyle = col; ctx.fillRect(bx, by, round(bw * c), 3); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(bx, by, round(bw * c), 1);
-      if (full) { ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(bx - 1.5, by - 1.5, bw + 3, 6); }
-      txt(full ? TX('GLUT & FROST!') : TX('EISZEIT+ ') + floor(c * 100) + '%', bx, by - 2, 4, full ? col : '#9ae6ff', 'left');
-      return;
-    }
-    var r = B.r + 5;
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(12,34,52,.9)'; ctx.beginPath(); ctx.arc(B.x, B.y, r, 0, TAU); ctx.stroke();
-    if (c > 0) { ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(B.x, B.y, r, -PI / 2, -PI / 2 + TAU * c); ctx.stroke(); }
-    if (full) {
-      ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = .35 + .3 * pu;
-      ctx.drawImage(glowSpr(pu > .5 ? 'ic' : 'or'), B.x - r * 1.8, B.y - r * 1.8, r * 3.6, r * 3.6);
-      ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-      ctx.font = fp(6); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(TX('GLUT+FROST'), B.x, B.y - r - 7);
-    }
-  } });
-/* ======================= E-Fähigkeiten (25.12.): Urek „Handgepäck" · Apu „Rabentausch" · Kyra „Eiswall" + Ketten E → Q =======================
-   Alle drei sind zweistufig: E löst aus, ein zweites E beendet (werfen / tauschen / sprengen). Stufe 1 setzt S.hold (keine Abklingzeit),
+  hud: function (S, x, y, touch, B) { qChHud(x, y, touch, B, ['#7adcff', '#ff8a2a'], TX('GLUT & FROST!')); } });
+/* ======================= E-Fähigkeiten (25.12.): Urek „Königsaura" · Apu „Rabentausch" · Kyra „Eiswall" + Ketten E → Q =======================
+   Alle drei sind zweistufig: E löst aus, ein zweites E beendet (entladen / tauschen / sprengen). Stufe 1 setzt S.hold (keine Abklingzeit),
    Stufe 2 oder das Zeitende starten die Abklingzeit. Schaden läuft unter SRC 'skille'. Q-Upgrades (SK_UP, Skill-Training) gelten auch hier.
    Ketten: Wer direkt danach Q drückt (Fenster SK_CHW s, das Q-Feld leuchtet), bekommt eine stärkere Q und +6 % Ulti:
      Urek: zweiter Bruchpunkt am Einschlagort · Apu: kleine Wirbel an beiden Tauschpunkten · Kyra: Eiszeit sprengt den Wall und wird stärker. */
@@ -8992,91 +9039,67 @@ function eHud(f, x, y, touch, B, col) { // Restzeit bis zur zweiten Stufe
   ctx.lineWidth = 3; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(B.x, B.y, B.r + 3, -PI / 2, -PI / 2 + TAU * f); ctx.stroke();
 }
 
-/* ---- Urek E: Handgepäck ---- */
-function gpFind(R) { // der dickste greifbare Gegner in Reichweite (Bosse, Kobold, Geister, Schlangen und Springer in der Luft ausgenommen)
-  var best = null, bs = 0;
-  query(P.x, P.y, R, function (e, dx, dy) { if (e.boss || e.gob || e.held || e.gs != null || e.lead || e.type === 'snake' || e.type === 'snakeS' || e.hz > 6) return; var s = e.mhp * (e.big ? 1.6 : 1) * (1.3 - .5 * sqrt(dx * dx + dy * dy) / R); if (s > bs) { bs = s; best = e; } });
-  return best;
+/* ---- Urek E: Königsaura – Ureks Aura bricht als Feld aus, das mitläuft: Druckstöße alle 0,45 s, Bremse, schluckt Geschosse. Nochmal E oder nach 4 s zieht sie sich zusammen und entlädt sich ---- */
+var AU_MAX = 4, AU_TK = .45, AU_IN = .2;
+function auPulse(s, first) {
+  var b = skBase(90, 10) * (first ? 1.1 : .62), nz = 0;
+  query(P.x, P.y, s.R, function (e, dx, dy) { var a = atan2(dy, dx); eHit(e, b * (e.boss ? 1 : .5), a, first ? 280 : 40, first, first ? .5 : .14); if (!e.boss) e.slow = max(e.slow || 0, .7); if (R3 && nz < (MOB ? 2 : 3) && rnd() < .4) { nz++; zapArc(P.x + cos(a) * s.R * .95, P.y + sin(a) * s.R * .68, e.x, e.y - 4, nz % 2 ? 'au' : 'vi', 2.4, .18); } });
+  s.pu = 0; sfx('urekE', first ? 0 : 1); addTrauma(first ? .4 : .08);
+  if (!R3) { ring(P.x, P.y, s.R, 'au', .35); return; }
+  r3Shock(P.x, P.y + 3, s.R * 1.12, s.n % 2 ? 'vi' : 'au', .36); if (first) { r3Pillar(P.x, P.y + 4, 34, 'au', .4); r3Shock(P.x, P.y + 3, s.R * 1.5, 'wh', .3); fx3('ringfire', P.x, P.y + 3, 0, s.R * .3, s.R * 1.2, .5, 'au', 1, { must: 1, vr: 5 }); for (var i = 0; i < 8; i++) { var a = i / 8 * TAU + .2; r3CrackLine(P.x + cos(a) * 12, P.y + sin(a) * 8 + 4, P.x + cos(a + .1) * s.R * .95, P.y + sin(a + .1) * s.R * .66 + 4, 2.6, i % 2 ? '#a84aff' : '#ffb020', 2.2); } debris3Add(P.x, P.y, 20, 240, '#ffb030'); }
 }
-function gpBoss(R) { for (var i = 0; i < en.length; i++) { var e = en[i]; if (e.dead || !e.boss || e.shield > 0) continue; var dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy < (R + e.r) * (R + e.r)) return e; } return null; }
-function gpSet(s) { // Griff: Gegner oder Koffer an die aktuelle Position hängen
-  var e = s.e; if (e && (e.dead || en.indexOf(e) < 0)) { e.held = 0; e = s.e = null; }
-  if (e) { e.x = s.x; e.y = s.y; e.kx = e.ky = 0; e.hz = 9; e.stn = G.t + .3; if (e.fire != null) e.fire = max(e.fire, .6); }
+function auEnd(S) { var s = S.st; if (s.ph !== 1) return; s.ph = 2; s.q = min(1, s.t / AU_MAX); s.t = 0; sfx('urekE', 3); if (R3) { r3Focus(.6, .7); fx3('ringfire', P.x, P.y + 3, 0, s.R * 1.25, 14, AU_IN, 'au', 1, { must: 1, vr: -8 }); fx3('ringfire', P.x, P.y + 3, 0, s.R * 1.05, 10, AU_IN, 'vi', 1, { must: 1, vr: 8 }); } }
+function auNova(s) { // Entladung: je länger die Aura stand, desto stärker
+  var R = 150 * skAreaK(), b = skBase(90, 10) * (2 + 2.6 * s.q), x = P.x, y = P.y, n = 0, i, a; s.ph = 3; s.t = 0; s.x = x; s.y = y; s.R2 = R;
+  query(x, y, R, function (e, dx, dy) { var d = sqrt(dx * dx + dy * dy); n++; eHit(e, b * (e.boss ? 1 : .55) * (1.15 - .4 * min(1, d / R)), atan2(dy, dx), 460, true, .7); }); if (n) doHitstop(.08, .25);
+  skChainSet('urek', { x: x, y: y }); sfx('urekE', 2); addTrauma(.65); punch(.5, .7, .4, .45); flashC = max(flashC, .2); flashCK = 'au'; sshock.push({ x: x, y: y, t: 0, d: .38, R: R * 1.4, c: 'au', a: .7 }); groundCrack(x, y, R * .8, 12, '#ffb020');
+  if (!R3) { ring(x, y, R, 'au', .4); burst(x, y, 24, 'au', 280, .5, 2); burst(x, y, 10, 'vi', 200, .4, 1); return; }
+  r3Pillar(x, y, R * .42, 'au', .5); r3Pillar(x, y, R * .16, 'wh', .34); r3Shock(x, y, R * 1.35, 'au', .55); r3Shock(x, y, R * 1.05, 'vi', .7, .07); r3Shock(x, y, R * .8, 'wh', .28); fx3('ringfire', x, y, 0, R * .25, R * 1.2, .55, 'au', 1, { must: 1, vr: 6 }); fx3('ringfire', x, y, 0, R * .2, R * .95, .65, 'vi', .9, { must: 1, vr: -6 }); fx3('spike', x, y - 10, .3, 40, R * .9, .22, 'wh', .7, { must: 1 }); fx3('scorch', x, y, 0, R * .7, R * .75, 2.8, 'wh', .9, { g: 1, n: 1, flat: .7, must: 1 });
+  for (i = 0; i < 10; i++) { a = i / 10 * TAU + .15; r3CrackLine(x + cos(a) * 10, y + sin(a) * 7, x + cos(a + .1) * R, y + sin(a + .1) * R * .7, 3.4, i % 2 ? '#a84aff' : '#ffb020', 2.2); fx3('spray', x + cos(a) * R * .35, y + sin(a) * R * .26, a, 20, R * .55, .34, i % 2 ? 'vi' : 'au', .9, { must: 1 }); fx3('smoke', x + cos(a) * R * .4, y + sin(a) * R * .3, a, 16, 48, .8, 'wh', .6, { n: 1, v: i % 3, vx: cos(a) * 90, vy: sin(a) * 60 }); } debris3Add(x, y, 34, 320, '#ffb030'); r3Shake(2, .25);
 }
-function gpDrop(s) { var e = s.e; s.e = null; if (!e) return null; e.held = 0; e.hz = 0; if (e.js != null) e.js = 0; e.stn = G.t + .9; return e.dead ? null : e; }
-function gpThrow(S) {
-  var s = S.st, A = skAreaK(); skAimPt(330 * A, SKA); var a = SKA[0];
-  s.ph = 2; s.t = 0; s.a = a; s.x = P.x + cos(a) * 14; s.y = P.y + sin(a) * 14; s.x0 = s.x; s.y0 = s.y; s.L = 330 * A; s.d = 0; s.fd = 0; s.hit = {}; s.w = 16 * A + (s.e ? s.e.r : 8);
-  P.aim = a; P.fl = cos(a) < 0; gpSet(s); sfx('gepaeck', 2); addTrauma(.2); punch(.15, .3, .15, .1);
-  if (R3) { r3Shock(P.x, P.y, 62, 'au', .3); fx3('spray', P.x + cos(a) * 12, P.y + sin(a) * 12, a, 18, 74, .26, 'au', 1, { must: 1 }); } else burst(P.x, P.y, 10, 'au', 180, .3, 1);
+function txWave(c, half) { // breite Kegelwelle (nach rechts, Ursprung links mittig): schmale helle Front, farbiger Körper mit Schlieren – wird auch groß nicht weiß
+  return tx3('wav' + c + round(half * 100), 384, 640, function (g, w, h) {
+    var C = COL[c] || COL.wh, im = g.createImageData(w, h), d = im.data, x, y, N = [], i; SEEDR = 517; for (i = 0; i < 97; i++) N.push(sr()); function ns(u) { u = u * 96; var k = floor(u), f = u - k; f = f * f * (3 - 2 * f); return lerp(N[k % 97], N[(k + 1) % 97], f); } function ss(a, b, v) { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { var dy = y + .5 - h / 2, r = sqrt(x * x + dy * dy) / (w - 6); if (r > 1) continue; var th = atan2(dy, x), u = abs(th) / half; if (u >= 1) continue; var p = (th / half + 1) / 2, n1 = ns(p * .9), n2 = ns(p * .31 + .2), rf = .93 + .05 * n1, fr = r > rf ? max(0, 1 - (r - rf) / .035) : Math.exp(-Math.pow((r - rf) / .035, 2)), e2 = Math.exp(-Math.pow((r - .76 - .04 * n2) / .045, 2)) * .5, e3 = Math.exp(-Math.pow((r - .56 - .05 * n1) / .05, 2)) * .3, bd = r < rf ? ss(.05, .9, r) * (.12 + .42 * n1 * n1) : 0, A = min(1, (fr + e2 + e3 + bd) * ss(1, .62, u)), k = min(1, fr * fr * .85 + e2 * .25); i = (y * w + x) * 4; d[i] = lerp(C[0], 255, k); d[i + 1] = lerp(C[1], 255, k); d[i + 2] = lerp(C[2], 255, k); d[i + 3] = A * 255; }
+    g.putImageData(im, 0, 0);
+  });
 }
-function gpBoom(S, bo) { // Einschlag: Druckwelle, Krater, der Geworfene nimmt den meisten Schaden
-  var s = S.st, A = skAreaK(), R = 66 * A, b = skBase(90, 10), x = s.x, y = s.y, v = gpDrop(s), n = 0;
-  query(x, y, R, function (e, dx, dy) { if (e === v || e === bo) return; var d = sqrt(dx * dx + dy * dy); n++; eHit(e, b * (2.3 - .9 * min(1, d / R)), atan2(dy, dx), 340, true, .55); });
-  if (v) eHit(v, b * 3.2, s.a, 120, true, .9); if (bo && !bo.dead) eHit(bo, b * 3, s.a, 60, true);
-  if (n || v || bo) doHitstop(.07, .25);
-  s.ph = 3; s.t = 0; s.R = R; skChainSet('urek', { x: x, y: y });
-  sfx('gepaeck', 3); addTrauma(.5); punch(.35, .5, .3, .35); flashC = max(flashC, .12); flashCK = 'au';
-  sshock.push({ x: x, y: y, t: 0, d: .36, R: R * 1.5, c: 'au', a: .7 }); groundCrack(x, y, R * .9, 10, '#ffb020');
-  if (R3) { r3Boom(x, y, R * .8, 'or', true); r3Pillar(x, y, R * .3, 'au', .32); r3Shock(x, y, R * 1.7, 'au', .5); r3Shock(x, y, R * 1.1, 'wh', .28); fx3('ringfire', x, y, 0, R * .4, R * 1.4, .4, 'or', .9, { must: 1, vr: 6 }); fx3('scorch', x, y, 0, R * .8, R * .85, 2.6, 'wh', .9, { g: 1, n: 1, flat: .7, must: 1 }); for (var i = 0; i < 7; i++) { var a = i / 7 * TAU + .3; r3CrackLine(x + cos(a) * 8, y + sin(a) * 5, x + cos(a + .1) * R * 1.05, y + sin(a + .1) * R * .75, 3, '#ffb020', 1.8); fx3('smoke', x + cos(a) * R * .4, y + sin(a) * R * .3, a, 14, 42, .8, 'wh', .6, { n: 1, v: i % 3, vx: cos(a) * 70, vy: sin(a) * 45 }); } debris3Add(x, y, 28, 290, '#ffb020'); }
-  else { burst(x, y, 20, 'or', 220, .5, 2); burst(x, y, 8, 'wh', 160, .3, 1); }
+function wave3(x, y, a, R, c, half, al) { r3Dir(txWave(c, half), x, y, a, 0, -R * 320 / 378, R * 384 / 378, R * 640 / 378, al); } // R = Radius der Front
+function txAura(v) { // lodernde Aura (Flammenmantel um den Körper): golden, innen hell, violette Spitzen
+  return tx3('aur' + v, 200, 300, function (g) { g.globalCompositeOperation = 'lighter'; SEEDR = 211 + v * 31; for (var i = 0; i < 54; i++) { var u = sr() * 2 - 1, h = (110 + sr() * 175) * (1 - u * u * .55), x = 100 + u * 62, x2 = 100 + u * 40 + (sr() - .5) * 34, w = 4 + sr() * 11, l = g.createLinearGradient(0, 292, 0, 292 - h), vi = sr() < .34; l.addColorStop(0, 'rgba(255,240,180,0)'); l.addColorStop(.16, vi ? 'rgba(170,80,255,.42)' : 'rgba(255,190,50,.42)'); l.addColorStop(.62, vi ? 'rgba(140,50,255,.36)' : 'rgba(255,150,20,.36)'); l.addColorStop(1, 'rgba(150,40,255,0)'); g.globalAlpha = .34; g.fillStyle = l; g.beginPath(); g.moveTo(x - w, 292); g.bezierCurveTo(x - w * 1.8 + u * 26, 292 - h * .35, x2 - w * .6, 292 - h * .6, x2, 292 - h); g.bezierCurveTo(x2 + w * .4, 292 - h * .6, x + w * 1.8 + u * 26, 292 - h * .35, x + w, 292); g.closePath(); g.fill(); } });
 }
-registerSkill({ id: 'gepaeck', name: 'Handgepäck', icon: 'koffer', cd: 11, up: true,
-  desc: 'E: Urek packt den dicksten Gegner und schleudert ihn im Kreis. Nochmal E: Wurf zum Cursor mit Einschlag. Bosse bekommen eine Kopfnuss.',
+function auraFlame3(x, y, k, al) { if (al <= .02) return; var i, t = realT * 13, n = floor(t), u = t - n; for (i = 0; i < 2; i++) { var a = i ? u : 1 - u, h = 78 * k * (1 + .06 * sin(realT * 31 + i)), w = 54 * k; ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.imageSmoothingEnabled = true; ctx.translate(x, y); if ((n + i) & 1) ctx.scale(-1, 1); ctx.globalAlpha = min(1, al * a * 1.1); ctx.drawImage(txAura((n + i) % 4), -w / 2, -h, w, h * 1.03); ctx.restore(); } }
+registerSkill({ id: 'aura', name: 'Königsaura', icon: 'aura', cd: 11, up: true,
+  desc: 'E: Ureks Aura bricht aus und begleitet ihn 4 s. Sie erdrückt und bremst alles in der Nähe und schluckt Geschosse. Nochmal E: Sie entlädt sich, je länger sie stand, desto stärker.',
   cast: function (S) {
-    var s = S.st, A = skAreaK(), bo, e;
-    if (s.ph === 1) { gpThrow(S); return true; }
-    if (s.ph === 2 || s.ph === 4) return false;
-    if ((bo = gpBoss(58 * A))) { S.st = { ph: 4, t: 0, b: bo, x: P.x, y: P.y, a: atan2(bo.y - P.y, bo.x - P.x) }; P.inv = max(P.inv, .5); P.skI = max(P.skI || 0, .3); P.mv = false; if (R3) r3Call('', TX('KOPFNUSS'), 'au', 1); sfx('gepaeck', 0); return true; }
-    e = gpFind(78 * A);
-    var a0 = e ? atan2(e.y - P.y, e.x - P.x) : P.aim;
-    S.st = s = { ph: 1, t: 0, e: e, a: a0, x: e ? e.x : P.x, y: e ? e.y : P.y, R: (24 + (e ? e.r : 7)) * min(1.25, A), hit: {}, sw: 0, col: pick(['#ff3a5a', '#2ac8ff', '#ffb020']) };
-    if (e) e.held = 1; S.hold = true; P.inv = max(P.inv, .2); gpSet(s);
-    if (R3) { r3Call('', TX('HANDGEPÄCK'), 'au', 1); r3Focus(.35, .6); fx3('spike', s.x, s.y - 6, rnd() * TAU, 14, 40, .16, 'au', .9, { must: 1 }); } else ring(s.x, s.y, 20, 'au', .25);
-    sfx('gepaeck', 0); return true;
+    var s = S.st; if (s.ph === 1) { if (s.t < .25) return false; auEnd(S); return true; } if (s.ph === 2) return false;
+    S.st = s = { ph: 1, t: 0, tk: AU_TK, n: 0, R: 95 * skAreaK(), pu: 0, q: 0 }; S.hold = true; P.inv = max(P.inv, .2); P.skI = max(P.skI || 0, .22); if (R3) { r3Call('', TX('KÖNIGSAURA'), 'au', 1); r3Focus(.5, .8); } auPulse(s, true); return true;
   },
   update: function (S, dt) {
-    var s = S.st, A = skAreaK(), b = skBase(90, 10); if (!s.ph) return; s.t += dt;
+    var s = S.st; if (!s.ph) return; s.t += dt; s.pu += dt;
     if (s.ph === 1) {
-      var w = 7 + 6.5 * min(1, s.t / .35), a0 = s.a, st = w * dt, g = min(1, s.t / .12), Rw = s.R + (s.e ? s.e.r : 8) + 16 * A;
-      s.a += st; s.sw += st; s.x = lerp(s.x, P.x + cos(s.a) * s.R, g); s.y = lerp(s.y, P.y + sin(s.a) * s.R * .8, g); gpSet(s); P.fl = cos(s.a) < 0;
-      query(P.x, P.y, Rw, function (e, dx, dy) {
-        if (e === s.e || s.hit[e.id] > s.t) return; var q = wrapA(atan2(dy, dx) - a0); if (q < -.25 || q > st + .25) return;
-        s.hit[e.id] = s.t + .3; eHit(e, b * .8, atan2(dy, dx) + .7, 300, true, .3);
-      });
-      if (s.sw > PI) { s.sw -= PI; sfx('gepaeck', 1); }
-      if (s.t >= GP_MAX) { gpThrow(S); skEnd(S); }
-    } else if (s.ph === 2) {
-      var ox = s.x, oy = s.y, stp = min(s.L - s.d, 640 * dt), bo = null; s.d += stp; s.x += cos(s.a) * stp; s.y += sin(s.a) * stp; gpSet(s);
-      skSeg(ox, oy, s.x, s.y, s.w, function (e) {
-        if (e === s.e || s.hit[e.id]) return; s.hit[e.id] = 1; if (e.boss) { bo = bo || e; return; }
-        var side = (e.x - ox) * -sin(s.a) + (e.y - oy) * cos(s.a) > 0 ? 1 : -1; eHit(e, b * 1.6, s.a + side * .7, 420, true, .5);
-      });
-      if (R3) while (s.fd < s.d) { s.fd += 22; var fx = s.x0 + cos(s.a) * s.fd, fy = s.y0 + sin(s.a) * s.fd; r3CrackLine(fx - cos(s.a) * 12, fy - sin(s.a) * 12 + 5, fx + cos(s.a) * 12, fy + sin(s.a) * 12 + 5, 3, '#ffb020', 1.6); fx3('smoke', fx, fy, rnd() * TAU, 9, 26, .5, 'wh', .5, { n: 1, v: floor(rnd() * 3) }); if (rnd() < .5) debris3Add(fx, fy, 2, 130, '#ffb020'); }
-      else part(s.x, s.y, rr(-30, 30), rr(-40, 0), .35, 'or', 2, 3);
-      if (bo || s.d >= s.L - .5) gpBoom(S, bo);
-    } else if (s.ph === 4) { // Kopfnuss: kurzer Satz an den Boss, dann der Treffer
-      var B = s.b, q2 = min(1, s.t / .13); if (B.dead) { s.ph = 0; return; }
-      s.a = atan2(B.y - P.y, B.x - P.x); var dd = sqrt((B.x - P.x) * (B.x - P.x) + (B.y - P.y) * (B.y - P.y)), go = max(0, dd - B.r - 6); P.mv = false; P.x += cos(s.a) * go * min(1, dt * 18); P.y += sin(s.a) * go * min(1, dt * 18); P.fl = cos(s.a) < 0;
-      if (q2 >= 1 && !s.done) {
-        s.done = 1; var hx = lerp(P.x, B.x, .55), hy = lerp(P.y, B.y, .55) - 8, R2 = 56 * A; eHit(B, b * 5, s.a, 120, true);
-        query(hx, hy, R2, function (e, dx, dy) { if (e !== B) eHit(e, b * 1.3, atan2(dy, dx), 320, true, .5); });
-        doHitstop(.11, .3); sfx('gepaeck', 4); addTrauma(.45); punch(.35, .5, .3, .3); flashC = max(flashC, .14); flashCK = 'au'; skChainSet('urek', { x: B.x, y: B.y });
-        if (R3) { fx3('spike', hx, hy, .2, 26, 92, .2, 'wh', 1, { must: 1 }); fx3('spike', hx, hy, .7, 20, 70, .26, 'au', 1, { must: 1 }); r3Shock(hx, hy + 8, R2 * 1.5, 'au', .4); r3Shock(hx, hy + 8, R2, 'wh', .24); fx3('spray', hx, hy, s.a, 24, 90, .28, 'or', 1, { must: 1 }); debris3Add(hx, hy, 14, 240, '#ffb020'); } else { ring(hx, hy, R2, 'au', .3); burst(hx, hy, 16, 'ye', 220, .4, 2); }
-      }
-      if (s.t > .4) s.ph = 0;
-    } else if (s.ph === 3 && s.t > .5) s.ph = 0;
+      s.tk -= dt; if (s.tk <= 0) { s.tk += AU_TK; s.n++; auPulse(s, false); }
+      for (var i = ebul.length - 1; i >= 0; i--) { var B = ebul[i], dx = B.x - P.x, dy = B.y - P.y; if (dx * dx + dy * dy < s.R * s.R) { part(B.x, B.y, 0, -20, .25, 'au', 2, 1); ebul[i] = ebul[ebul.length - 1]; ebul.pop(); } }
+      if (rnd() < .7 * QP) { var a = rnd() * TAU, r = s.R * rr(.2, .95); part(P.x + cos(a) * r, P.y + sin(a) * r * .7, 0, rr(-70, -30), rr(.4, .8), rnd() < .6 ? 'au' : 'vi', 1, 1, 0); }
+      if (s.t >= AU_MAX) { auEnd(S); skEnd(S); }
+    } else if (s.ph === 2) { if (s.t >= AU_IN) auNova(s); }
+    else if (s.t > .6) s.ph = 0;
+  },
+  dark: function (S) { // Boden im Feld dunkelt ab, Brocken steigen auf
+    var s = S.st; if (!s.ph || s.ph > 2) return; var R = s.ph === 1 ? s.R * easeOut(min(1, s.t / .2)) : s.R * (1 - s.t / AU_IN), i, n = MOB ? 9 : 15;
+    ctx.globalAlpha = .3; ctx.fillStyle = '#1a0830'; ctx.beginPath(); ctx.ellipse(P.x, P.y + 4, R, R * .72, 0, 0, TAU); ctx.fill();
+    for (i = 0; i < n; i++) { var ph = (realT * .45 + i * .381) % 1, a = i * 2.4 + realT * .5, r = R * (.35 + .6 * ((i * .618) % 1)), x = P.x + cos(a) * r, y = P.y + 4 + sin(a) * r * .7, z = ph * 34, q = (1.6 + (i % 3)) * (1 - ph * .4), al = min(1, ph * 6) * (1 - ph); ctx.globalAlpha = .4 * al; ctx.fillStyle = '#04030c'; ctx.beginPath(); ctx.ellipse(x, y, q * 1.3, q * .7, 0, 0, TAU); ctx.fill(); ctx.save(); ctx.translate(x, y - z); ctx.rotate(realT * 2 + i); ctx.globalAlpha = al * 1.4 > 1 ? 1 : al * 1.4; ctx.fillStyle = '#3a2c56'; ctx.beginPath(); ctx.moveTo(-q, -q * .4); ctx.lineTo(q * .2, -q); ctx.lineTo(q, q * .1); ctx.lineTo(q * .1, q); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#ffc43c'; ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(-q, -q * .4); ctx.lineTo(q * .2, -q); ctx.lineTo(q, q * .1); ctx.stroke(); ctx.restore(); }
+    if (R3) { var on = s.ph === 1 ? min(1, s.t / .18) : 1 - s.t / AU_IN * .5, pl = max(0, 1 - s.pu / .3); auraFlame3(P.x, P.y + 8, (1.35 + .3 * pl) * on, .85 * on); } // Flammenmantel hinter Urek
+    ctx.globalAlpha = 1;
   },
   draw: function (S) {
-    var s = S.st; if (!s.ph || s.ph > 2) return; ctx.imageSmoothingEnabled = true;
-    var R2 = (s.R + 22) * 1.15;
-    if (s.ph === 1 && R3) { var al = min(1, s.t / .2); ctx.save(); ctx.translate(P.x, P.y - 4); ctx.scale(1, .8); ctx.rotate(s.a); ctx.globalAlpha = .85 * al; ctx.drawImage(txSlash('au', 3), -R2, -R2, R2 * 2, R2 * 2); ctx.rotate(-.2); ctx.scale(.82, .82); ctx.globalAlpha = .6 * al; ctx.drawImage(txSlash('or', 2), -R2, -R2, R2 * 2, R2 * 2); ctx.restore(); }
-    else if (s.ph === 1) { ctx.globalAlpha = .4; ctx.strokeStyle = cstr('au', 1); ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(P.x, P.y, s.R, s.R * .8, 0, s.a - 1.6, s.a); ctx.stroke(); }
-    if (s.ph === 2) { if (R3) { r3Dir(txMoon('or'), s.x, s.y - 9, s.a, -34, -26, 52, 52, .9); r3Line(s.x - cos(s.a) * 60, s.y - 9 - sin(s.a) * 60, s.x, s.y - 9, 13, 'au', .9); } else glowW('or', s.x, s.y, 26, .7); }
-    if (!s.e) { ctx.globalCompositeOperation = 'source-over'; var im = caseTex(s.col), z = 17; ctx.globalAlpha = .4; ctx.drawImage(shadowSpr, s.x - 10, s.y + 4, 20, 6); ctx.save(); ctx.translate(s.x, s.y - 9); ctx.rotate(s.ph === 1 ? s.a + PI / 2 : s.t * 22); ctx.globalAlpha = 1; ctx.drawImage(im, -z, -z * .92, z * 2, z * 1.84); ctx.restore(); ctx.globalCompositeOperation = 'lighter'; }
+    var s = S.st, t = realT; if (!s.ph || s.ph > 2) return; ctx.imageSmoothingEnabled = true;
+    var on = s.ph === 1 ? min(1, s.t / .18) : 1 - s.t / AU_IN * .5, R = s.R * (s.ph === 1 ? easeOut(on) : 1 - .9 * s.t / AU_IN), pl = max(0, 1 - s.pu / .3), gy = P.y + 4;
+    r3Flat(txVortex('vi'), P.x, gy, R * 1.05, -t * 2.2, .34 * on, .72); r3Flat(txRunes('au'), P.x, gy, R * 1.02, t * .7, .45 * on, .72); r3Flat(txRingFire('au'), P.x, gy, R * 1.3, t * 1.7, (.32 + .3 * pl) * on, .72); r3Flat(txShock('au'), P.x, gy, R * (1.02 + .05 * pl), 0, (.3 + .4 * pl) * on, .72);
+    if (s.ph === 2) { var z = 60 * (s.t / AU_IN); glowW('wh', P.x, P.y - 12, z * .5, .9); glowW('au', P.x, P.y - 12, z, .9); }
     ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1;
   },
-  hud: function (S, x, y, touch, B) { if (S.st.ph === 1) eHud(1 - S.st.t / GP_MAX, x, y, touch, B, '#ffc43c'); } });
+  hud: function (S, x, y, touch, B) { if (S.st.ph === 1) eHud(1 - S.st.t / AU_MAX, x, y, touch, B, '#ffc43c'); } });
 
 /* ---- Apu E: Rabentausch ---- */
 function rabeDraw(x, y, a, fl, k, al) { // Rabe von oben: schwarzes Gefieder, Neonkante, glühendes Auge · fl = Flügelschlag −1..1
@@ -9243,10 +9266,14 @@ function skUpdate(dt) {
   }
   SRC = os;
 }
+function heroTop3() { // Urek bleibt vor seiner eigenen Aura immer klar zu sehen
+  if (!R3 || !r3H || !r3H.rect || G.dead) return; ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true; W.L3.put(ctx, r3H, P.x, r3P.fy, r3H.sc3); ctx.restore();
+}
 function skDraw(dark) { // Welt-Effekte der Fähigkeiten (dark = normaler Pass, sonst Lichtpass)
   if (!G || !G.sk) return;
   for (var i = 0; i < G.sk.length; i++) { var S = G.sk[i], fn = dark ? S.def.dark : S.def.draw; if (fn) try { fn(S); } catch (e) { if (!W.__skErr) W.__skErr = String(e && e.stack || e); } }
   ctx.globalAlpha = 1;
+  if (!dark && R3 && G.char === 'urek' && !ult) { var tq = skOf('brecher'), ta = skOf('aura'); if (tq && tq.st.tt && tq.st.ph || ta && ta.st.ph) heroTop3(); }
 }
 function skHUD(ux, uy) { // Desktop: Fähigkeiten-Felder (Symbol, Taste, Abklingzeit als kreisende Abdeckung + Sekunden)
   if (!G || !G.sk || !G.sk.length) return 0;
@@ -9257,7 +9284,7 @@ function skHUD(ux, uy) { // Desktop: Fähigkeiten-Felder (Symbol, Taste, Abkling
     if (S.def.up && G.skLv) txt('+' + G.skLv, x + 2.5, y + 6.5, 4, '#9ff8ff', 'left');
     if (!S.i && f <= 0 && skChain(G.char)) { var cp = .5 + .5 * sin(realT * 16); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .35 + .4 * cp; ctx.drawImage(glowSpr('ye'), x - w * .55, y - w * .55, w * 2.1, w * 2.1); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; cutBox(x - 1, y - 1, w + 2, w + 2, w * .2); ctx.strokeStyle = cp > .5 ? '#ffffff' : '#ffd21f'; ctx.lineWidth = 1.6; ctx.stroke(); } // Kette offen: jetzt Q
     if (R3 && r3Cl && S.i === r3Cl.sl) r3CallDraw(x, y - 10, 6, 'left');
-    if (S.def.hud) S.def.hud(S, x + 3, S.def.id === 'eiszeit' ? y : y - 25, false, null); // Stufen-Pips / Eiszeit-Leiste
+    if (S.def.hud) S.def.hud(S, x + 3, S.def.id === 'eiszeit' || S.def.id === 'brecher' ? y : y - 25, false, null); // Stufen-Pips / Eiszeit-Leiste
   }
   return G.sk.length * gap;
 }
@@ -10769,10 +10796,10 @@ W.__dbg = {
   skSt: function () { // Runde 15: Zustand der Q-Fähigkeit (Sturmklinge-Stufe/Fenster/Wirbel, Eiszeit-Ladung/Wellen)
     var S = skQ(); if (!S) return null; var s = S.st || {};
     return { id: S.id, cd: +S.cd.toFixed(2), cdMax: +skCdMax(S).toFixed(2), stg: s.stg | 0, win: +(s.win || 0).toFixed(2), act: s.act ? s.act.k : 0, tor: s.tor ? s.tor.length : 0,
-      caught: s.tor && s.tor[0] ? s.tor[0].cau.length : 0, ezC: +(G.ezC || 0).toFixed(3), waves: s.w ? s.w.map(function (w) { return w.k + (w.enh ? '+' : '') + ':' + Object.keys(w.hit).length; }) : null,
+      caught: s.tor && s.tor[0] ? s.tor[0].cau.length : 0, qCh: G.qCh | 0, waves: s.w ? s.w.map(function (w) { return w.k + (w.enh ? '+' : '') + ':' + Object.keys(w.hit).length; }) : null,
       frozen: en.filter(function (e) { return !e.dead && e.ice > G.t; }).length, lifted: en.filter(function (e) { return !e.dead && e.hz > 6; }).length, dmg: G.dmgBy };
   },
-  ezC: function (v) { if (!G) return null; G.ezC = clamp(+v || 0, 0, 1); return G.ezC; },
+  qCh: function (v) { if (!G) return null; if (v != null) G.qCh = clamp(v | 0, 0, QCH); return G.qCh | 0; }, // Aufladung der Q (Urek, Kyra) lesen/setzen
   skLv: function (n) { if (!G) return null; G.skLv = clamp(n | 0, 0, SK_UP.length); return { lv: G.skLv + 1, cd: G.sk.map(function (q) { return +skCdMax(q).toFixed(2); }), dmg: +skDmgK().toFixed(2), area: +skAreaK().toFixed(2) }; },
   skState: function () { return G && G.sk ? G.sk.map(function (q) { return { id: q.id, slot: SKILL_LBL[q.i], cd: +q.cd.toFixed(2), t: +q.t.toFixed(2), ph: q.st.ph | 0 }; }) : null; },
   pop: function () { return upop ? upop.s : null; },
@@ -11420,7 +11447,7 @@ function r3Player() {
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .34; ctx.drawImage(glowSpr(c1), P.x - rr0 * 2.1, gy - rr0 * 1.3, rr0 * 4.2, rr0 * 2.6);
   ctx.globalAlpha = .6; ctx.strokeStyle = cstr(c1, 1); ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(P.x, gy, rr0, rr0 * .64, 0, 0, TAU); ctx.stroke();
   ctx.globalAlpha = .9; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(P.x, gy, rr0, rr0 * .64, 0, P.aim - .45, P.aim + .45); ctx.stroke(); // Blickrichtung
-  if (G.char === 'apu' && !ult) { // Schweben: sanfte Druckringe am Boden, Lichtfäden ziehen von den Füßen nach
+  if ((G.char === 'apu' || G.char === 'urek') && !ult) { // Schweben: sanfte Druckringe am Boden, Lichtfäden ziehen von den Füßen nach
     for (var u = 0; u < 2; u++) { var pq = (realT * .8 + u * .5) % 1; ctx.globalAlpha = .4 * (1 - pq) * min(1, pq * 5); ctx.lineWidth = 1.4 * (1 - pq) + .3; ctx.beginPath(); ctx.ellipse(P.x, gy, rr0 * (.25 + .85 * pq), rr0 * (.16 + .54 * pq), 0, 0, TAU); ctx.stroke();
       var F = H.fl && H.fl[u], sp = sqrt((H.mdx || 0) * (H.mdx || 0) + (H.mdy || 0) * (H.mdy || 0)); if (F) { glowW(c1, P.x + F[0], H.fy + F[1], 5, .5); if (sp > 25) { var tl = min(.24, 26 / sp); for (var n3 = 1; n3 < 6; n3++) glowW(c1, P.x + F[0] - H.mdx * tl * n3 / 6, H.fy + F[1] - H.mdy * tl * n3 / 6 + sin(realT * 14 - n3 + u * 2) * 1.2, 5.4 - n3 * .7, (.42 - n3 * .065) * min(1, sp / 90)); } } } }
   for (var i = H.gh.length - 1; i >= 0; i--) { var g = H.gh[i]; ctx.globalAlpha = .34 * (1 - g.t / .22); L.put(ctx, E, g.x, g.y, E.sc3); }
@@ -12167,48 +12194,48 @@ function r3H_sc() { return r3H ? r3H.sc3 : 1; }
 
 /* ---- Urek ---- */
 function r3Hands() { return r3P.hR && r3P.hL ? [r3P.hR, r3P.hL] : null; }
-function fistStill(fire) { return fire ? r3Still('ffist', 'w_firefist', 384, 256, { bw: 44, bh: 29.3, fy: .5, el: 1.42, noShadow: true, out: .35, ra: [1, .5, .1], rb: [1, .2, .05] }) : r3Still('gfist', 'w_fist', 384, 256, { bw: 44, bh: 29.3, fy: .5, el: 1.42, noShadow: true, out: 0, ra: [1, .8, .3], rb: [1, .5, .1] }); }
-function txDrill(c, ph) { // Stoßlanze (nach rechts): gewundene Energiestränge laufen spitz zu, vordere hell, hintere dunkel · 4 Phasen
-  return tx3('drl' + c + ph, 320, 128, function (g) {
-    var C = COL[c] || COL.au, W1 = [255, 255, 255], n = 3, i, j, u; g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-    function R(u) { return 50 * Math.pow(sin(PI * min(1, .1 + u * .9)), .7) * (1 - u * .55); } function X(u) { return 8 + u * 300; }
-    var l = g.createLinearGradient(0, 0, 320, 0); l.addColorStop(0, rgba(C, 0)); l.addColorStop(.3, rgba(C, .34)); l.addColorStop(.7, rgba(C, .62)); l.addColorStop(1, rgba(mixC(C, W1, .4), .9)); g.fillStyle = l; g.beginPath(); g.moveTo(X(0), 64); for (j = 0; j <= 20; j++) g.lineTo(X(j / 20), 64 - R(j / 20) * .8); for (j = 20; j >= 0; j--) g.lineTo(X(j / 20), 64 + R(j / 20) * .8); g.fill();
-    for (i = 0; i < n; i++) for (j = 0; j < 46; j++) { u = j / 46; var a0 = i / n * TAU + ph / 4 * TAU / n + u * u * 2 + u * 3.4, a1 = a0 + (4 * u + 3.4) / 46, z = cos(a0), f = z > 0, w = (f ? 17 : 5) * (.2 + .8 * sin(PI * u)) * (.35 + .65 * abs(z)); g.globalAlpha = min(1, u * 2.6) * (f ? .34 : .2); g.strokeStyle = rgba(mixC(C, W1, f ? .1 : 0), 1); g.lineWidth = w; g.beginPath(); g.moveTo(X(u), 64 + R(u) * sin(a0)); g.lineTo(X(u + 1 / 46), 64 + R(u + 1 / 46) * sin(a1)); g.stroke(); if (z > .35) { g.globalAlpha = min(1, u * 2) * (z - .35); g.strokeStyle = '#ffffff'; g.lineWidth = w * .24; g.stroke(); } }
-    g.globalAlpha = 1; l = g.createLinearGradient(120, 0, 316, 0); l.addColorStop(0, 'rgba(255,255,255,0)'); l.addColorStop(1, '#ffffff'); g.fillStyle = l; g.beginPath(); g.moveTo(120, 64); g.quadraticCurveTo(250, 54, 318, 64); g.quadraticCurveTo(250, 74, 120, 64); g.fill();
+function txPhoenix(v) { // Feuerphönix von oben (fliegt nach rechts), drei Flügelstellungen
+  return tx3('phx' + v, 512, 512, function (g) {
+    g.translate(236, 256); g.globalCompositeOperation = 'lighter'; SEEDR = 411; var sp = [1, .84, .66][v], sw = [0, .12, .3][v], s, i, u, q;
+    function fe(x0, y0, x1, y1, bx, by, w, al, hot) { var dx = x1 - x0, dy = y1 - y0, L = sqrt(dx * dx + dy * dy) || 1, nx = -dy / L * w, ny = dx / L * w, l = g.createLinearGradient(x0, y0, x1, y1); l.addColorStop(0, hot ? 'rgba(255,250,220,.95)' : 'rgba(255,226,140,.85)'); l.addColorStop(.35, 'rgba(255,164,36,.75)'); l.addColorStop(.75, 'rgba(236,62,10,.5)'); l.addColorStop(1, 'rgba(160,10,0,0)'); g.globalAlpha = al; g.fillStyle = l; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(bx + nx, by + ny, x1, y1); g.quadraticCurveTo(bx - nx, by - ny, x0, y0); g.fill(); }
+    q = g.createRadialGradient(20, 0, 0, 20, 0, 190); q.addColorStop(0, 'rgba(255,130,20,.4)'); q.addColorStop(1, 'rgba(200,20,0,0)'); g.fillStyle = q; g.fillRect(-236, -256, 512, 512);
+    for (i = 0; i < 9; i++) { u = (i - 4) / 4; fe(-40, u * 8, -224 + abs(u) * 60, u * 92, -130, u * 22, 13, .8, i === 4); } // Schweif
+    for (s = -1; s < 2; s += 2) {
+      for (i = 0; i < 17; i++) { u = i / 16; var ax = 30 + 58 * sin(u * 1.9) - 70 * u * sw * 2, ay = 14 + 168 * u * sp, a = lerp(2.95, 1.62 + sw, Math.pow(u, 1.25)), L = 84 + 96 * u * (1 - .25 * u), x1 = ax + cos(a) * L, y1 = ay + sin(a) * L * sp; fe(ax, ay * s, x1, y1 * s, (ax + x1) / 2 + 16, (ay + y1) / 2 * s, 12, .85, false); }
+      for (i = 0; i < 13; i++) { u = i / 12; ax = 38 + 56 * sin(u * 1.9) - 70 * u * sw * 2; ay = 12 + 150 * u * sp; a = lerp(2.8, 1.75 + sw, u); L = 48 + 34 * u; fe(ax, ay * s, ax + cos(a) * L, (ay + sin(a) * L * sp) * s, ax + cos(a) * L * .5 + 8, (ay + sin(a) * L * sp * .5) * s, 11, .95, true); }
+      for (i = 0; i < 9; i++) { u = i / 8; ax = 42 + 58 * sin(u * 1.9) - 70 * u * sw * 2; ay = 8 + 172 * u * sp; q = g.createRadialGradient(ax, ay * s, 0, ax, ay * s, 17); q.addColorStop(0, 'rgba(255,250,210,.8)'); q.addColorStop(1, 'rgba(255,150,20,0)'); g.globalAlpha = 1; g.fillStyle = q; g.fillRect(ax - 17, ay * s - 17, 34, 34); }
+    }
+    fe(120, 0, -70, 0, 30, 0, 34, 1, true); fe(110, 0, -40, 0, 40, 0, 22, 1, true); // Rumpf
+    q = g.createRadialGradient(104, 0, 0, 104, 0, 30); q.addColorStop(0, '#fffbe6'); q.addColorStop(.45, 'rgba(255,214,110,.95)'); q.addColorStop(1, 'rgba(255,120,10,0)'); g.globalAlpha = 1; g.fillStyle = q; g.fillRect(70, -34, 70, 68);
+    for (i = -2; i < 3; i++) fe(100, i * 5, 34, i * 24, 70, i * 20, 6, .9, true); // Federkamm
+    g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff6d0'; g.beginPath(); g.moveTo(118, -8); g.quadraticCurveTo(142, -5, 156, 0); g.quadraticCurveTo(142, 5, 118, 8); g.closePath(); g.fill(); g.fillStyle = '#5a0c00'; for (s = -1; s < 2; s += 2) { g.beginPath(); g.ellipse(111, s * 8.5, 5, 2.4, s * .4, 0, TAU); g.fill(); }
   });
 }
-function txClaw(c) { // vier Klingenrisse (nach rechts), leicht gefächert
-  return tx3('claw' + c, 288, 192, function (g) {
-    var C = COL[c] || COL.au, W1 = [255, 255, 255], i, k; g.globalCompositeOperation = 'lighter';
-    for (i = 0; i < 4; i++) { var y0 = 60 + i * 24, y1 = 18 + i * 52, x1 = 250 + (i === 1 || i === 2 ? 34 : 0), x0 = 14 + abs(i - 1.5) * 14, cx = 150, cy = (y0 + y1) / 2 + (i - 1.5) * 10; for (k = 0; k < 6; k++) { var h = 10 * (1 - k / 6) + .5; g.globalAlpha = k > 4 ? 1 : .24; g.fillStyle = k > 4 ? '#ffffff' : rgba(mixC(C, W1, k * .14), 1); g.beginPath(); g.moveTo(x0 + k * 5, y0); g.quadraticCurveTo(cx, cy - h * 1.3, x1, y1); g.quadraticCurveTo(cx, cy + h * 1.3, x0 + k * 5, y0); g.fill(); } }
-  });
+function phoenix3(x, y, a, z, al) { // z = halbe Kantenlänge; Flügelschlag aus drei Stellungen
+  if (al <= .02) return; var f = (sin(realT * 13) + 1) * .999, n = floor(f), u = f - n, sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; r3Dir(txPhoenix(n), x, y, a, -z * .92, -z, z * 2, z * 2, al * (1 - u)); r3Dir(txPhoenix(min(2, n + 1)), x, y, a, -z * .92, -z, z * 2, z * 2, al * u); ctx.imageSmoothingEnabled = sm;
 }
 function mach3(x, y, a, r, c, al, k) { if (al <= .02) return; ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(k || .3, 1); ctx.globalAlpha = min(1, al); ctx.drawImage(txShock(c), -r, -r, r * 2, r * 2); ctx.restore(); } // Überschallring quer zur Schlagrichtung
-function drill3(x0, y0, a, L, h, c, al) { r3Dir(txDrill(c, floor(realT * 30) % 4), x0, y0, a, 0, -h / 2, L, h, al); }
-function fist3Fx() { // Lichtpass: Stoßlanze aus dem Panzerhandschuh, Überschallringe, Entladung; jeder dritte Schlag reißt mit der Drachenklaue
+function fist3Fx() { // Lichtpass: Aura-Druckwellen lösen sich vom Körper und laufen durch den Schlagkegel · an den Händen selbst leuchtet nichts
   var i, k, p, t = realT, fl = isFlut();
   if (!ult) for (i = 0; i < fpunch.length; i++) {
-    p = fpunch[i]; var f = p.t / p.d, a = p.a, ca = cos(a), sa = sin(a), Hs = r3Hands(), Hd = Hs && Hs[p.side > 0 ? 0 : 1], c = fl ? 'or' : 'au', c2 = fl ? 'rd' : 'vi', rg = p.r * (p.big ? 1.02 : .95), tx = P.x + ca * rg, ty = P.y - 3 + sa * rg;
-    if (Hd && !(f > .3 && p.hx != null)) { p.hx = Hd[0]; p.hy = r3P.fy + Hd[1] - P.y; } var hx = P.x + (p.hx == null ? ca * 8 : p.hx), hy = P.y + (p.hx == null ? sa * 8 - 6 : p.hy), da = atan2(ty - hy, tx - hx), dl = sqrt((tx - hx) * (tx - hx) + (ty - hy) * (ty - hy));
-    if (!p.f3) { p.f3 = 1; var mx = P.x + ca * rg * .8, my = P.y - 3 + sa * rg * .8;
-      fx3('spray', mx, my, a, 10, p.r * (p.big ? .7 : .42), .2, c, p.big ? .55 : .8, { must: p.big, dl: .04 }); fx3('shock', mx, my + 3, 0, 6, p.r * (p.big ? .7 : .34), .24, p.big ? c2 : c, p.big ? .9 : .45, { flat: .7, dl: .04 });
+    p = fpunch[i]; var f = p.t / p.d, a = p.a, ca = cos(a), sa = sin(a), c = fl ? 'or' : 'au', c2 = fl ? 'rd' : 'vi', ox = P.x, oy = P.y - 4;
+    if (!p.f3) { p.f3 = 1; var mx = P.x + ca * p.r * .8, my = P.y - 3 + sa * p.r * .8;
+      fx3('spray', mx, my, a, 10, p.r * (p.big ? .7 : .42), .2, c, p.big ? .55 : .7, { must: p.big, dl: .06 }); fx3('shock', mx, my + 3, 0, 6, p.r * (p.big ? .7 : .34), .24, p.big ? c2 : c, p.big ? .9 : .4, { flat: .7, dl: .06 });
       for (k = 0; k < (p.big ? 4 : p.crit ? 2 : 1); k++) { var za = a + rr(-.62, .62) * (p.big ? 1 : .7), zr = p.r * rr(.95, 1.25); zapArc(P.x + ca * p.r * .35, P.y - 3 + sa * p.r * .35, P.x + cos(za) * zr, P.y - 3 + sin(za) * zr, k % 2 ? c2 : c, p.big ? 3.4 : 2.2, p.big ? .26 : .18); }
       if (p.big) { fx3('spike', mx, my, a, 12, p.r * .5, .14, c, .5, { must: 1, dl: .04 }); for (k = -1; k < 2; k++) r3CrackLine(P.x + ca * 18, P.y + sa * 18 + 4, P.x + cos(a + k * .34) * p.r * (k ? .95 : 1.12), P.y + sin(a + k * .34) * p.r * (k ? .95 : 1.12) + 4, k ? 2.2 : 3.2, k ? '#a84aff' : '#ffa020', 1.4); debris3Add(mx, my, 10, 200, '#ffb030'); for (k = 0; k < 3; k++) fx3('smoke', mx + rr(-10, 10), my + rr(-6, 6), rnd() * TAU, 9, 26, .5, 'wh', .5, { n: 1, v: k, vx: ca * 90 + rr(-30, 30), vy: sa * 90 }); if (fl) fx3('fire', mx, my, a, 14, 40, .34, 'or', 1, { must: 1, v: 1 }); }
       else if (rnd() < .5) debris3Add(mx, my, 2, 120, '#ffb030'); }
-    // Lanze schießt vor (0–25 %), steht kurz, löst sich dann von hinten nach vorn auf
-    var g = easeOut(min(1, f / .26)), q = max(0, (f - .34) / .66), al = f < .34 ? 1 : Math.pow(1 - q, 1.4), x0 = hx + (tx - hx) * q * .62, y0 = hy + (ty - hy) * q * .62, L = dl * (g - q * .62) * 1.06, h = p.r * (p.big ? .62 : .36) * (1 - q * .45);
-    if (L > 4) { drill3(x0, y0, da, L, h, c, p.big ? .5 * al : al); if (p.big) drill3(x0, y0, da, L * .92, h * 1.4, c2, .2 * al); else if (p.crit) drill3(x0, y0, da, L * .9, h * 1.5, 'wh', .35 * al); }
-    for (k = 0; k < (p.big ? 3 : 2); k++) { var u = p.big ? [.38, .66, .94][k] : [.5, .88][k], s = clamp((f - u * .24) / .6, 0, 1); if (s > 0 && s < 1) mach3(hx + (tx - hx) * (u + s * .1), hy + (ty - hy) * (u + s * .1), da, p.r * (p.big ? .2 + .1 * k : .13 + .05 * k) * (.5 + 1.1 * easeOut(s)), k % 2 ? c2 : c, .95 * (1 - s) * (1 - s * .3)); }
-    if (p.big) { // Drachenklaue: vier Risse über den ganzen Kegel, Klaue als Lichtgestalt voran
-      var cg = easeOut(min(1, max(0, f - .04) / .3)), ce = f < .4 ? min(1, f / .06) : max(0, 1 - (f - .4) / .6), W0 = p.r * 1.24, H0 = p.r * 1.2; if (cg > .02) { ctx.save(); ctx.translate(P.x, P.y - 3); ctx.rotate(a); ctx.scale(cg, p.side < 0 ? -1 : 1); ctx.globalAlpha = ce * .7; ctx.drawImage(txClaw(c), p.r * .08, -H0 * .5, W0 * .92, H0); ctx.globalAlpha = ce * .22; ctx.drawImage(txClaw(c2), p.r * .02, -H0 * .56, W0 * .96, H0 * 1.12); ctx.restore(); }
-      var im = fistStill(fl), Lc = p.r * .78, dc = p.r * (.42 + .42 * g); if (im && f < .62) { ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'source-over'; r3Dir(im, P.x + ca * dc, P.y - 4 + sa * dc, a, -Lc * .62, -Lc * .333, Lc, Lc * .667, .9 * (f < .3 ? 1 : 1 - (f - .3) / .32)); ctx.globalCompositeOperation = 'lighter'; } }
-    glowW(c, hx, hy, 11, al); glowW('wh', hx, hy, 4.5, al);
+    var n = 2, H0 = sin(p.arc / 2) * 1.06; // gestaffelte Wellen: die erste ist die breiteste und hellste
+    r3Dir(txCone(c), ox, oy, a, 0, -p.r * H0 * 1.3, p.r * (.35 + .8 * easeOut(min(1, f / .5))), p.r * H0 * 2.6, (p.big ? .3 : .42) * (1 - f));
+    if (p.big) { k = f < .5 ? 1 : 1 - (f - .5) / .5; wave3(ox, oy, a, p.r * (.3 + .82 * easeOut(min(1, f / .5))), c, .86, .9 * k); wave3(ox, oy, a, p.r * (.2 + .7 * easeOut(min(1, f / .6))), c2, .86, .7 * k); }
+    else for (k = n - 1; k >= 0; k--) { var g = f - k * .13; if (g < 0) continue; var q = easeOut(min(1, g / .5)), al = g < .32 ? min(1, g / .05) : max(0, 1 - (g - .32) / .5), R = p.r * (.26 + (.86 - k * .1) * q), h = R * H0 * .86, cc = k === 1 ? c2 : p.crit && !k ? 'wh' : c;
+      r3Dir(txMoon(cc), ox, oy, a, R - h * 1.72, -h, h * 1.84, h * 2, al * [1, .75, .6][k]); if (!k) mach3(ox + ca * R * .55, oy + sa * R * .55, a, h * .6, c, .5 * al, .28); }
+    if (f < .3) { k = 1 - f / .3; glowW(c, ox, oy - 6, 26, .55 * k); r3Flat(txShock(c), P.x, P.y + 5, 16 + 26 * f, 0, .8 * k); }
   }
   var g0 = G.grav; if (g0) { // Gravitationsfeld: Strudel mit Ereignishorizont
-    var q = min(1, g0.t / .25) * min(1, (g0.d - g0.t) / .2), R0 = g0.R; r3Flat(txVortex('vi'), g0.x, g0.y, R0 * 1.02, -t * 6, .62 * q); r3Flat(txVortex('vx'), g0.x, g0.y, R0 * .62, -t * 10, .5 * q); r3Flat(txRunes('vi'), g0.x, g0.y, R0 * 1.06, t, .35 * q); for (i = 0; i < 3; i++) { var ph = (t * 1.5 + i / 3) % 1; r3Flat(txShock('vi'), g0.x, g0.y, R0 * (1.2 - 1.1 * ph), 0, .6 * ph * q); } glowW('wh', g0.x, g0.y - 6, 9 + 5 * sin(t * 20), .8 * q); glowW('vi', g0.x, g0.y - 6, 34, .7 * q);
+    q = min(1, g0.t / .25) * min(1, (g0.d - g0.t) / .2); var R0 = g0.R; r3Flat(txVortex('vi'), g0.x, g0.y, R0 * 1.02, -t * 6, .62 * q); r3Flat(txVortex('vx'), g0.x, g0.y, R0 * .62, -t * 10, .5 * q); r3Flat(txRunes('vi'), g0.x, g0.y, R0 * 1.06, t, .35 * q); for (i = 0; i < 3; i++) { var ph = (t * 1.5 + i / 3) % 1; r3Flat(txShock('vi'), g0.x, g0.y, R0 * (1.2 - 1.1 * ph), 0, .6 * ph * q); } glowW('wh', g0.x, g0.y - 6, 9 + 5 * sin(t * 20), .8 * q); glowW('vi', g0.x, g0.y - 6, 34, .7 * q);
     if (!(g0.lt > t - .12)) { g0.lt = t; var ba = rnd() * TAU; bolts.push({ p: [g0.x + cos(ba) * R0, g0.y + sin(ba) * R0 * .62, g0.x + cos(ba + .3) * R0 * .5, g0.y + sin(ba + .3) * R0 * .3, g0.x, g0.y - 6], l: .18, m: .18, c: 'vi', w: 2.6 }); if (rnd() < .8) debris3Add(g0.x + cos(ba) * R0 * .7, g0.y + sin(ba) * R0 * .4, 2, 60, '#b45aff'); }
   }
-  fire3Ground(); var H = r3Hands(); if (H && !ult && !G.dead) for (i = 0; i < 2; i++) { var hx = P.x + H[i][0], hy = r3P.fy + H[i][1]; glowW(fl ? 'or' : 'au', hx, hy, fl ? 9 : 6, fl ? .7 : .4); if (fl) drawFlameTongues(hx, hy, -PI / 2, 8, .8, t + i, 4, 3); }
+  fire3Ground(); if (fl && !ult && !G.dead) { r3Flat(txRingFire('or'), P.x, P.y + 5, 24, t * 3, .5); auraFlame3(P.x, P.y + 7, .62, .5); } // Sturmflut: die Aura lodert um den ganzen Körper
   ctx.globalAlpha = 1;
 }
 function fire3Ground() { // brennender Boden + brennende Gegner
@@ -12221,18 +12248,18 @@ function flut3() { // Sturmflut-Welle und Phönix-Nova
   var q = min(1, b.t / b.d), env = min(1, b.t / .05) * (1 - q * q), br = b.len * easeOut(q) * 160 / 118; r3Flat(txRingFire('or'), P.x, P.y - 4, br, t * 5, env, .75); r3Flat(txRingFire('ye'), P.x, P.y - 4, br * .9, -t * 6, .7 * env, .75); for (i = 0; i < 10; i++) { var a = i / 10 * TAU + t * .6, h = 22 + 8 * sin(t * 13 + i); ctx.globalAlpha = env; ctx.drawImage(txGeyser(i % 3), P.x + cos(a) * br * .74 - h * .4, P.y - 4 + sin(a) * br * .55 - h * 1.25, h * .8, h * 1.4); } ctx.globalAlpha = 1;
 }
 function brecher3(S, light) { // Bruchpunkt: Ansage, violetter Einschlag, aufgerissener Boden, Kristallsplitter
-  var s = S.st, t = realT, i, a; if (!light) { if (s.ph > 1) { var f = s.ph === 2 ? 1 : max(0, 1 - s.k / .9), R = s.R * .5; ctx.globalAlpha = .7 * f; ctx.fillStyle = '#07010f'; ctx.beginPath(); ctx.ellipse(s.x, s.y, R, R * .6, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; } return; }
+  var s = S.st, t = realT, i, a; if (!light) { if (s.ph === 1) auraFlame3(P.x, P.y + 8, .7 + .4 * min(1, s.k / .24), .8 * min(1, s.k / .24)); if (s.ph > 1) { var f = s.ph === 2 ? 1 : max(0, 1 - s.k / .9), R = s.R * .5; ctx.globalAlpha = .7 * f; ctx.fillStyle = '#07010f'; ctx.beginPath(); ctx.ellipse(s.x, s.y, R, R * .6, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; } return; }
   if (G.skDR > G.t) { var al = min(1, (G.skDR - G.t) / .4); r3Flat(txRunes('vi'), P.x, P.y + 5, 25, t * 1.5, .6 * al); ctx.globalAlpha = .28 * al; ctx.drawImage(txShock('vx'), P.x - 19, P.y - 32, 38, 46); }
-  if (s.ph === 1) { if (!s.f3) { s.f3 = 1; r3Focus(.6, .8); r3Call('', TX('BRUCHPUNKT'), 'vi'); } var g = min(1, s.k / .24); r3Flat(txVortex('vi'), s.x, s.y, s.R * (1.5 - .6 * g), -t * 9, .9 * g); r3Flat(txRunes('vi'), s.x, s.y, s.R * 1.2, t * 2, .8 * g); for (i = 0; i < 2; i++) { var H = r3Hands(); if (H) { glowW('vi', P.x + H[i][0], r3P.fy + H[i][1], 12 + 14 * g, .9 * g); glowW('wh', P.x + H[i][0], r3P.fy + H[i][1], 5 * g, g); } } }
+  if (s.ph === 1) { if (!s.f3) { s.f3 = 1; r3Focus(.6, .8); r3Call('', TX('BRUCHPUNKT'), 'vi'); } var g = min(1, s.k / .24); r3Flat(txVortex('vi'), s.x, s.y, s.R * (1.5 - .6 * g), -t * 9, .9 * g); r3Flat(txRunes('vi'), s.x, s.y, s.R * 1.2, t * 2, .8 * g); glowW('vi', P.x, P.y - 10 - P.skLift, 20 + 22 * g, .45 * g); }
   else if (s.ph === 2) { if (!s.f4) { s.f4 = 1; var x = s.x, y = s.y, R1 = s.R; r3Pillar(x, y, R1 * .36, 'vi', .4); r3Pillar(x, y, (R1 * .25) * .55, 'wh', .3); r3Shock(x, y, R1 * 1.9, 'vi', .55); r3Shock(x, y, R1 * 1.2, 'wh', .3); r3Shock(x, y, R1 * 1.5, 'mg', .7, .08); fx3('ringfire', x, y, 0, R1 * .4, R1 * 1.7, .55, 'vi', 1, { must: 1, vr: 6 }); fx3('spike', x, y - 8, .3, 30, R1 * 1.1, .22, 'wh', .5, { must: 1 }); fx3('runes', x, y, 0, R1 * .8, R1 * 1.3, 1.1, 'vi', .9, { g: 1, must: 1, vr: 1.4, flat: 1 }); fx3('scorch', x, y, 0, R1 * .9, R1 * .95, 3, 'wh', .95, { g: 1, n: 1, flat: .7, must: 1 });
       for (i = 0; i < 9; i++) { a = i / 9 * TAU + .2; r3CrackLine(x + cos(a) * 8, y + sin(a) * 5, x + cos(a + .12) * R1 * 1.15, y + sin(a + .12) * R1 * .8, 3.2, '#b45aff', 2); fx3('spray', x + cos(a) * R1 * .3, y + sin(a) * R1 * .22, a, 16, R1 * .7, .34, i % 2 ? 'vi' : 'mg', .95, { must: 1 }); fx3('smoke', x + cos(a) * R1 * .4, y + sin(a) * R1 * .3, a, 14, 40, .8, 'wh', .6, { n: 1, v: i % 3, vx: cos(a) * 70, vy: sin(a) * 45 }); } debris3Add(x, y, 34, 290, '#b45aff'); r3Shake(2, .25); }
     glowW('vi', s.x, s.y, s.R * .7, .5); }
   else if (s.ph === 3) glowW('vi', s.x, s.y, s.R * .5, .35 * max(0, 1 - s.k / .9)); if (!s.ph) s.f3 = s.f4 = 0; ctx.globalAlpha = 1;
 }
-function urekUlt3() { // Leuchtturm-Sturz: Sonne über den Fäusten, Lichtfinger über den ganzen Schirm, Einschlag · danach Inferno-Faust
+function urekUlt3() { // Leuchtturm-Sturz: Sonne hoch über Urek, Lichtfinger über den ganzen Schirm, Einschlag · danach Inferno-Phönix
   if (!ult || !ult.urek) return; var U = URK_TIERS[ult.tier], t = ult.t, rt = realT, i, a, F = ult.ff, s;
   if (!ult.boom && t > UK_IN * .5) {
-    var r = max(4, urekOrbR()) * 1.5, H = r3Hands(), hy = H ? r3P.fy + min(H[0][1], H[1][1]) : P.y - 40, oy = hy - r * .9 - 4, k = clamp((t - UK_IN * .5) / .4, 0, 1); if (t > UK_UP) oy = lerp(oy, P.y, (t - UK_UP) / (UK_DN - UK_UP)); ult.oy3 = oy;
+    var r = max(4, urekOrbR()) * 1.5, H = r3Hands(), hy = H ? r3P.fy + min(H[0][1], H[1][1]) : P.y - 40, oy = hy - r * 1.15 - 16, k = clamp((t - UK_IN * .5) / .4, 0, 1); if (t > UK_UP) oy = lerp(oy, P.y, (t - UK_UP) / (UK_DN - UK_UP)); ult.oy3 = oy;
     r3Flat(txRunes('au'), P.x, P.y + pLift() * 0 + 6, 70 * U.R * k, rt, .9 * k); r3Flat(txVortex(U.cB), P.x, P.y + 6, 130 * U.R * k, -rt * 3, .55 * k);
     for (i = 0; i < 2 + ult.tier; i++) { a = rt * 1.6 + i * TAU / (2 + ult.tier); r3Dir(txCone('au'), P.x, oy, a, 0, -VW * .16, VW * .8, VW * .32, .5 * k); } // Leuchtfeuer-Strahlen bis zum Bildrand
     ctx.globalAlpha = k; ctx.drawImage(txBeam('au'), P.x - r * .9, camY - 10, r * 1.8, oy - camY + 10); glowW('au', P.x, oy, r * 3.4, .7 * k); r3Dir(txFire('or', 0), P.x, oy, rt * 2, -r * 1.7, -r * 1.7, r * 3.4, r * 3.4, k); r3Dir(txFire('ye', 1), P.x, oy, -rt * 3, -r * 1.4, -r * 1.4, r * 2.8, r * 2.8, k); r3Dir(txRingFire('au'), P.x, oy, rt * 5, -r * 1.35, -r * 1.35, r * 2.7, r * 2.7, k); glowW('wh', P.x, oy, r * 1.1, k); s = r * 2.6 * (1 + .1 * sin(rt * 30)); r3Dir(txSpike('wh'), P.x, oy, rt * .7, -s, -s, s * 2, s * 2, .6 * k);
@@ -12241,15 +12268,15 @@ function urekUlt3() { // Leuchtturm-Sturz: Sonne über den Fäusten, Lichtfinger
     var R0 = 140 * ST.area * U.R; if (!ult.f3) { ult.f3 = 1; r3Pillar(P.x, P.y, R0 * .75, 'au', .7); r3Pillar(P.x, P.y, (R0 * .3) * .55, 'wh', .45); r3Shock(P.x, P.y, R0 * 1.1, 'or', .8, .08); fx3('ringfire', P.x, P.y, 0, R0 * .45, R0 * 1.4, .7, 'or', .75, { must: 1, vr: 5 }); fx3('runes', P.x, P.y, 0, R0 * .6, R0 * .95, 1.6, 'au', 1, { must: 1, g: 1, vr: 1 }); for (i = 0; i < 14; i++) { a = i / 14 * TAU; r3CrackLine(P.x + cos(a) * 14, P.y + sin(a) * 9, P.x + cos(a + .1) * R0 * 1.2, P.y + sin(a + .1) * R0 * .85, 3.6, '#ffb020', 3); fx3('fire', P.x + cos(a) * R0 * .5, P.y + sin(a) * R0 * .36, a, 20, 54, .6, i % 3 ? 'or' : 'rd', .6, { must: 1, v: i % 3, dl: .02 * i, vy: -24 }); } }
     for (i = 0; i < ult.orbs.length; i++) { var O = ult.orbs[i]; if (O.done) { if (!O.f3) { O.f3 = 1; r3Boom(O.x, O.y, 30 * U.R, 'au', false); r3Shock(O.x, O.y, 52 * U.R, 'au', .34); } continue; } var kk = clamp(1 - (O.t - (t - ult.tb)) / .2, 0, 1); if (kk > 0) { r3Line(O.x + (1 - kk) * 70, O.y - (1 - kk) * 190 - 40, O.x + (1 - kk) * 40, O.y - (1 - kk) * 120, 8, 'au', 1); r3Dir(txSpike('ye'), O.x + (1 - kk) * 40, O.y - (1 - kk) * 120, rt * 5, -13, -13, 26, 26, 1); } }
   }
-  if (F) fireFist3(F, rt); ctx.globalAlpha = 1;
+  if (F) fireFist3(F, rt); if (!ult.boom || F || t - ult.tb > .35) heroTop3(); ctx.globalAlpha = 1;
 }
 function fireFist3(F, rt) {
-  var t = ult.t, q = t - F.t0, ca = cos(F.a), sa = sin(F.a), i, a, H = r3Hands(), W0 = F.W;
-  if (!F.fired) { var ig = easeOut(min(1, q / FF_WIND)), fx = H ? P.x + H[0][0] : P.x, fy = H ? r3P.fy + H[0][1] : P.y - 6, z = (18 + 34 * ig) * (.92 + .08 * sin(rt * 31)); r3Flat(txVortex('or'), P.x, P.y + 5, 60 + 40 * ig, rt * 7, .8 * ig); r3Flat(txRunes('or'), P.x, P.y + 5, 52, -rt * 1.4, .8 * ig); r3Dir(txFire('or', 0), fx, fy, rt * 3, -z, -z, z * 2, z * 2, ig); r3Dir(txFire('ye', 2), fx, fy, -rt * 4, -z * .6, -z * .6, z * 1.2, z * 1.2, ig); r3Dir(txSpike('wh'), fx, fy, rt * 2, -z, -z, z * 2, z * 2, .8 * ig * ig); drawFlameTongues(fx, fy, -PI / 2, 14 + 24 * ig, ig, rt, 9, 8); r3Line(P.x + ca * 16, P.y + sa * 16, P.x + ca * F.L, P.y + sa * F.L, 7 * ig, 'or', .35 * ig); return; } // Zielbahn
+  var t = ult.t, q = t - F.t0, ca = cos(F.a), sa = sin(F.a), i, a, W0 = F.W;
+  if (!F.fired) { var ig = easeOut(min(1, q / FF_WIND)), z = 46 + 74 * ig; r3Flat(txVortex('or'), P.x, P.y + 5, 60 + 50 * ig, rt * 7, .8 * ig); r3Flat(txRunes('or'), P.x, P.y + 5, 58, -rt * 1.4, .8 * ig); r3Flat(txRingFire('or'), P.x, P.y + 5, 40 + 26 * ig, rt * 5, .9 * ig); auraFlame3(P.x, P.y + 8, .7 + .7 * ig, ig); phoenix3(P.x, P.y - 14 - 34 * ig, -PI / 2 + .04 * sin(rt * 3), z, .95 * ig); r3Line(P.x + ca * 16, P.y + sa * 16, P.x + ca * F.L, P.y + sa * F.L, 7 * ig, 'or', .35 * ig); return; } // der Phönix steigt hinter Urek auf, dünne Linie = Flugbahn
   var hx = F.hx, hy = F.hy, dist = sqrt((hx - F.sx) * (hx - F.sx) + (hy - F.sy) * (hy - F.sy)), fade = F.boom ? max(0, 1 - (t - F.tb) / .7) : 1; if (!F.f3) { F.f3 = 1; F.fd = 0; r3Shock(F.sx, F.sy, 120, 'or', .4); fx3('spray', F.sx, F.sy, F.a + PI, 30, 90, .35, 'or', 1, { must: 1 }); fx3('spike', F.sx, F.sy, F.a, 30, 90, .2, 'wh', .5, { must: 1 }); }
   while (F.fd < dist) { F.fd += W0 * .55; var bx = F.sx + ca * F.fd, by = F.sy + sa * F.fd; fx3('fire', bx + rr(-1, 1) * W0 * .3, by + rr(-1, 1) * W0 * .3, rnd() * TAU, W0 * .6, W0 * 1.25, rr(.4, .65), rnd() < .6 ? 'or' : 'rd', 1, { must: 1, v: floor(rnd() * 3), vy: -26 }); fx3('smoke', bx, by - 6, rnd() * TAU, W0 * .5, W0 * 1.2, .9, 'wh', .5, { n: 1, v: floor(rnd() * 3), vy: -30, dl: .16 }); r3CrackLine(bx - ca * W0 * .5, by - sa * W0 * .5 + 5, bx + ca * W0 * .5, by + sa * W0 * .5 + 5, 4, '#ff6a10', 2.6); if (rnd() < .7) debris3Add(bx, by, 3, 200, '#ff7a20'); }
   if (fade > 0 && dist > 20) r3Dir(txCone('or'), F.sx, F.sy, F.a, 0, -W0 * 1.1, dist, W0 * 2.2, .55 * fade);
-  if (!F.boom) { var L = W0 * 4.6, im = fistStill(true); glowW('or', hx, hy, W0 * 2.2, .3); r3Dir(txMoon('or'), hx, hy, F.a, -W0 * 1.7, -W0 * 1.5, W0 * 3, W0 * 3, .7); ctx.save(); ctx.translate(hx - ca * W0 * .4, hy - sa * W0 * .4); ctx.rotate(F.a - PI / 2); for (i = 0; i < 7; i++) { var fl = W0 * (3.4 + 1.1 * sin(rt * 23 + i * 2.2)) * (1 - abs(i - 3) * .14); ctx.globalAlpha = .55; ctx.drawImage(txGeyser(i % 3), (i - 3) * W0 * .3 - W0 * .75, -fl, W0 * 1.5, fl); } ctx.restore(); if (im) { ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = true; r3Dir(im, hx, hy - 4, F.a, -L * .7, -L * .333, L, L * .667, 1); ctx.globalCompositeOperation = 'lighter'; r3Dir(im, hx, hy - 4, F.a, -L * .7, -L * .333, L, L * .667, .2 + .12 * sin(rt * 40)); } r3Dir(txSpike('ye'), hx + ca * W0 * .7, hy + sa * W0 * .7, F.a, -W0, -W0, W0 * 2, W0 * 2, .8); }
+  if (!F.boom) { glowW('or', hx, hy, W0 * 2.4, .4); r3Dir(txCone('ye'), hx, hy, F.a + PI, -W0 * .3, -W0 * 1.5, W0 * 4.4, W0 * 3, .5); r3Dir(txMoon('or'), hx, hy, F.a, -W0 * 1.5, -W0 * 1.7, W0 * 3.2, W0 * 3.4, .6); phoenix3(hx, hy - 6, F.a, W0 * 3.1, 1); phoenix3(hx - ca * W0 * .5, hy - 6 - sa * W0 * .5, F.a, W0 * 3.4, .35); }
   else if (!F.f4) { F.f4 = 1; var E = F.E; r3Pillar(hx, hy, E * .8, 'or', .8); r3Pillar(hx, hy, (E * .35) * .55, 'wh', .45); r3Shock(hx, hy, E * 1.2, 'rd', .85, .08); fx3('ringfire', hx, hy, 0, E * .45, E * 1.4, .7, 'or', .75, { must: 1, vr: 6 }); for (i = 0; i < 16; i++) { a = i * 2.4; var d = E * .6 * sqrt(i / 16); fx3('fire', hx + cos(a) * d, hy + sin(a) * d * .7, a, E * .16, E * rr(.38, .55), rr(.5, .9), i % 3 ? 'or' : 'rd', .7, { must: 1, v: i % 3, dl: i * .014, vy: -34 }); if (i < 9) fx3('smoke', hx + cos(a) * d, hy + sin(a) * d * .7 - 10, a, E * .2, E * .5, 1.5, 'wh', .7, { n: 1, v: i % 3, vy: -34, dl: .15 }); } fx3('scorch', hx, hy, 0, E * .8, E * .85, 6, 'wh', 1, { g: 1, n: 1, flat: .75, must: 1 }); debris3Add(hx, hy, 46, 360, '#ff7a20'); }
 }
 
@@ -12313,12 +12340,15 @@ function ez3(S, light) { // Eiszeit / Glut & Frost
     for (i = 0; i < s.w.length; i++) { var w = s.w[i]; if (w.t < 0) continue; var f = ezFade(w), ice = w.k === 'ice'; var lg = ctx.createLinearGradient(w.x0, w.y0, w.x0 + cos(w.a) * max(20, w.front), w.y0 + sin(w.a) * max(20, w.front)), cg = ice ? '120,200,245,' : '40,8,0,'; lg.addColorStop(0, 'rgba(' + cg + '0)'); lg.addColorStop(.3, 'rgba(' + cg + (ice ? '.3)' : '.7)')); lg.addColorStop(1, 'rgba(' + cg + (ice ? '.45)' : '.8)')); ctx.globalAlpha = f; ctx.fillStyle = lg; ezCorr(w, w.front, 1); ctx.fill(); }
     var nf = 0; for (i = 0; i < en.length && nf < 60; i++) { var e = en[i]; if (e.dead || !(e.ice > G.t)) continue; nf++; var fa = min(1, (e.ice - G.t) / .3), hh = e.r * 3.6 + 8, ww = hh * .5; ctx.globalAlpha = .62 * fa; ctx.drawImage(txCrystal((e.id | 0) % 3, 'ic'), e.x - ww / 2, e.y + e.r * .8 - hh, ww, hh); }
     ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false; return; }
-  if (s.cast && !s.cast.f3) { s.cast.f3 = 1; r3Focus(s.cast.enh ? .65 : .5, s.cast.enh ? 1.6 : .8); r3Call('', s.cast.enh ? TX('GLUT & FROST') : TX('EISZEIT'), 'ic'); r3Shock(P.x, P.y, 70, 'ic', .4); fx3('spike', P.x, P.y - 6, s.cast.a, 20, 60, .2, 'wh', .5, { must: 1 }); }
+  if (s.cast && !s.cast.f3) { s.cast.f3 = 1; r3Focus(s.cast.enh ? .7 : .5, s.cast.enh ? 1.8 : .8); r3Call('', s.cast.enh ? TX('GLUT & FROST') : TX('EISZEIT'), 'ic'); r3Shock(P.x, P.y, 70, 'ic', .4); fx3('spike', P.x, P.y - 6, s.cast.a, 20, 60, .2, 'wh', .5, { must: 1 }); }
+  gf3(s);
   for (i = 0; i < s.w.length; i++) {
-    w = s.w[i]; if (w.t < 0) { if (w.t > -.25) { var z0 = 30 + 40 * (1 + w.t / .25); r3Flat(txVortex('or'), P.x, P.y + 4, z0, t * 9, 1 + w.t / .25); } continue; } ice = w.k === 'ice'; f = ezFade(w); var ca = cos(w.a), sa = sin(w.a), fr = w.front, cA = ice ? 'ic' : 'or';
+    w = s.w[i]; if (w.t < 0) { if (w.t > -.25) { var z0 = 30 + 40 * (1 + w.t / .25); r3Flat(txVortex('or'), P.x, P.y + 4, z0, t * 9, 1 + w.t / .25); } continue; } ice = w.k === 'ice'; f = ezFade(w); var ca = cos(w.a), sa = sin(w.a), fr = w.front, cA = ice ? 'ic' : 'or', hs, k;
     r3Dir(txCone(cA), w.x0, w.y0, w.a, 0, -w.hw * 1.5, max(10, fr), w.hw * 3, .5 * f);
     if (w.t < w.d + .12) { var ff = w.t < w.d ? 1 : 1 - (w.t - w.d) / .12, fx = w.x0 + ca * fr, fy = w.y0 + sa * fr, h2 = w.hw * 1.5; r3Dir(txMoon(ice ? 'ic' : 'or'), fx, fy, w.a, -h2 * 1.6, -h2, h2 * 2, h2 * 2, ff); r3Dir(txMoon(ice ? 'eb' : 'rd'), fx, fy, w.a, -h2 * 2, -h2 * .85, h2 * 1.9, h2 * 1.7, .7 * ff); r3Dir(txSpray(ice ? 'wh' : 'ye'), fx, fy, w.a, -h2 * .5, -h2, h2 * 1.6, h2 * 2, .6 * ff); if (rnd() < .6) fx3('smoke', fx - sa * rr(-1, 1) * w.hw, fy + ca * rr(-1, 1) * w.hw, rnd() * TAU, 12, 34, .6, 'wh', .6, { n: 1, v: floor(rnd() * 3), vx: ca * 60, vy: sa * 60 }); }
-    w.f3 = w.f3 || 0; while (w.f3 < w.sh.length) { var hs = w.sh[w.f3++]; ice3(hs.x, hs.y, hs.h * (w.enh ? 1.75 : 1.5), w.life - w.t + .1, 0, !ice); if (!ice && w.f3 % 3 === 0) fx3('fire', hs.x, hs.y - 6, rnd() * TAU, 12, 30, .4, 'or', .9, { v: w.f3 % 3, vy: -20 }); }
+    w.f3 = w.f3 || 0; while (w.f3 < w.sh.length) { var hs = w.sh[w.f3++]; ice3(hs.x, hs.y, hs.h * 2.3, max(.12, EZ_POP - w.t + w.f3 * .006), 0); if (w.f3 % 2) r3CrackLine(hs.x - ca * 11, hs.y - sa * 11 + 2, hs.x + ca * 11, hs.y + sa * 11 + 2, 3, '#ff6a10', 1.5); }
+    if (!w.pop) for (j = 0; j < w.sh.length; j += 2) { hs = w.sh[j]; k = min(1, (w.t - hs.t) / EZ_POP); glowW('or', hs.x, hs.y - 3, 9 + 17 * k, .9 * k); glowW('ye', hs.x, hs.y - 4, 3 + 9 * k * k, .95 * k); } // Glut frisst sich in die Kristalle
+    else if (w.t < EZ_POP + .3) { k = 1 - (w.t - EZ_POP) / .3; r3Dir(txCone('or'), w.x0, w.y0, w.a, 0, -w.hw * 1.7, w.L, w.hw * 3.4, .7 * k); }
     var n = round((ice ? 16 : 10) * (QG < .6 ? .5 : 1)); for (j = 0; j < n && fr > 10; j++) { var sd = (j * 37 + w.t * (ice ? 380 : 260)) % fr, so = ((j * 53) % 100 / 50 - 1) * w.hw * 1.1, x = w.x0 + ca * sd - sa * so, y = w.y0 + sa * sd + ca * so; r3Line(x, y, x + ca * 16, y + sa * 16, 1.3, ice ? 'wh' : 'ye', .7 * f); }
   }
   ctx.globalAlpha = 1;
@@ -12330,7 +12360,7 @@ function r3PrepX(t) {
   if (H.g !== G) { H.g = G; H.x = null; H.yaw = P.aim || 0; H.run = 0; H.gh.length = 0; H.us = 1.16; H.ac = 0; H.el = .9; }
   var dx = H.x == null ? 0 : P.x - H.x, dy = H.x == null ? 0 : P.y - H.y, md = sqrt(dx * dx + dy * dy); H.x = P.x; H.y = P.y;
   var fast = md > 5 || P.skI > 0 && md > 2.5, spd = dt > 0 ? md / dt : 0, alt = !!(G.wep.darm || G.wep.hass);
-  H.run = lerp(H.run, (P.mv || spd > 20) && !ult ? 1 : 0, min(1, dt * 14)); H.dash = lerp(H.dash, fast && !ult ? 1 : 0, min(1, dt * (fast ? 40 : 9)));
+  H.run = lerp(H.run, (P.mv || spd > 20) && !ult ? 1 : 0, min(1, dt * 14)); H.dash = lerp(H.dash, fast && !ult ? 1 : 0, min(1, dt * (fast ? 40 : ky ? 9 : 6)));
   H.q += min(md, 4) / 31; H.sw = lerp(H.sw, clamp(wrapA(H.yaw - (H.y0 || H.yaw)) * -6, -1, 1), min(1, dt * 6)); H.y0 = H.yaw;
   var s = { q: H.q, t: t, run: H.run, dash: H.dash, sw: H.sw }, want = md > .2 && (P.mv || spd > 20) ? atan2(dy, dx) : P.aim, fy = 13, usc = ult ? 1.62 : 1.16, snap = null;
   if (fin && !fin.killed) want = P.fl ? 2.2 : .9;
@@ -12338,13 +12368,15 @@ function r3PrepX(t) {
     var pu = fpunch.length ? fpunch[fpunch.length - 1] : null, S = skOf('brecher'), sb = S && S.st, F = ult && ult.urek && ult.ff, ph; 
     if (pu && !ult) { f = pu.t / pu.d; ph = f < .1 ? f / .1 : f < .5 ? 1 : max(0, 1 - (f - .5) / .5); want = pu.a; fy = 45; s.pn = ph; s.side = pu.side; s.big = pu.big; s.act = 1; } else if (!ult && H.la != null && realT - H.lt < .3) { want = H.la; fy = 20; }
     if (pu && !ult) { H.la = pu.a; H.lt = realT; }
-    if (sb && sb.ph) { s.pn = 0; s.act = 1; if (sb.ph === 1) { s.up = min(1, sb.k / .1); } else { s.sl = sb.ph === 2 ? 1 : max(0, 1 - sb.k / .5); } if (sb.ph < 3) { want = atan2(sb.y - P.y, sb.x - P.x || .01); fy = 40; } }
-    var GP = skOf('gepaeck'), gs = GP && GP.st; // Handgepäck: gestreckter Arm zeigt auf den Gepackten, Wurf, Kopfnuss
-    if (gs && gs.ph && !ult) { if (gs.ph === 1) { s.pn = 1; s.big = true; s.side = 1; s.act = 1; snap = want = atan2(gs.y - P.y, gs.x - P.x); } else if (gs.ph === 2 && gs.t < .3) { s.pn = 1 - gs.t / .3; s.big = true; s.side = 1; s.act = 1; want = gs.a; fy = 60; } else if (gs.ph === 4) { want = gs.a; fy = 60; s.act = 1; s.pn = 0; f = gs.t / .13; s.up = f < 1 ? .5 * f : 0; s.sl = f < 1 ? 0 : max(0, 1 - (gs.t - .13) / .27); } }
+    if (sb && sb.tt && sb.ph && !ult) { s.pn = 0; want = sb.a; fy = 60; if (sb.ph === 1) { f = sb.k / TT_W; s.ca = f < .78 ? -min(1, f / .3) : lerp(-1, 1, (f - .78) / .22); } else s.ca = max(0, 1 - max(0, sb.k - .4) / .4); usc = 1.32; } // Titanenbruch: beide Handflächen sammeln, dann stoßen
+    else if (sb && sb.ph && !sb.tt) { s.pn = 0; s.act = 1; if (sb.ph === 1) { s.up = min(1, sb.k / .1); } else { s.sl = sb.ph === 2 ? 1 : max(0, 1 - sb.k / .5); } if (sb.ph < 3) { want = atan2(sb.y - P.y, sb.x - P.x || .01); fy = 40; } }
+    var AU = skOf('aura'), as = AU && AU.st, aw = as && as.ph && !ult ? as.ph === 1 ? 1 : as.ph === 2 ? -1 : as.t < .3 ? 1 : 0 : 0; H.au = lerp(H.au || 0, aw, min(1, dt * (aw ? 16 : 7))); // Königsaura: Brust raus, Arme gespreizt; vor der Entladung zieht Urek alles an sich
+    if (abs(H.au) > .02 && !s.pn && !s.ca && !s.sl) { if (H.au > 0) s.au = H.au; else { s.au = 0; s.sl = -.3 * H.au; } } if (as && as.ph && as.ph < 3 && !ult) usc = 1.3;
     if (G.nova && !G.nova.slam) { s.up = 1; s.pn = 0; }
     if (ult && ult.urek) { s.pn = 0; s.act = 1; s.up = 0; s.sl = 0; f = ult.t; want = 1.1; usc = 1.5;
       if (!ult.boom) { if (f < UK_UP) s.up = min(1, f / (UK_IN * .7)); else { var q = (f - UK_UP) / (UK_DN - UK_UP); s.up = 1 - q; s.sl = q; } } else s.sl = max(0, 1 - max(0, f - UK_DN - .3) / .3);
-      if (F) { want = F.a; fy = 30; s.big = true; s.side = 1; s.sl = 0; if (!F.fired) { q = min(1, (f - F.t0) / .3); s.pn = -.5 * q; usc = 1.5 + .25 * q; } else { s.pn = F.boom ? max(0, 1 - max(0, f - F.tb - .5) / .4) : 1; usc = 1.75; } } }
+      if (F) { want = F.a; fy = 30; s.big = true; s.side = 1; s.sl = 0; if (!F.fired) { q = (f - F.t0) / FF_WIND; s.au = q < .72 ? min(1, q / .25) : max(0, 1 - (q - .72) / .14); s.ca = q > .72 ? -min(1, (q - .72) / .2) : 0; usc = 1.5 + .25 * min(1, q * 2); } else { s.ca = F.boom ? max(0, 1 - max(0, f - F.tb - .5) / .4) : 1; usc = 1.75; } } }
+    if (fast && !ult) { s.pn = s.ca = s.au = s.sl = s.up = 0; } if (H.dash > .25 && md > .6 && !ult) { want = atan2(dy, dx); fy = 90; } // Dash: waagerechter Flug in Dashrichtung
     if (fin && !fin.killed) s.up = clamp(fin.t * 1.4, 0, 1);
   } else {
     var cur = null, S2 = skOf('eiszeit'), sc = S2 && S2.st, tac = 0, tel = .9, ba = 0, tw = 0, kp = kyPose(); for (i = hsw.length - 1; i >= 0; i--) if (hsw[i].k !== 'imp') { cur = hsw[i]; break; }
@@ -12352,7 +12384,8 @@ function r3PrepX(t) {
       if (cur.k === 'smash' || cur.k === 'quake' || cur.k === 'gsmash') { var g3 = cur.k === 'gsmash', t0 = cur.k === 'quake' ? .2 : g3 ? .3 : .12, t1 = cur.k === 'quake' ? .32 : g3 ? .42 : .22, hi = g3 || cur.k === 'quake' ? 2.3 : 2; if (f < t0) { tac = min(1, f / t0 * 2.5); tel = lerp(1, hi, easeOut(f / t0)); } else if (f < t1) { tac = 1; tel = lerp(hi, -.42, easeIn((f - t0) / (t1 - t0))); } else if (f < .78) { tac = 1; tel = -.42; } else { tac = 1 - (f - .78) / .22; tel = lerp(-.42, .9, (f - .78) / .22); } }
       else if (cur.k === 'sweep') { var an = kySweep(cur); snap = cur.a + an * .5; ba = an * .5; tel = .02; tw = cur.dir || 1; tac = f < .7 ? 1 : 1 - (f - .7) / .3; }
       else if (cur.k === 'spin') { snap = cur.a + easeOut(min(1, f / .85)) * TAU * 2 - .5; ba = .5; tel = 0; tw = 1; tac = f < .85 ? 1 : 1 - (f - .85) / .15; } }
-    if (sc && sc.cast && !ult) { f = sc.cast.t / .5; want = sc.cast.a; fy = 60; tac = f < .7 ? 1 : 1 - (f - .7) / .3; tel = f < .12 ? lerp(2, -.42, f / .12) : -.42; ba = 0; }
+    if (sc && sc.cast && sc.cast.enh && !ult) { f = sc.cast.t; want = sc.cast.a; fy = 60; ba = 0; tac = f < .8 ? 1 : max(0, 1 - (f - .8) / .15); tel = f < 0 ? lerp(1, 2.2, easeOut(1 + f / GF_W)) : f < .06 ? lerp(2.2, -.42, f / .06) : f < .24 ? -.42 : f < .42 ? lerp(-.42, 2.3, easeOut((f - .24) / .18)) : f < .5 ? lerp(2.3, -.42, easeIn((f - .42) / .08)) : -.42; usc = 1.32; }
+    else if (sc && sc.cast && !ult) { f = sc.cast.t / .5; want = sc.cast.a; fy = 60; tac = f < .7 ? 1 : 1 - (f - .7) / .3; tel = f < .12 ? lerp(2, -.42, f / .12) : -.42; ba = 0; }
     var EWS = skOf('eiswall'), ws = EWS && EWS.st; if (ws && ws.ph === 1 && ws.t < .45 && !ult) { f = ws.t / .45; want = ws.a; fy = 60; tac = f < .7 ? 1 : 1 - (f - .7) / .3; tel = f < .15 ? lerp(2, -.42, f / .15) : -.42; ba = 0; }
     if (P.skI > 0 && P.skLift > 0) { tac = 1; tel = 2.1; }
     s.act = tac; s.el = tel; s.ba = ba; s.tw = tw; s.away = alt || !!(ult && ult.kyra && ult.away);
@@ -12370,11 +12403,12 @@ function r3PrepX(t) {
   var mv0 = H.run > .05 && (P.mv || spd > 20), lw = mv0 && md > .15 ? wrapA(atan2(dy, dx) - H.yaw) : 0, bw = H.bk ? abs(lw) > 1.45 : abs(lw) > 1.85;
   if (snap != null) { lw = 0; bw = false; } H.bk = bw; if (bw) { lw = wrapA(lw + PI); H.q -= min(md, 4) / 31 * 2; }
   H.ly = lerp(H.ly || 0, clamp(lw, -1.45, 1.45), min(1, dt * 16)); s.ly = H.ly; s.q = H.q;
+  if (!ky) { var f1 = mv0 && md > .15 ? wrapA(atan2(dy, dx) - H.yaw) : null; H.vx = lerp(H.vx == null ? 1 : H.vx, f1 == null ? H.vx || 0 : cos(f1), min(1, dt * 11)); H.vz = lerp(H.vz || 0, f1 == null ? 0 : sin(f1), min(1, dt * 11)); s.vx = H.vx; s.vz = H.vz; } // Urek schwebt: Flugrichtung relativ zum Körper
   H.us = lerp(H.us || 1.16, usc, min(1, dt * 12));
   var E = r3H || {}, b = ky ? L.kyraBones(m, s) : L.urekBones(m, s), k = pScale() * H.us; E.m = m; E.b = b; E.yaw = H.yaw; E.px = S1px(k); E.sc3 = k; E.lift = 0; E.fc = [1, 1, 1]; E.flash = P.inv > 0 && P.inv < 1.5 && !ult && !(P.skI > 0) && floor(realT * 14) % 2 ? .35 : 0;
   var c = COL[lvViolet() ? 'vi' : kitOf().aura[0]], c2 = COL[lvViolet() ? 'vi' : ky ? 'mg' : 'or']; E.ra = [c[0] / 255, c[1] / 255, c[2] / 255]; E.rb = [c2[0] / 255, c2[1] / 255, c2[2] / 255];
   r3H = E; r3L.push(E);
-  var ms = (m.sc || 1) * k; H.head = r3Pt(b.head, [2.1, 2.2, .9], H.yaw, ms); H.crown = r3Pt(b.head, [0, 7.4, 0], H.yaw, ms); H.face = sin(H.yaw) > -.55; H.fy = P.y + 7 - pLift(); H.hR = r3Pt(b.haR, [1, 0, 0], H.yaw, ms); H.hL = r3Pt(b.haL, [1, 0, 0], H.yaw, ms); H.foot = r3Pt(b.ftR, [0, 0, 0], H.yaw, ms); H.hand = H.hR; H.tip = b.ham ? r3Pt(b.ham, [19, 0, 0], H.yaw, ms) : null;
+  var ms = (m.sc || 1) * k; H.head = r3Pt(b.head, [2.1, 2.2, .9], H.yaw, ms); H.crown = r3Pt(b.head, [0, 7.4, 0], H.yaw, ms); H.face = sin(H.yaw) > -.55; H.fy = P.y + 7 - pLift(); H.hR = r3Pt(b.haR, [1, 0, 0], H.yaw, ms); H.hL = r3Pt(b.haL, [1, 0, 0], H.yaw, ms); H.foot = r3Pt(b.ftR, [0, 0, 0], H.yaw, ms); if (!ky) { H.fl = [r3Pt(b.ftR, [-.6, -1.2, 0], H.yaw, ms), r3Pt(b.ftL, [-.6, -1.2, 0], H.yaw, ms)]; H.mdx = lerp(H.mdx || 0, dt > 0 && md < 20 ? dx / dt : 0, min(1, dt * 9)); H.mdy = lerp(H.mdy || 0, dt > 0 && md < 20 ? dy / dt : 0, min(1, dt * 9)); } H.hand = H.hR; H.tip = b.ham ? r3Pt(b.ham, [19, 0, 0], H.yaw, ms) : null;
   if (H.dash > .5 && dt > 0 && md > 1.5) { H.gh.unshift({ x: P.x, y: H.fy, t: 0 }); if (H.gh.length > 5) H.gh.length = 5; }
   for (i = H.gh.length - 1; i >= 0; i--) { H.gh[i].t += dt; if (H.gh[i].t > .22) H.gh.splice(i, 1); }
 }
@@ -12389,19 +12423,19 @@ function r3HeroRim(id) { return SKRIM[id.split('_')[1]] || (/^urek/.test(id) ? [
 function r3HamIn(id, m) { if (!m.hs) { m.hs = 1; m.geo.ham = W.L3.model(id === 'kyra_glut' ? 'blade_ham_glut' : 'blade_ham').geo.ham; m.buf = null; } } // Hammer fürs Menü/Porträt einsetzen
 function r3PoseX(id, m, pose, t) {
   var L = W.L3, s; if (/^kyra/.test(id)) { s = pose === 'cut' ? { q: .2, t: .7, run: 0, dash: 0, act: 1, ba: .9, el: 1.2, tw: 0, sw: .5 } : { q: .1, t: t || .4, run: 0, dash: 0, act: 0, sw: .2 }; return L.kyraBones(m, s); }
-  s = pose === 'cut' ? { q: .2, t: .7, run: 0, dash: 0, pn: .75, side: -1, pa: .1, big: true, act: 1 } : { q: .1, t: t || .4, run: 0, dash: 0 }; return L.urekBones(m, s);
+  s = pose === 'cut' ? { q: .2, t: .7, run: 0, dash: 0, au: .9 } : { q: .1, t: t || .4, run: 0, dash: 0 }; return L.urekBones(m, s);
 }
 function r3PorX(id, m, w, h, pose) { var R = r3HeroRim(id); try { if (/^kyra/.test(id)) r3HamIn(id, m); var b = r3PoseX(id, m, pose); return W.L3.shot(id, w, h, pose === 'cut' ? { b: b, yaw: .75, el: .2, bw: 27, bh: 27 * h / w, fy: 1.2, out: .13, noShadow: true, ra: R[0], rb: R[1] } : { b: b, yaw: pose === 'back' ? -2.2 : 1.15, el: .38, bw: 25, bh: 25 * h / w, fy: .93, out: .17, noShadow: true, ra: R[0], rb: R[1] }); } catch (e) { return null; } }
 function r3MenuX(cx, cy) { // Menü: gewählter Charakter mit eigener Vorführung
   var L = W.L3, id = skMdl(save.char, selSkin(save.char)), m = L.defs[id] && L.model(id); if (!m) return false; var ky = save.char === 'kyra', M = R3MH; if (M.m !== m) { M.m = m; if (ky) { m.hs = 0; r3HamIn(id, m); } m.buf = null; }
   var t = realT, k = VH / 46, cyc = t % 9, x = cx + VW * .73, y = cy + VH * .82, i, s, q, f, R = r3HeroRim(id), c1 = ky ? 'ic' : 'au', c2 = ky ? 'mg' : 'vi';
   if (ky) { q = cyc - 6.2; s = { q: 0, t: t * .7, run: 0, dash: 0, sw: .3 + .2 * sin(t * .8), act: q > 0 && q < 1.4 ? min(1, q * 6, (1.4 - q) * 4) : 0, el: q > 0 ? (q < .3 ? lerp(.9, 2, q / .3) : q < .42 ? lerp(2, -.4, (q - .3) / .12) : -.4) : .9 }; M.b = L.kyraBones(m, s); }
-  else { q = (cyc - 6.2) / .26; var n = floor(q), u = q - n, on = q > 0 && n < 6; s = { q: 0, t: t * .7, run: 0, dash: 0, act: on ? 1 : 0, pn: on ? (u < .3 ? u / .3 : 1 - (u - .3) / .7) : 0, side: n % 2 ? 1 : -1, pa: 0, big: n === 5 }; M.b = L.urekBones(m, s); }
+  else { q = cyc - 5.6; var on = q > 0 && q < 3, u = on ? min(1, q / .4, (3 - q) / .4) : 0, cq = q > 1.5 ? min(1, (q - 1.5) / .12) : q > 1.1 ? -min(1, (q - 1.1) / .2) : 0, cf = q > 2.3 ? max(0, 1 - (q - 2.3) / .5) : 1; s = { q: 0, t: t * .7, run: 0, dash: 0, au: q < 1.1 ? u : 0, ca: on ? cq * cf : 0, pa: 0 }; M.b = L.urekBones(m, s); }
   M.yaw = 1.05 + .06 * sin(t * .5); M.px = S * k; M.bw = m.bw; M.bh = m.bh; M.ra = R[0]; M.rb = R[1]; M.noShadow = false; M.out = .17;
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .5; ctx.drawImage(glowSpr(c2), x - VH * .62, y - VH * .85, VH * 1.24, VH * 1.1); ctx.globalAlpha = .4; ctx.drawImage(glowSpr(c1), x - VH * .45, y - VH * .2, VH * .9, VH * .42);
   ctx.globalAlpha = .55; ctx.lineWidth = 1.2; for (i = 0; i < 3; i++) { ctx.strokeStyle = cstr(i & 1 ? c2 : c1, 1); ctx.beginPath(); ctx.ellipse(x, y, VH * (.2 + i * .07), VH * (.13 + i * .046), 0, t * (.3 + i * .15) * (i & 1 ? -1 : 1), t * (.3 + i * .15) * (i & 1 ? -1 : 1) + 4.6); ctx.stroke(); }
   if (ky && cyc > 6.62 && cyc < 7.2) { f = (cyc - 6.62) / .58; r3Flat(txShock('ic'), x + VH * .2, y + VH * .02, VH * .5 * easeOut(f), 0, 1 - f); r3Dir(txSpike('wh'), x + VH * .2, y - VH * .03, .3, -VH * .3, -VH * .3, VH * .6, VH * .6, max(0, 1 - f * 3)); }
-  if (!ky && on) { f = u; r3Dir(txCone('au'), x + VH * .05, y - VH * .33, 1.0, 0, -VH * .22 * (.6 + f), VH * .55 * (.5 + f), VH * .44 * (.6 + f), .8 * (1 - f)); }
+  if (!ky && on) { r3Flat(txRunes('au'), x, y, VH * .34, t, .7 * u); auraFlame3(x, y + VH * .02, VH / 78 * .92, .75 * u * (q < 1.5 ? 1 : .5)); if (q > 1.5 && q < 2.1) { f = (q - 1.5) / .6; r3Flat(txShock('au'), x + VH * .1, y, VH * .7 * easeOut(f), 0, 1 - f); r3Dir(txMoon('au'), x + VH * .06, y - VH * .3, .5, VH * .3 * f, -VH * .3 * (.5 + f * .5), VH * .5, VH * .6 * (.5 + f * .5), 1 - f); r3Dir(txCone('vi'), x + VH * .02, y - VH * .3, .5, 0, -VH * .3, VH * .8 * (.5 + f * .5), VH * .6, .7 * (1 - f)); } }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; L.live([M]); L.put(ctx, M, x, y, k); return true;
 }
 /* ---- Böden der drei Bars (Runde 17): Tanzdielen, Neon-Tanzfläche, Casinoteppich ---- */

@@ -30,8 +30,35 @@
     return { p: p, y: R.hipY + R.chY - low + bob, r: r, sn: -c, cs: c, br: br, dash: dash, c: c };
   }
 
+  /* Menschliches Gesicht (Urek, Kyra): Schädel, Kiefer, Augen mit Iris, schmale Brauen, gerade Nase, Lippen. o.f = weiblich (weicher, schmaler) */
+  function human(h, o) {
+    var i, sk = o.skin, dk = o.dark, f = o.f, L = { e: .22 }, y = f ? 1.62 : 1.82;
+    h.sph([-.12, 2.25, 0], 2.04, sk, { s: [1.02, 1.06, .92], e: .22 }).cyl([-.35, -2, 0], f ? .82 : 1.12, f ? .86 : 1.16, 2.8, sk);
+    if (f) h.limb([.35, 1.15, 0], [.98, .12, 0], 1.6, .74, sk, L).sph([1.22, .0, 0], .5, sk, { s: [.8, .72, 1], e: .22 });
+    else h.limb([.4, .95, 0], [.92, .22, 0], 1.66, 1.12, sk, L).sph([1.42, -.16, 0], .68, sk, { s: [.75, .72, 1.15], e: .22 });
+    for (i = -1; i < 2; i += 2) {
+      h.sph([-.15, 1.7, i * 1.88], .5, sk, { s: [.75, 1.15, .45], e: .1 }).sph([.92, 1.2, i * .86], f ? .78 : .84, sk, { s: [.85, .72, .9], e: .22 });
+      var ex = f ? -.11 : 0; h.sph([1.66 + ex, y, i * .8], .46, 0xeef0fa, { s: [.45, f ? .66 : .52, f ? .94 : 1.02], e: .35 }).sph([1.83 + ex, y - .02, i * .77], .27, o.eye, em({ s: [.42, f ? 1.06 : .95, .95], e: .75 })).sph([1.93 + ex, y - .02, i * .76], .13, 0x0a0a16, { s: [.4, 1, 1] }).sph([1.95 + ex, y + .12, i * .7], .06, 0xffffff, EM);
+      h.box([1.8 + ex, y + (f ? .31 : .26), i * .84], .15, .055, f ? .46 : .54, 0x1c1016, { r: [i * -.1, 0, i * (f ? -.1 : -.2)], b: .5 }); // Lidstrich
+      h.box([1.78 + ex, y + (f ? .68 : .6), i * .84], .1, f ? .05 : .1, f ? .46 : .56, o.brow, { r: [i * -.14, 0, i * (f ? -.1 : -.26)], b: .5 });
+    }
+    h.limb([f ? 1.62 : 1.72, y + .2, 0], [f ? 1.9 : 2.12, 1.12, 0], f ? .1 : .15, f ? .15 : .24, sk, L); if (!f) h.sph([2.06, 1.04, 0], .27, sk, { s: [.9, .75, 1.2], e: .22 });
+    h.box([f ? 1.62 : 1.72, .5, 0], .1, f ? .09 : .07, f ? .3 : .5, o.lip || dk, { b: .6, e: f ? .3 : 0 });
+  }
+  /* Bloße Hand: Handfläche, vier leicht gekrümmte Finger, Daumen (z = Seite) */
+  function gripHand(z, sk, k) { // geschlossene bloße Hand (hält den Hammer)
+    var n, a = new Geo(); a.sph([0, 0, 0], .74 * k, sk, { s: [.95, 1, .95] }).limb([0, -.2 * k, 0], [.05 * k, -1.0 * k, 0], .68 * k, .66 * k, sk).box([.02 * k, -1.0 * k, 0], .4 * k, .66 * k, .78 * k, sk, { b: .7 });
+    for (n = 0; n < 4; n++) { var q = (n - 1.5) * .4 * k; a.limb([.05 * k, -1.55 * k, q], [.72 * k, -1.72 * k, q], .23 * k, .22 * k, sk).limb([.72 * k, -1.72 * k, q], [.92 * k, -1.08 * k, q], .21 * k, .17 * k, sk); }
+    a.limb([.2 * k, -.6 * k, -z * .66 * k], [.85 * k, -.85 * k, -z * .4 * k], .25 * k, .2 * k, sk); return a;
+  }
+  function bareHand(g, z, sk, k) {
+    var n, a = new Geo(); k = k || 1; a.sph([0, 0, 0], .82 * k, sk, { s: [.95, 1, .95] }).limb([0, -.2 * k, 0], [.08 * k, -1.0 * k, 0], .74 * k, .7 * k, sk).box([.08 * k, -.95 * k, 0], .4 * k, .72 * k, .84 * k, sk, { b: .7 });
+    for (n = 0; n < 4; n++) { var q = (n - 1.5) * .42 * k, l = (n === 0 || n === 3 ? .82 : 1) * k; a.limb([.1 * k, -1.55 * k, q], [.34 * k, (-1.6 - .62 * l) * 1, q * 1.04], .23 * k, .21 * k, sk).limb([.34 * k, -1.6 - .62 * l, q * 1.04], [.92 * k, -1.7 - .86 * l, q * .98], .21 * k, .16 * k, sk); }
+    a.limb([.2 * k, -.55 * k, -z * .72 * k], [.62 * k, -1.2 * k, -z * .98 * k], .27 * k, .23 * k, sk).limb([.62 * k, -1.2 * k, -z * .98 * k], [1.0 * k, -1.72 * k, -z * .78 * k], .22 * k, .17 * k, sk); return a;
+  }
+
   /* ===================================================== UREK ===================================================== */
-  var USK = 0x99603a, USD = 0x6e3e22, OBS = 0x211c3c;
+  var USK = 0x9c6240, USD = 0x74442a;
   /* Offener Mantel-/Westenkörper: rows = [[y, rx, rz], …] zwischen den Winkeln a0…a1 (0 = vorn), außen + innen, dazu Saum */
   function shell(g, a0, a1, rows, n, col, o, edge) {
     var i, j, A, B; function P3(r, a, d) { return [cos(a) * (r[1] - (d || 0)), r[0], sin(a) * (r[2] - (d || 0))]; } function N(r, a, f, sl) { var x = cos(a) / r[1], z = sin(a) / r[2], l = M.sqrt(x * x + z * z); return [f * x / l, f * sl, f * z / l]; }
@@ -43,31 +70,31 @@
   }
   /* Skins (nur Optik): Grundfarben überschreiben, x() baut die Extras */
   function mix(b, o) { var r = {}, k; for (k in b) r[k] = b[k]; for (k in o) r[k] = o[k]; return r; }
-  var UBASE = { eye: 0xffc93c, hair: 0x1a1020, beard: 0x5a3420, au: 0xffc21f, vi: VI, pan: 0x241142, pan2: 0x36196a, pan3: 0x2a124e, ob: OBS, ob2: 0x3a3466, ob3: 0x4a4282, boot: 0x17131f, sole: 0xf2eefc, cap: 0x301660, cap2: 0x2c1458, t1: 0xffd860, t2: 0xa84aff, t3: 0xff962a, tp: 0x3a1a52 };
+  var UBASE = { eye: 0xffc93c, hair: 0x1a1020, beard: 0x5a3420, au: 0xffc21f, vi: VI, pan: 0x241142, pan2: 0x36196a, pan3: 0x2a124e, boot: 0x17131f, sole: 0xf2eefc, cap: 0x301660, cap2: 0x2c1458, t1: 0xffd860, t2: 0xa84aff, t3: 0xff962a, tp: 0x3a1a52 };
   var USKIN = {
     'default': UBASE,
     // Blonde Legende: heller Schopf unter der Kappe, rote Augen, Flanellhemd um die Hüfte, gesprengte Fußfessel
-    legende: mix(UBASE, { eye: 0xff1430, hair: 0xdba632, beard: 0x9a6e34, au: 0xf2c04a, vi: 0xffe27a, pan: 0x14141c, pan2: 0x9a1226, pan3: 0x20202a, ob: 0x1a1a24, ob2: 0x343442, ob3: 0xc8ccdc, boot: 0x101018, cap: 0x14141e, cap2: 0x0e0e16, t1: 0xffe27a, t2: 0xffc83a, t3: 0xfff0b0, tp: 0x2a1c18, x: function (g, C) {
+    legende: mix(UBASE, { eye: 0xff1430, hair: 0xdba632, beard: 0x9a6e34, au: 0xf2c04a, vi: 0xffe27a, pan: 0x14141c, pan2: 0x9a1226, pan3: 0x20202a, boot: 0x101018, cap: 0x14141e, cap2: 0x0e0e16, t1: 0xffe27a, t2: 0xffc83a, t3: 0xfff0b0, tp: 0x2a1c18, x: function (g, C) {
       var i, a, h = g.head, H2 = 0xb07a1c; for (i = 0; i < 7; i++) h.cone([1.5 - abs(i - 3) * .22, 3.5, -1.5 + i * .5], .62, 2.3 + (i % 2) * .8, i % 2 ? C.hair : 0xf2cc62, { r: [(i - 3) * -.2, -.95 - (i % 3) * .16, (i - 3) * .2], n: 6 });
       for (i = 0; i < 9; i++) { a = PI / 2 + .25 + i / 8 * (PI - .5); h.cone([cos(a) * 1.7 - .1, 2.5, sin(a) * 1.85], .66, 2.7 + (i % 2) * .7, i % 3 ? C.hair : H2, { r: [-a, -2.5, 0], n: 6 }); }
       for (i = -1; i < 2; i += 2) h.limb([.7, 2.5, i * 2.1], [.95, .4, i * 2.05], .5, .08, C.hair, { n: 6 }).limb([.1, 2.5, i * 2.2], [0, -.1, i * 2.2], .5, .1, H2, { n: 6 });
       ['bl1', 'bl2'].forEach(function (n) { for (i = 0; i < 4; i++) g[n].box([0, -.9 - i * 1.5, 0], .95, .2, .24, 0x0c0c14, { b: .3 }); g[n].box([-.35, -3, 0], .13, 3, .25, 0x0c0c14, { b: .3 }).box([.4, -3, 0], .13, 3, .25, 0x0c0c14, { b: .3 }); });
       g.pel.sph([-2.4, .9, .4], .95, C.pan2).box([-2.7, .7, .4], .5, .5, .3, 0x0c0c14, { b: .4 });
-      g.shL.tor([0, -4.3, 0], 1.65, .34, 0xd8dcec, { m: 1 }).box([1.6, -4.3, 0], .16, .5, .22, 0xff1430, EM).limb([0, -4.5, -1.6], [-.8, -5.6, -2.3], .2, .16, 0xd8dcec, { m: 1, n: 5 });
-      g.chest.limb([2.55, 6.6, 1.0], [2.35, 4.4, 2.7], .1, .05, 0xd89a78); // Narbe
+      g.shL.tor([0, -4.5, 0], 1.45, .28, 0xd8dcec, { m: 1 }).box([1.4, -4.5, 0], .14, .4, .2, 0xff1430, EM).limb([0, -4.7, -1.4], [-.8, -5.6, -2.3], .2, .16, 0xd8dcec, { m: 1, n: 5 });
+      g.chest.limb([2.1, 6.5, .8], [1.95, 4.5, 2.2], .08, .04, 0xd89a78); // Narbe
     } }),
-    // Block-König: rote Pufferweste, Pelzkragen, Leuchtvisier, dicker Diamant an der Kette, goldene Fäuste
-    block: mix(UBASE, { eye: 0xffffff, au: 0xffcf3a, vi: 0xff2a4a, pan: 0x1a1a26, pan2: 0x2a2a38, pan3: 0x262634, ob: 0xc88a14, ob2: 0xf0b428, ob3: 0xffe08a, boot: 0xb8b8d0, sole: 0xffffff, cap: 0xc4c2d8, cap2: 0x9a0c22, nobl: 1, x: function (g, C) {
-      var c = g.chest, i, a, RE = 0x9a0c22, k; var rows = []; for (i = 0; i < 5; i++) { rows.push([-.9 + i * 1.75, 3.0 + i * .09, 3.7 + i * .16], [-.1 + i * 1.75, 3.62 + i * .1, 4.3 + i * .17]); } rows.push([7.9, 2.6, 3.5]);
+    // Block-König: rote Pufferweste, Pelzkragen, Leuchtvisier, dicker Diamant an der Kette
+    block: mix(UBASE, { eye: 0xffffff, au: 0xffcf3a, vi: 0xff2a4a, pan: 0x1a1a26, pan2: 0x2a2a38, pan3: 0x262634, boot: 0xb8b8d0, sole: 0xffffff, cap: 0xc4c2d8, cap2: 0x9a0c22, nobl: 1, x: function (g, C) {
+      var c = g.chest, i, a, RE = 0x9a0c22, k; var rows = []; for (i = 0; i < 5; i++) { rows.push([-.6 + i * 1.62, 2.45 + i * .1, 2.95 + i * .19], [.14 + i * 1.62, 2.86 + i * .11, 3.36 + i * .2]); } rows.push([7.7, 2.2, 3.0]);
       shell(c, .62, TAU - .62, rows, 16, RE, { m: .35 }, { w: .22, c: 0xffcf3a, o: { m: 1, e: .4 } });
-      for (i = 0; i < 13; i++) { a = 1.25 + i / 12 * (TAU - 2.5); c.sph([cos(a) * 2.35 - .2, 8.35 + (cos(a) < 0 ? .7 : 0), sin(a) * 2.9], 1.0, i % 2 ? 0xc8c6dc : 0xa4a4c4, { n: 7 }); }
-      c.ext([3.35, 3.2, 0], [[-1.2, .75], [-.65, 1.35], [.65, 1.35], [1.2, .75], [0, -1.35]], .5, 0x8ff4ff, em({ r: [PI / 2, 0, 0], e: .95 })).ext([3.2, 3.2, 0], [[-1.6, .85], [-.85, 1.75], [.85, 1.75], [1.6, .85], [0, -1.85]], .4, 0xffcf3a, { m: 1, e: .3, r: [PI / 2, 0, 0] });
-      c.ext([-3.95, 4.2, 0], [[0, 2.3], [1.7, 0], [0, -2.3], [-1.7, 0]], .35, 0xffcf3a, em({ r: [PI / 2, 0, 0], e: .7 })).ext([-4.05, 4.2, 0], [[0, 1.5], [1.1, 0], [0, -1.5], [-1.1, 0]], .4, 0x8ff4ff, em({ r: [PI / 2, 0, 0] }));
-      SD.forEach(function (q) { k = q[0]; for (i = 0; i < 2; i++) g['ua' + k].sph([.1, .1 - i * 1.35, q[1] * .25], 2.25 - i * .12, i ? 0x7a081a : RE, { s: [1, .62, 1], m: .35 }); g['ua' + k].tor([0, -2.2, 0], 1.75, .22, 0xffcf3a, { m: 1, e: .4 }); g['th' + k].box([0, -2.4, q[1] * 2.05], .5, 2.3, .1, 0xffffff, { b: .3 }).box([0, -2.4, q[1] * 2.1], .18, 2.3, .1, RD, EM); g['ft' + k].box([.9, -.5, q[1] * .95], 1.3, .14, .16, RD, EM); });
-      g.head.box([2.1, 2.1, 0], .32, .46, 1.72, 0x10101c, { m: 1, b: .35 }).box([2.38, 2.12, 0], .1, .2, 1.5, CY, EM).box([1.0, 2.2, 1.98], 1.3, .16, .14, 0xffcf3a, { m: 1 }).box([1.0, 2.2, -1.98], 1.3, .16, .14, 0xffcf3a, { m: 1 }).box([2.08, .62, 0], .16, .12, .5, 0xffe27a, { m: 1, e: .5 });
+      for (i = 0; i < 13; i++) { a = 1.25 + i / 12 * (TAU - 2.5); c.sph([cos(a) * 2.0 - .3, 8.1 + (cos(a) < 0 ? .55 : 0), sin(a) * 2.45], .78, i % 2 ? 0xc8c6dc : 0xa4a4c4, { n: 7 }); }
+      c.ext([2.6, 4.3, 0], [[-.86, .54], [-.46, .97], [.46, .97], [.86, .54], [0, -.97]], .5, 0x8ff4ff, em({ r: [PI / 2, 0, 0], e: .95 })).ext([2.45, 4.3, 0], [[-1.15, .62], [-.62, 1.26], [.62, 1.26], [1.15, .62], [0, -1.33]], .4, 0xffcf3a, { m: 1, e: .3, r: [PI / 2, 0, 0] });
+      c.ext([-3.2, 4.2, 0], [[0, 2.3], [1.7, 0], [0, -2.3], [-1.7, 0]], .35, 0xffcf3a, em({ r: [PI / 2, 0, 0], e: .7 })).ext([-3.3, 4.2, 0], [[0, 1.5], [1.1, 0], [0, -1.5], [-1.1, 0]], .4, 0x8ff4ff, em({ r: [PI / 2, 0, 0] }));
+      SD.forEach(function (q) { k = q[0]; for (i = 0; i < 2; i++) g['ua' + k].sph([.0, .15 - i * 1.15, q[1] * .12], 1.78 - i * .12, i ? 0x7a081a : RE, { s: [1, .62, 1], m: .35 }); g['ua' + k].tor([0, -1.95, 0], 1.42, .18, 0xffcf3a, { m: 1, e: .4 }); g['th' + k].box([0, -2.6, q[1] * 1.72], .4, 2.2, .1, 0xffffff, { b: .3 }).box([0, -2.6, q[1] * 1.78], .15, 2.2, .1, RD, EM); g['ft' + k].box([.9, -.5, q[1] * .95], 1.3, .14, .16, RD, EM); });
+      g.head.box([1.85, 1.9, 0], .3, .4, 1.55, 0x10101c, { m: 1, b: .35 }).box([2.12, 1.92, 0], .1, .17, 1.35, CY, EM).box([.8, 1.98, 1.84], 1.2, .14, .12, 0xffcf3a, { m: 1 }).box([.8, 1.98, -1.84], 1.2, .14, .12, 0xffcf3a, { m: 1 });
     } }),
     // Himmelsfürst: weißer Goldmantel, blonde Mähne, Strahlenkranz, Schwingen auf dem Rücken
-    himmel: mix(UBASE, { eye: 0xff2038, hair: 0xb87a1a, beard: 0x9a6e34, au: 0xffd45a, vi: 0xfff2b0, pan: 0x1c1636, pan2: 0xf0ecff, pan3: 0x2a2250, ob: 0xb0acd4, ob2: 0xd89a20, ob3: 0xc8c4e4, boot: 0xaca8ce, sole: 0xffd45a, mane: 1, nobl: 1, x: function (g, C) {
+    himmel: mix(UBASE, { eye: 0xff2038, hair: 0xb87a1a, beard: 0x9a6e34, au: 0xffd45a, vi: 0xfff2b0, pan: 0x1c1636, pan2: 0xf0ecff, pan3: 0x2a2250, boot: 0xaca8ce, sole: 0xffd45a, mane: 1, nobl: 1, x: function (g, C) {
       var c = g.chest, h = g.head, i, j, a, W = 0x948fbe, G2 = 0xf0b42e, HL = 0xdca838, H3 = 0x885610, k;
       h.sph([-.3, 2.8, 0], 2.42, C.hair, { s: [1.02, .95, 1.04] });
       for (i = 0; i < 9; i++) h.cone([.9 - abs(i - 4) * .2, 4.0, -1.7 + i * .42], .62, 2.5 + (i % 2) * .7, i % 2 ? C.hair : HL, { r: [(i - 4) * -.16, -.35 + (i % 3) * .28, (i - 4) * .17], n: 6 });
@@ -75,163 +102,165 @@
       for (i = 0; i < 7; i++) h.cone([-1.6, 4.0, -1.5 + i * .5], .75, 4.2, i % 2 ? HL : C.hair, { r: [(i - 3) * -.2, 1.75, 0], n: 6 });
       for (i = -1; i < 2; i += 2) h.limb([1.3, 3.6, i * 1.7], [1.7, 1.0, i * 2.15], .5, .08, HL, { n: 6 }).limb([.5, 3.2, i * 2.1], [.5, -1.2, i * 2.4], .6, .1, C.hair, { n: 6 });
       h.tor([-2.6, 3.4, 0], 4.1, .2, G2, em({ r: [0, PI / 2, 0], n: 28 })); for (i = 0; i < 12; i++) { a = i / 12 * TAU; h.limb([-2.6, 3.4 + sin(a) * 4.5, cos(a) * 4.5], [-2.6, 3.4 + sin(a) * (i % 3 ? 5.3 : 6.4), cos(a) * (i % 3 ? 5.3 : 6.4)], .24, .05, i % 3 ? G2 : 0xffffff, em({ n: 5 })); }
-      shell(c, .66, TAU - .66, [[-1.4, 3.2, 3.7], [1.6, 3.1, 3.75], [4.4, 3.35, 4.25], [6.8, 3.3, 4.5], [8.2, 2.7, 3.7]], 16, W, { m: .15 }, { w: .26, c: G2, o: { m: 1, e: .5 } });
-      shell(c, 1.15, TAU - 1.15, [[7.6, 2.5, 3.3], [8.8, 2.6, 3.0], [10.3, 3.5, 3.6]], 12, W, { m: .15 }, { w: .2, c: G2, o: { m: 1, e: .5 } });
-      for (j = -1; j < 2; j += 2) { for (i = 0; i < 6; i++) { a = [7.2, 6.4, 5.3, 4.0, 2.7, 1.6][i]; var z = [3.4, 3.5, 3.3, 2.7, 2.0, 1.4][i]; c.limb([-3.45, 4.9 - i * .55, j * .5], [-3.5 + z * z * .11, a, j * z], .34, .08, i % 2 ? G2 : 0xffb02a, em({ n: 6 })); }
-        for (i = 0; i < 3; i++) c.sph([0, 7.7 - i * .95, j * (4.4 + i * .55)], 2.35 - i * .2, i % 2 ? W : G2, { m: 1, s: [1, .5, 1] }); c.cone([-.2, 8.2, j * 5.0], .55, 3.4, HL, em({ e: .8, r: [0, .35, j * .75], n: 5 })); }
-      c.sph([-3.5, 5.2, 0], .7, 0xffffff, EM);
-      SD.forEach(function (q) { k = q[0]; g['ua' + k].limb([0, 0, 0], [0, -4.4, 0], 1.95, 1.75, W, { m: .15 }).tor([0, -4.4, 0], 1.75, .24, G2, { m: 1, e: .5 }).tor([0, -2.8, 0], 1.86, .14, G2, { m: 1, e: .5 }); });
+      shell(c, .66, TAU - .66, [[-1.4, 2.6, 3.0], [1.6, 2.4, 2.9], [4.4, 2.8, 3.55], [6.8, 2.75, 3.85], [8.0, 2.2, 3.1]], 16, W, { m: .15 }, { w: .26, c: G2, o: { m: 1, e: .5 } });
+      shell(c, 1.15, TAU - 1.15, [[7.5, 2.1, 2.8], [8.6, 2.2, 2.6], [10.0, 3.0, 3.1]], 12, W, { m: .15 }, { w: .2, c: G2, o: { m: 1, e: .5 } });
+      for (j = -1; j < 2; j += 2) { for (i = 0; i < 6; i++) { a = [7.2, 6.4, 5.3, 4.0, 2.7, 1.6][i]; var z = [3.4, 3.5, 3.3, 2.7, 2.0, 1.4][i]; c.limb([-2.85, 4.9 - i * .55, j * .5], [-2.95 + z * z * .11, a, j * z], .34, .08, i % 2 ? G2 : 0xffb02a, em({ n: 6 })); }
+        for (i = 0; i < 3; i++) c.sph([0, 7.15 - i * .75, j * (3.6 + i * .42)], 1.75 - i * .15, i % 2 ? W : G2, { m: 1, s: [1, .45, 1] }); c.cone([-.2, 7.5, j * 4.1], .4, 2.2, HL, em({ e: .8, r: [0, .35, j * .75], n: 5 })); }
+      c.sph([-2.9, 5.2, 0], .6, 0xffffff, EM);
+      SD.forEach(function (q) { k = q[0]; g['ua' + k].limb([0, 0, 0], [0, -4.3, 0], 1.5, 1.32, W, { m: .15 }).tor([0, -4.4, 0], 1.36, .18, G2, { m: 1, e: .5 }).tor([0, -2.8, 0], 1.44, .1, G2, { m: 1, e: .5 }); });
       ['ct1', 'ct2', 'ct3'].forEach(function (n, u) { var w = u ? 2.5 : 3.1, L = u ? 9.6 : 11; g[n].ext([0, 0, 0], [[-w * .8, 0], [w * .8, 0], [w * 1.15, -L + 1], [w * .4, -L + 2.2], [0, -L], [-w * .4, -L + 2.2], [-w * 1.15, -L + 1]], .34, W).ext([0, 0, 0], [[-w * 1.15, -L + 1], [-w * .4, -L + 2.2], [0, -L], [w * .4, -L + 2.2], [w * 1.15, -L + 1], [w * .95, -L + 2.8], [w * .4, -L + 3.4], [0, -L + 1.4], [-w * .4, -L + 3.4], [-w * .95, -L + 2.8]], .5, G2, em({ e: .6 })); if (!u) g[n].ext([0, -4.4, 0], [[0, 2], [1.1, 0], [0, -2.6], [-1.1, 0]], .5, G2, em({ e: .7 })); });
     } })
   };
   function urek(sk) { return function () {
-    var C = USKIN[sk], h = hum({ top: USK, sleeve: USK, fore: USK, skin: USK, pants: C.pan, boots: C.boot, glove: USK, arm: 1.42, leg: 1.55, fat: 1.12, dim: { hipY: 12.2, th: 6.2, sh: 6.3, shW: 4.25, hipW: 1.75, ua: 5.1, fa: 5.2, nk: 7.9 } }), g = h.geo, R = h.R, i, j, a;
-    ['bl1', 'bl2', 'fx', 'ct1', 'ct2', 'ct3', 'cp'].forEach(function (n) { g[n] = new Geo(); });
-    // Kopf: Kappe rückwärts, Undercut, goldene Augen, Stoppelbart
-    face(g.head, { eye: C.eye, brow: C.hair, skin: USK, dark: USD });
-    g.head.box([.9, .0, 0], 1.2, .46, 1.45, C.beard, { b: .55 }).box([2.02, .92, 0], .12, .1, .6, C.beard, { b: .5 });
+    var C = USKIN[sk], h = hum({ noHead: true, noTorso: true, top: USK, sleeve: USK, fore: USK, skin: USK, pants: C.pan, boots: C.boot, arm: 1.08, leg: 1.24, dim: { hipY: 12.7, th: 6.6, sh: 6.6, shW: 3.55, hipW: 1.5, ua: 5, fa: 4.9, nk: 8.35 } }), g = h.geo, R = h.R, i, j, a, c = g.chest;
+    ['bl1', 'bl2', 'ct1', 'ct2', 'ct3'].forEach(function (n) { g[n] = new Geo(); });
+    // Kopf: Kappe rückwärts, Haare an der Stirn, kurzer Bart
+    human(g.head, { skin: USK, dark: USD, eye: C.eye, brow: C.hair, lip: 0x7a4430 });
+    g.head.sph([1.0, .02, 0], 1.22, C.beard, { s: [.72, .5, 1.02], e: .1 }).box([1.72, .8, 0], .12, .07, .48, C.beard, { b: .5 }); for (i = -1; i < 2; i += 2) g.head.box([.25, 1.0, i * 1.6], .34, .9, .12, C.beard, { b: .5 });
     if (!C.mane) {
-    g.head.sph([-.15, 2.75, 0], 2.42, C.cap, { s: [1.02, 1.0, 1.02] }).tor([-.12, 2.85, 0], 2.36, .3, C.au, { m: .9 }).box([-2.9, 2.55, 0], 1.5, .18, 1.55, C.cap2, { b: .5, r: [0, .22, 0] }).box([-3.1, 2.42, 0], 1.5, .08, 1.62, C.au, em({ r: [0, .22, 0], e: .5 })).sph([-.15, 5.1, 0], .32, C.au, { m: 1 });
-    g.head.ext([2.1, 3.7, 0], [[0, 1.0], [.12, -.3], [-.1, -.5]], .9, C.au, em({ e: .7 })); for (i = 0; i < 6; i++) g.head.limb([-.15, 5.15, 0], [cos(i / 6 * TAU) * 2.35 - .15, 3.1, sin(i / 6 * TAU) * 2.35], .08, .08, C.cap2, { n: 5 });
-    for (i = -1; i < 2; i++) g.head.cone([1.75, 3.45, i * .62], .42, 1.5, C.hair, { r: [0, -1.2, i * .3], n: 6 });
+      g.head.sph([-.3, 2.75, 0], 2.2, C.cap, { s: [1.02, .98, 1.0] }).tor([-.28, 2.85, 0], 2.16, .2, C.au, { m: .9 }).box([-2.8, 2.6, 0], 1.3, .14, 1.4, C.cap2, { b: .5, r: [0, .22, 0] }).sph([-.3, 4.92, 0], .24, C.au, { m: 1 });
+      for (i = 0; i < 6; i++) g.head.limb([-.3, 4.93, 0], [cos(i / 6 * TAU) * 2.18 - .3, 3.0, sin(i / 6 * TAU) * 2.14], .06, .06, C.cap2, { n: 5 });
+      for (i = -2; i < 3; i++) g.head.limb([1.55 - abs(i) * .12, 3.1, i * .46], [2.0 - abs(i) * .1, 2.45 + (i & 1) * .14, i * .56 + .1], .28, .06, C.hair, { n: 6 });
     }
-    g.head.sph([.05, 1.2, 2.1], .24, C.au, { m: 1, n: 7 }).sph([.05, 1.2, -2.1], .24, C.au, { m: 1, n: 7 });
-    // Oberkörper: ausgearbeitete Muskeln
+    g.head.sph([-.05, 1.18, 1.98], .17, C.au, { m: 1, n: 7 }).sph([-.05, 1.18, -1.98], .17, C.au, { m: 1, n: 7 });
+    // Oberkörper: athletisch statt klobig – schmale Taille, runde Schultern, weich angedeutete Muskeln
+    c.lathe([0, -1.7, 0], [[0, 0], [1.9, .1], [1.84, 1.6], [2.02, 3.3], [2.46, 5.2], [2.74, 7.0], [2.5, 8.3], [1.6, 9.3], [.95, 10], [0, 10.1]], 18, USK, { s: [.78, 1, 1.18] });
     for (i = -1; i < 2; i += 2) {
-      g.chest.sph([1.75, 5.6, i * 1.5], 1.72, USK, { s: [.62, .8, 1.02] }).sph([-1.75, 5.4, i * 1.9], 1.75, USK, { s: [.5, 1.25, .95] }).sph([-.2, 8.3, i * 1.9], 1.55, USK, { s: [.8, .62, 1.2] }).sph([-.4, 3.4, i * 2.5], 1.1, USK, { s: [.9, 1.6, .6] });
-      for (j = 0; j < 3; j++) g.chest.sph([1.98 - j * .16, 3.6 - j * 1.25, i * .68], .74, USK, { s: [.5, .82, .95] });
-      g.chest.box([2.62, 5.1, i * 1.7], .05, .14, .18, USD, { b: .3 });
+      c.sph([0, R.shY - .05, i * R.shW], 1.42, USK, { s: [.98, 1.04, .94] }).limb([-.35, 9.0, i * .6], [-.1, 7.35, i * 3.1], .95, 1.12, USK).sph([.86, 5.55, i * 1.2], 2.0, USK, { s: [.72, .6, .84], n: 14 }).sph([-1.15, 5.4, i * 1.5], 1.45, USK, { s: [.5, 1.2, .9] }).sph([-.25, 3.8, i * 2.05], 1.0, USK, { s: [.9, 1.7, .55] });
+      for (j = 0; j < 3; j++) c.sph([1.52 - j * .12, 3.3 - j * 1.12, i * .6], .74, USK, { s: [.44, .8, .92] });
+      c.box([2.2, 5.1, i * 1.5], .04, .08, .11, USD, { b: .3 });
     }
-    g.chest.box([2.62, 4.7, 0], .05, 2.6, .06, USD).box([2.5, 4.62, 0], .06, .07, 2.5, USD);
-    // Kette mit Leuchtturm-Anhänger
-    for (i = 0; i < 15; i++) { a = i / 15 * TAU; g.chest.sph([.35 + cos(a) * 2.35, 8.2 - (cos(a) + 1) * 1.15, sin(a) * 2.35], .3, C.au, { m: 1, e: .2, n: 6 }); }
-    g.chest.ext([2.85, 5.1, 0], [[0, .9], [.12, 0], [0, -.9]], .8, C.au, em({ e: .8 }));
-    // großes Rückentattoo: Leuchtturm im Zentrum, Phönixflügel, Strahlenkranz (glüht)
-    var bx = -2.62; function ink(y, z, hy, hz, rx, c, dx) { g.chest.box([bx + (dx || 0) + abs(z) * .13, y, z], .1, hy, hz, c, em({ r: [rx || 0, 0, 0], b: .3 })); }
-    g.chest.ext([bx + .02, 4.2, 0], [[0, -2.4], [.02, 2.6], [.3, 2.6], [.3, -2.4]], 1.9, C.tp, { b: .2 });
-    ink(4.0, 0, 2.0, .42, 0, C.au, -.16); ink(2.0, 0, .3, 1.0, 0, C.au, -.12); ink(6.3, 0, .26, .85, 0, C.au, -.18); ink(7.05, 0, .5, .5, PI / 4, 0xfff2c0, -.18); for (i = 0; i < 3; i++) ink(2.9 + i * 1.15, 0, .2, .5, 0, C.t2, -.24);
-    function bk(z) { return bx - .02 + z * z * .105; }
-    for (j = -1; j < 2; j += 2) { for (i = 0; i < 4; i++) { a = .1 + i * .42; g.chest.limb([bk(.8) - .1, 7.05 + sin(a) * .5, j * .75], [bk(1.9), 7.1 + sin(a) * 1.9, j * (.8 + cos(a) * 1.7)], .13, .06, C.t1, em({ n: 5 })); }
-      for (i = 0; i < 6; i++) { a = [6.6, 5.7, 4.6, 3.4, 2.3, 1.4][i]; var zo = [3.0, 3.2, 2.9, 2.4, 1.8, 1.3][i]; g.chest.limb([bk(.8) - .05, 4.9 - i * .5, j * .72], [bk(zo) + .1, a, j * zo], .36, .09, i % 2 ? C.t2 : C.t3, em({ n: 6 })); } } // Phönixschwingen
-    // Arme: Tattoo-Bänder rechts, Bandagen, Goldknöchel
-    SD.forEach(function (q) { var k = q[0], z = q[1], n;
-      g['ua' + k].sph([.35, -2.2, 0], 1.62, USK, { s: [1, 1.25, .95] }).sph([0, .1, z * .35], 1.95, USK); g['fa' + k].sph([.1, -1.3, 0], 1.45, USK, { s: [1, 1.3, 1] });
-      if (z > 0) for (n = 0; n < 16; n++) { a = n * .62; g.uaR.box([cos(a) * (1.72 - n * .02), -.2 - n * .27, sin(a) * (1.68 - n * .02)], .2, .3, .2, n % 3 ? C.vi : C.au, em({ r: [0, 0, .7] })); } else { g.uaL.tor([0, -3.3, 0], 1.5, .16, C.au, em({ e: .8 })).tor([0, -3.9, 0], 1.42, .12, C.vi, EM); }
-      // Panzerhandschuhe: Obsidianplatten, Goldkanten, violette Adern, vier Knöcheldorne, Finne am Unterarm
-      g['fa' + k].cyl([0, -4.9, 0], 1.35, 1.95, 3.8, C.ob, { m: .75, s: [1, 1, .94] }).tor([0, -1.5, 0], 1.72, .26, C.au, { m: 1, e: .35 }).tor([0, -4.75, 0], 1.3, .24, C.au, { m: 1, e: .35 }).box([1.6, -3, 0], .28, 1.3, .2, C.vi, em({ b: .4 })).ext([-1.5, -1.6, 0], [[0, .4], [-1.5, 2.7], [-1.1, .2], [-.5, -1.6], [0, -1.8]], .3, C.ob2, { m: .9 }).ext([-1.5, -1.6, 0], [[-1.0, .9], [-1.6, 2.9], [-1.25, .2], [-.6, -1.4]], .18, C.au, em({ e: .7 }));
-      g['ha' + k].box([.3, -.8, 0], 1.22, 1.08, 1.3, C.ob, { m: .75, b: .35 }).box([1.15, -.35, 0], .42, .8, 1.05, C.ob2, { m: .9, b: .5 }).box([1.42, -.3, 0], .2, .5, .5, C.vi, EM); for (n = -1.5; n < 2; n++) g['ha' + k].box([.55, -1.85, n * .62], .62, .42, .26, C.ob3, { m: .9, b: .5 }).cone([.85, -2.2, n * .62], .32, 1.7, C.au, em({ r: [0, PI, 0], n: 5, e: .75, m: 1 }));
-    });
-    // Hose, Schärpe, Schuhe
-    g.pel.cyl([0, .1, 0], 3.05, 2.9, 1.8, C.pan2, { s: [.86, 1, 1.08] }).tor([0, 1.6, 0], 2.95, .3, C.au, { m: .9, s: [.87, 1, 1.08] }).tor([0, .3, 0], 3.0, .22, C.au, { m: .9, s: [.87, 1, 1.08] }).box([2.55, .95, 0], .35, .8, 1.0, C.au, { m: 1, e: .3 }).box([2.9, .95, 0], .1, .4, .5, C.vi, em({ r: [PI / 4, 0, 0] }));
-    if (!C.nobl) ['bl1', 'bl2'].forEach(function (n, k) { g[n].ext([0, 0, 0], [[-.9, .3], [.9, .3], [1.15, -4.2], [.7, -7.2 + k], [-.6, -6.6 + k], [-1.05, -4]], .34, C.pan2).ext([0, 0, 0], [[-1.05, -4], [-.6, -6.6 + k], [.7, -7.2 + k], [1.15, -4.2], [.9, -4.6], [.5, -6.5 + k], [-.45, -6 + k], [-.8, -4.2]], .42, C.au, em({ e: .6 })); });
-    SD.forEach(function (q) { var k = q[0], z = q[1]; g['th' + k].sph([0, -2.6, 0], 2.0, C.pan, { s: [1, 1.5, 1] }).box([0, -2.4, z * 2.0], .22, 2.2, .1, C.au, EM).box([.4, -4.6, z * 1.8], .7, .9, .4, C.pan3, { b: .4 }); g['sh' + k].sph([0, -1, 0], 1.75, C.pan, { s: [1, 1.5, 1] }).tor([0, -3.1, 0], 1.35, .3, C.pan3).cyl([0, -5, 0], 1.3, 1.45, 1.8, C.boot).box([.9, -4.2, 0], .7, .22, .8, C.au, em({ e: .7 }));
-      g['ft' + k].box([.9, -1.4, 0], 2.4, .28, 1.25, C.sole, { b: .4 }).box([2.4, -.8, 0], .9, .5, 1.05, C.pan2, { b: .6 }).box([.4, -.2, z * .98], 1.1, .16, .12, C.au, em({ e: .8 })); });
+        // Kette mit Leuchtturm-Anhänger
+    for (i = 0; i < 17; i++) { a = i / 17 * TAU; c.sph([.62 + cos(a) * 1.72, 8.35 - M.pow((cos(a) + 1) / 2, 1.5) * 2.3, sin(a) * 1.72], .22, C.au, { m: 1, e: .2, n: 6 }); }
+    c.ext([2.42, 5.3, 0], [[0, .8], [.12, 0], [0, -.8]], .6, C.au, em({ e: .8 }));
+    // großes Rückentattoo: Leuchtturm im Zentrum, Phönixschwingen, Strahlenkranz (glüht, liegt eng auf der Haut)
+    function bk(y, z) { return -(2.2 - abs(y - 5.6) * .13) + z * z * .1 - .04; } function ink(y, z, hy, hz, rx, co, dx) { c.box([bk(y, z) + (dx || 0), y, z], .08, hy, hz, co, em({ r: [rx || 0, 0, 0], b: .3 })); }
+    ink(4.0, 0, 1.8, .34, 0, C.au, -.06); ink(2.2, 0, .24, .8, 0, C.au); ink(6.1, 0, .2, .68, 0, C.au, -.08); ink(6.75, 0, .4, .4, PI / 4, 0xfff2c0, -.08); for (i = 0; i < 3; i++) ink(3.0 + i * 1.05, 0, .16, .4, 0, C.t2, -.12);
+    for (j = -1; j < 2; j += 2) { for (i = 0; i < 4; i++) { a = .1 + i * .42; c.limb([bk(6.8, .7), 6.75 + sin(a) * .45, j * .65], [bk(7.2, 1.6), 6.8 + sin(a) * 1.5, j * (.7 + cos(a) * 1.35)], .1, .05, C.t1, em({ n: 5 })); }
+      for (i = 0; i < 6; i++) { a = [6.3, 5.5, 4.5, 3.4, 2.4, 1.6][i]; var zo = [2.5, 2.7, 2.45, 2.0, 1.55, 1.15][i]; c.limb([bk(4.9 - i * .45, .6), 4.8 - i * .45, j * .6], [bk(a, zo), a, j * zo], .28, .07, i % 2 ? C.t2 : C.t3, em({ n: 6 })); } }
+    // Arme: glatte Muskeln, zwei schmale Tattoo-Ringe nur am Oberarm. Unterarme und Hände bleiben komplett frei.
+    SD.forEach(function (q) { var k = q[0], z = q[1];
+      g['ua' + k].sph([.18, -2.1, 0], 1.2, USK, { s: [.95, 1.4, .92] }).tor([0, -3.0, 0], 1.12, .07, z > 0 ? C.vi : C.au, em({ e: .8 })).tor([0, -3.35, 0], 1.09, .07, z > 0 ? C.au : C.vi, em({ e: .8 }));
+      g['fa' + k].sph([.05, -1.35, 0], 1.04, USK, { s: [1, 1.55, .95] }); g['ha' + k] = bareHand(g, z, USK);
+      // Jogginghose, schmale Streifen, Turnschuhe
+      g['th' + k].limb([0, .1, 0], [0, -R.th, 0], 1.78, 1.46, C.pan).limb([.0, -.6, z * 1.62], [0, -R.th + .4, z * 1.42], .13, .1, C.au, EM);
+      g['sh' + k].limb([0, .1, 0], [0, -4.7, 0], 1.44, 1.2, C.pan).tor([0, -5.0, 0], 1.12, .24, C.pan3).limb([0, -.3, z * 1.36], [0, -4.6, z * 1.14], .1, .09, C.au, EM);
+      g['ft' + k].box([.9, -1.42, 0], 2.12, .24, 1.08, C.sole, { b: .4 }).box([2.3, -.85, 0], .75, .42, .9, C.pan2, { b: .6 }).box([.5, -.35, z * .92], .95, .13, .08, C.au, em({ e: .8 })); });
+    // Hüfte: Schärpe
+    g.pel.sph([-.35, -.35, .85], 1.75, C.pan).sph([-.35, -.35, -.85], 1.75, C.pan).cyl([0, .1, 0], 2.4, 2.3, 1.5, C.pan2, { s: [.84, 1, 1.1] }).tor([0, 1.5, 0], 2.32, .17, C.au, { m: .9, s: [.84, 1, 1.1] }).tor([0, .2, 0], 2.4, .13, C.au, { m: .9, s: [.84, 1, 1.1] }).box([2.0, .85, 0], .24, .52, .62, C.au, { m: 1, e: .3 }).box([2.22, .85, 0], .08, .26, .26, C.vi, em({ r: [PI / 4, 0, 0] }));
+    if (!C.nobl) ['bl1', 'bl2'].forEach(function (n, k) { g[n].ext([0, 0, 0], [[-.75, .3], [.75, .3], [.95, -4], [.6, -6.8 + k], [-.5, -6.2 + k], [-.85, -3.8]], .28, C.pan2).ext([0, 0, 0], [[-.85, -3.8], [-.5, -6.2 + k], [.6, -6.8 + k], [.95, -4], [.78, -4.3], [.42, -6.2 + k], [-.38, -5.7 + k], [-.68, -4]], .36, C.au, em({ e: .6 })); });
     if (C.x) C.x(g, C, R);
-    var B = { geo: g, R: R, bw: 78, bh: 66, fy: .62, sc: .98, hh: 12, ownWep: true };
+    var B = { geo: g, R: R, bw: 78, bh: 70, fy: .66, sc: .98, hh: 12, ownWep: true };
     B.bones = function (s) { return urekBones(B, s); }; B.pose = function (q) { return urekBones(B, { q: q, t: q * 6, run: 0 }); };
     return B;
   }; }
-  /* s: {q, t, run, dash, pn Armstreckung −.5…1, side ±1, pa Schlagwinkel relativ, big, up Arme oben (Ulti), sl beide Fäuste in den Boden, act} */
+  /* Urek schwebt wie Apu: kein Laufzyklus. s: {t, run, vx/vz Flugrichtung relativ zum Körper, dash (waagerechter Flug, ein Arm voraus),
+     pn Armstreckung −.5…1, side ±1, pa Schlagwinkel relativ, big, up Arme oben, sl Hände auf den Boden, act, au Aura-Haltung 0…1,
+     ca beide Hände: −1 an der Hüfte gesammelt … 1 nach vorn gestoßen} */
   function urekBones(m, s) {
-    var R = m.R, st = stance(R, s, { hw: 1.9, low: 1, alow: 1.3, hop: .35 }), p = st.p, y = st.y, r = st.r, pn = s.pn || 0, sd = s.side || 1, i, up = s.up || 0, sl = s.sl || 0, pa = clamp(s.pa || 0, -1.2, 1.2);
-    // Deckung: Fäuste vor dem Kinn, wippend; Lauf: Arme pumpen
-    var gR = [4.6 + st.br * .2, y + 5.6 + st.br * .25, 2.3], gL = [6.2 - st.br * .2, y + 6 - st.br * .25, -1.9], u0 = .5 - st.c * .5, wR = [lerp(-4.2, 6.2, u0), y + lerp(.9, 5.6, u0 * u0), lerp(5.6, 2.4, u0)], wL = [lerp(6.2, -4.2, u0), y + lerp(5.6, .9, 1 - (1 - u0) * (1 - u0)), lerp(-2.4, -5.6, u0)], k = r * (1 - (s.act || 0));
-    p.hR = lerp3(gR, wR, k); p.hL = lerp3(gL, wL, k); p.eR = [-.6, -.8, .9]; p.eL = [-.6, -.8, -.9];
-    if (st.dash > 0) { p.hR = lerp3(p.hR, [-4, y + 2, 5], st.dash); p.hL = lerp3(p.hL, [6.5, y + 6, -2], st.dash); }
+    var R = m.R, r = s.run || 0, dash = s.dash || 0, p = {}, pn = s.pn || 0, sd = s.side || 1, up = s.up || 0, sl = s.sl || 0, au = s.au || 0, ca = s.ca || 0, pa = clamp(s.pa || 0, -1.2, 1.2), act = s.act || 0, sw = s.sw || 0;
+    var fx = (s.vx == null ? 1 : s.vx) * r, fz = (s.vz || 0) * r, w1 = sin(s.t * 2.3), w2 = sin(s.t * 2.3 - .9), w3 = sin(s.t * 1.6 + .6), calm = 1 - r, L = (3 + w1 * .75) * (1 - sl) + au * 2, y = R.hipY + R.chY + L, i;
+    p.pel = [fx * .8, L, fz * .6, 0, -.32 * fx, .26 * fz - sw * .3 * r + w3 * .035 * calm]; p.ch = [0, -(.02 + .2 * max(0, fx)) + w2 * .03, .1 * fz - sw * .1 * r]; p.hd = [0, .04 + .48 * fx - w2 * .02, -.2 * fz];
+    var hR = [lerp(.8 + w2 * .3, -8.4 * fx, r), lerp(L + .3 + w2 * .3, L + 1.2 + w2 * .8, r), 1.3 - fz * 6, lerp(-.55, -1.12, r), 0], hL = [lerp(-1.7 - w2 * .2, -9.6 * fx - 1.4 * abs(fz), r), lerp(L + 3.4 + w3 * .3, L + 3.6 - w2 * .9, r), -1.3 - fz * 6.4, lerp(-.95, -1.3, r), 0];
+    p.fR = hR; p.fL = hL; p.kR = [1, .1, .22]; p.kL = [1, .1, -.22];
+    // Ruhe: rechte Hand lässig in der Hosentasche, linke hängt frei; im Flug ziehen beide Arme nach
+    p.hR = lerp3([1.5, y - 2.5 + w2 * .1, 3.3], [-1.8 - fx * 1.8, y - .6 + w2 * .5, 5.4 - fz], r); p.hL = lerp3([1.3, y - 3.2 + w3 * .35, -4.9], [-1.6 - fx * 2.2, y - .2 - w2 * .5, -5.6 - fz], r); p.eR = [-.8, -.2, .9]; p.eL = [-.8, -.2, -.8];
+    if (act && !r) p.hR = lerp3(p.hR, [2.2, y - 1.6, 4.8], act);
     if (pn) { // Schlag: Hüfte und Schulter drehen ein, Gegenarm zieht zurück
-      var ext = max(0, pn), wb = max(0, -pn) * 2, S = [0, y + R.shY - .6, sd * R.shW], T = [cos(pa) * 13 + 2, y + 5.2 + (s.big ? .8 : 0), sin(pa) * 10 + sd * .9], G0 = sd > 0 ? p.hR : p.hL, bk = [-3.4, y + 2.4, sd * 5.6];
-      var hh = lerp3(lerp3(G0, bk, wb), T, ext); if (sd > 0) { p.hR = hh; p.hL = lerp3(p.hL, [1.2, y + 4.6, -4.6], ext); } else { p.hL = hh; p.hR = lerp3(p.hR, [1.2, y + 4.6, 4.6], ext); }
-      p.ch[0] += (sd * .62 * ext - sd * .5 * wb) * -1 * -1 + pa * .35 * ext; p.ch[1] -= .16 * ext; p.pel[0] += 2.4 * ext - 1.2 * wb; p.pel[3] += sd * .3 * ext; p.hd[0] -= p.ch[0] * .8;
-      p.pel[1] -= .5 * ext; if (r > .5) { } else if (sd > 0) p.fL[0] += 1.4 * ext; else { var t0 = p.fR; p.fR = [p.fL[0] + 1.4 * ext, p.fL[1], -p.fL[2], p.fL[3]]; p.fL = [t0[0], t0[1], -t0[2], t0[3], .35]; }
+      var ext = max(0, pn), wb = max(0, -pn) * 2, T = [cos(pa) * 13 + 2, y + 5.2 + (s.big ? .8 : 0), sin(pa) * 10 + sd * .9], G0 = sd > 0 ? p.hR : p.hL, bk = [-3.4, y + 2.4, sd * 5.6], hh = lerp3(lerp3(G0, bk, wb), T, ext);
+      if (sd > 0) { p.hR = hh; p.hL = lerp3(p.hL, [-1.2, y + 1.6, -4.8], ext); } else { p.hL = hh; p.hR = lerp3(p.hR, [-1.2, y + 1.6, 4.8], ext); }
+      p.ch[0] += sd * .62 * ext - sd * .5 * wb + pa * .35 * ext; p.ch[1] -= .16 * ext; p.pel[0] += 2.4 * ext - 1.2 * wb; p.pel[3] += sd * .3 * ext; p.hd[0] -= p.ch[0] * .8;
+      if (r < .5) { p.fR = lerp4(p.fR, [3.2, L + 1.2, 1.8, -.4], ext); p.fL = lerp4(p.fL, [-6.4, L + 2.2, -1.6, -1.1], ext); }
     }
+    if (au) { p.hR = lerp3(p.hR, [-1.2, y - 1.2, 7.4], au); p.hL = lerp3(p.hL, [-1.2, y - 1.2, -7.4], au); p.ch[1] = lerp(p.ch[1], .16, au); p.hd[1] = lerp(p.hd[1], -.16, au); p.fR = lerp4(p.fR, [.6, L + .2, 1.2, -.75], au); p.fL = lerp4(p.fL, [-2.2, L + 3.4, -1.1, -1.05], au); } // Brust raus, Arme gespreizt, Hände offen
+    if (ca) { var cb = max(0, -ca), cf = max(0, ca); p.hR = lerp3(lerp3(p.hR, [-2.6, y + .6, 4.6], cb), [12, y + 4.4, 1.3], cf); p.hL = lerp3(lerp3(p.hL, [.6, y + .4, 4.2], cb), [12, y + 4.0, -1.3], cf); p.ch[0] += -.75 * cb; p.hd[0] += .6 * cb; p.ch[1] -= .12 * cf; p.pel[0] += 1.6 * cf - 1.2 * cb; p.fR = lerp4(p.fR, [3.6, L + .8, 2.2, -.3], max(cb, cf)); p.fL = lerp4(p.fL, [-6, L + 1.6, -1.8, -1], max(cb, cf)); }
     if (up) { p.hR = lerp3(p.hR, [1.2, y + 17, 3], up); p.hL = lerp3(p.hL, [1.2, y + 17, -3], up); p.ch[1] = lerp(p.ch[1], .22, up); p.hd[1] = lerp(p.hd[1], .5, up); p.eR = [-.3, .1, 1]; p.eL = [-.3, .1, -1]; }
-    if (sl) { p.hR = lerp3(p.hR, [8.4, 2.4, 1.6], sl); p.hL = lerp3(p.hL, [8.2, 2.6, -1.6], sl); p.pel[1] -= 4.4 * sl; p.pel[0] += 1.4 * sl; p.ch[1] = lerp(p.ch[1], -.95, sl); p.hd[1] = lerp(p.hd[1], .6, sl); p.fR = [-4.4 * sl + p.fR[0] * (1 - sl), 0, 3, 0]; p.fL = [3.6 * sl + p.fL[0] * (1 - sl), 0, -3, 0]; }
-    var b = rig(R, p), w = r * .9 + st.dash, f1 = sin(s.t * 11) * (.05 + .13 * r), f2 = sin(s.t * 9 + 2) * (.06 + .15 * r);
-    b.bl1 = mm(b.pel, trs(-2.2, .8, 1.1, -1.4, -.1 - w * .8 + f1, .1)); b.bl2 = mm(b.pel, trs(-2.3, .8, -.6, -1.75, -.18 - w * .95 + f2, -.12)); b.fx = null;
-    if (m.geo.ct1.v.length) { b.ct1 = mm(b.pel, trs(-3.1, 1.3, 0, PI / 2, f1 * .5, .16 + w * .75 + f2 * .6)); b.ct2 = mm(b.pel, trs(-1.5, 1.3, 2.9, PI / 2 - .95, f2 * .4, .14 + w * .5 + f1 * .5)); b.ct3 = mm(b.pel, trs(-1.5, 1.3, -2.9, PI / 2 + .95, f1 * .4, .14 + w * .5 + f2 * .5)); }
+    if (sl) { p.hR = lerp3(p.hR, [8.4, 1.6, 1.8], sl); p.hL = lerp3(p.hL, [-1.6, y - 1, -6], sl); p.pel[1] -= 4.6 * sl; p.pel[0] += 1.4 * sl; p.ch[1] = lerp(p.ch[1], -.95, sl); p.hd[1] = lerp(p.hd[1], .6, sl); p.fR = lerp4(p.fR, [-4.4, 0, 2.6, -.5], sl); p.fL = lerp4(p.fL, [4.2, 0, -2.6, 0], sl); }
+    if (dash > 0) { // Dash: Körper legt sich waagerecht in den Flug, rechter Arm voraus, linker am Körper, Beine gestreckt
+      var hy = R.hipY - 1.2; p.pel = p.pel.map(function (v, k) { return lerp(v, [1.5, hy - R.hipY, 0, 0, -1.3, sw * -.3][k], dash); }); p.ch = p.ch.map(function (v, k) { return lerp(v, [.12, -.1, 0][k], dash); }); p.hd = p.hd.map(function (v, k) { return lerp(v, [0, .95, 0][k], dash); });
+      p.fR = lerp4(p.fR, [-11.4, hy - 2.4, 1.0, -1.45], dash); p.fL = lerp4(p.fL, [-10.4, hy - .6, -1.2, -1.45], dash); p.kR = [.1, -1, .1]; p.kL = [.1, -1, -.1];
+      p.hR = lerp3(p.hR, [20, hy + 3, 1.6], dash); p.hL = lerp3(p.hL, [.5, hy + 1.6, -5], dash); p.eR = [-.2, -.6, 1]; p.eL = [0, .4, -1];
+    }
+    var b = rig(R, p), w = r * .8 + dash * .3, f1 = sin(s.t * 11) * (.05 + .13 * r), f2 = sin(s.t * 9 + 2) * (.06 + .15 * r);
+    b.bl1 = mm(b.pel, trs(-1.8, .8, 1.0, -1.4, -.1 - w * .8 + f1, .1)); b.bl2 = mm(b.pel, trs(-1.9, .8, -.6, -1.75, -.18 - w * .95 + f2, -.12));
+    if (m.geo.ct1.v.length) { b.ct1 = mm(b.pel, trs(-2.5, 1.3, 0, PI / 2, f1 * .5, .16 + w * .75 + f2 * .6 + au * .5)); b.ct2 = mm(b.pel, trs(-1.2, 1.3, 2.4, PI / 2 - .95, f2 * .4, .14 + w * .5 + f1 * .5 + au * .4)); b.ct3 = mm(b.pel, trs(-1.2, 1.3, -2.4, PI / 2 + .95, f1 * .4, .14 + w * .5 + f2 * .5 + au * .4)); }
     return b;
   }
   L3.urekBones = urekBones;
   Object.keys(USKIN).forEach(function (sk) { def(sk === 'default' ? 'urek' : 'urek_' + sk, urek(sk)); });
 
   /* ===================================================== KYRA ===================================================== */
-  var KSK = 0xd29a78, KSD = 0xa06a4c, BLO = 0xd0a02c, BLO2 = 0xeec860, KIC = 0x5ad0ff;
-  var KBASE = { ac: KIC, sp: IC, h1: BLO, h2: BLO2, h3: 0xb8862a, v1: 0x18233e, v2: 0x24386a, v3: 0x1e2c50, pl: 0x8a9cc8, bt: 0x9aa8cc, pan: 0x141b30, gl: 0x1c2a4c, hb: 0x142a5a, be: 0x0c0e18, bet: 0xffd21f, eye: 0x1f9cff };
+  var KSK = 0xb47650, KSD = 0x864e34, BLO = 0xc08e24, BLO2 = 0xd9ac46, KIC = 0x5ad0ff;
+  var KBASE = { ac: KIC, sp: IC, h1: BLO, h2: BLO2, h3: 0xb8862a, v1: 0x18233e, v2: 0x24386a, v3: 0x1e2c50, pl: 0x5c6c9c, bt: 0x6d7ba6, pan: 0x141b30, gl: 0x1c2a4c, hb: 0x142a5a, be: 0x0c0e18, bet: 0xffd21f, eye: 0x1f9cff };
   function crack(g, pts, c, w) { for (var i = 0; i < pts.length - 1; i++) g.limb(pts[i], pts[i + 1], w, i === pts.length - 2 ? w * .3 : w, c, em({ n: 5 })); return g; }
   var KSKIN = {
     'default': KBASE,
     // Schwarzgurt: weißer Gi, rotes Stirnband, Bandagen, barfuß
     gurt: mix(KBASE, { gi: 1, ac: 0xf00a28, sp: 0xf4f4ff, v1: 0xb8b6d0, v2: 0xb8b6d0, v3: 0xb8b6d0, pan: 0xb8b6d0, gl: 0xb8ac94, bt: KSK, hb: 0xd8142e, be: 0x0a0a12, bet: 0xffd21f, x: function (g, C) {
       var c = g.chest, i, j, k, W = 0xb8b6d0, SH = 0x8c8cae, BL = 0x15151f, WR = 0xb8ac94;
-      c.lathe([0, -1.7, 0], [[0, 0], [2.25, .1], [2.1, 1.8], [2.3, 3.8], [2.7, 5.4]], 14, W, { s: [.86, 1, 1.12] }).sph([1.35, 7.0, 0], 1.3, KSK, { s: [.75, 1.1, .85] });
-      for (i = -1; i < 2; i += 2) c.limb([-.2, 9.0, i * 1.5], [1.75, 7.9, i * 1.35], .46, .46, BL).limb([1.75, 7.9, i * 1.35], [2.75, 5.6, i * .35], .46, .46, BL);
-      c.limb([2.75, 5.6, .35], [2.75, 4.2, -.5], .46, .46, BL).limb([2.75, 4.2, -.5], [2.05, -.6, -1.4], .46, .4, BL).limb([2.75, 5.6, -.35], [2.7, 4.9, .3], .4, .3, BL).limb([2.15, 7.6, 1.9], [3.0, 4.6, .15], .13, .13, 0xf00a28, EM).limb([3.0, 4.6, .15], [2.35, -.4, -.95], .13, .13, 0xf00a28, EM);
+      c.lathe([0, -1.7, 0], [[0, 0], [2.05, .1], [1.8, 1.8], [2.0, 3.8], [2.45, 5.4]], 18, W, { s: [.86, 1, 1.12] }).sph([1.1, 6.9, 0], 1.15, KSK, { s: [.75, 1.1, .85] });
+      for (i = -1; i < 2; i += 2) c.limb([-.5, 8.1, i * 1.5], [1.35, 7.0, i * 1.4], .34, .36, BL).limb([1.35, 7.0, i * 1.4], [2.35, 5.2, i * .3], .36, .36, BL);
+      c.limb([2.35, 5.2, .3], [2.2, 4.0, -.45], .36, .36, BL).limb([2.2, 4.0, -.45], [1.7, -.6, -1.2], .36, .32, BL).limb([1.75, 6.7, 1.75], [2.6, 4.4, .1], .09, .09, 0xf00a28, EM).limb([2.6, 4.4, .1], [2.0, -.4, -.8], .09, .09, 0xf00a28, EM);
       c.cyl([-2.35, 5.0, 0], 1.7, 1.7, .3, 0xf00a28, em({ r: [0, PI / 2, 0], n: 18 })).ext([-2.75, 5.0, 0], [[0, 1.1], [.8, 0], [0, -1.1], [-.8, 0]], .3, 0xffffff, em({ r: [PI / 2, 0, 0] }));
-      SD.forEach(function (q) { k = q[0]; var z = q[1], n; g['ua' + k].limb([0, .1, 0], [0, -3.4, 0], 1.5, 1.75, W).tor([0, -3.6, 0], 1.72, .26, SH).tor([0, -3.95, 0], 1.7, .12, 0xf00a28, EM);
-        for (n = 0; n < 6; n++) g['fa' + k].tor([0, -1.0 - n * .62, 0], 1.12 - n * .035, .27, n % 2 ? WR : 0x94886e, { r: [0, .16 * (n % 2 ? 1 : -1), 0] }); g['ha' + k].box([.45, -.35, 0], .62, .62, .88, WR, { b: .5 }).box([1.0, -.1, 0], .2, .3, .7, 0xf00a28, em({ b: .4, e: .8 }));
-        g['th' + k].limb([0, .2, 0], [0, -6, 0], 1.95, 2.0, W).limb([0, -.6, z * 1.5], [0, -6, z * 1.75], .5, .5, SH); g['sh' + k].limb([0, .3, 0], [0, -3.6, 0], 2.0, 2.2, W).tor([0, -4.0, 0], 2.0, .28, SH).tor([0, -5.1, 0], 1.12, .26, WR).tor([0, -5.6, 0], 1.12, .26, 0x94886e);
+      SD.forEach(function (q) { k = q[0]; var z = q[1], n; g['ua' + k].limb([0, .1, 0], [0, -3.3, 0], 1.25, 1.45, W).tor([0, -3.45, 0], 1.42, .18, SH).tor([0, -3.7, 0], 1.4, .08, 0xf00a28, EM);
+        g['th' + k].limb([0, .2, 0], [0, -6.4, 0], 1.75, 1.62, W).limb([0, -.6, z * 1.4], [0, -6, z * 1.38], .34, .34, SH); g['sh' + k].limb([0, .3, 0], [0, -3.8, 0], 1.62, 1.85, W).tor([0, -4.1, 0], 1.72, .2, SH).tor([0, -5.1, 0], 1.12, .26, WR).tor([0, -5.6, 0], 1.12, .26, 0x94886e);
         for (j = 0; j < 4; j++) g['ft' + k].sph([3.0 - j * .12, -1.05, z * (-.6 + j * .42)], .36, KSK, { n: 6 }); g['ft' + k].box([.4, -.7, 0], .7, .55, 1.2, WR, { b: .5 }); });
-      g.pel.cyl([0, -2.6, 0], 3.05, 2.45, 3.0, W, { s: [.92, 1, 1.12] }).tor([0, -2.5, 0], 3.0, .14, 0xf00a28, em({ s: [.92, 1, 1.12] })).tor([0, .55, 0], 2.85, .5, 0x0a0a12, { s: [.9, 1, 1.1] }).sph([2.9, .8, 0], .85, 0x0a0a12);
-      g.head.sph([-2.4, 2.8, 0], .55, 0xd8142e).limb([-2.5, 2.8, .3], [-5.6, 1.6, 1.3], .34, .22, 0xd8142e).limb([-2.5, 2.8, -.3], [-6.0, .6, -1.0], .34, .22, 0xb01024).cyl([2.28, 2.98, 0], .36, .36, .3, 0xffffff, em({ r: [0, -PI / 2, 0] }));
+      g.pel.cyl([0, -2.4, 0], 2.7, 2.1, 2.9, W, { s: [.92, 1, 1.12] }).tor([0, -2.3, 0], 2.66, .1, 0xf00a28, em({ s: [.92, 1, 1.12] })).tor([0, .65, 0], 2.3, .34, 0x0a0a12, { s: [.9, 1, 1.1] }).sph([2.3, .8, 0], .55, 0x0a0a12);
+      g.head.sph([-2.4, 2.8, 0], .55, 0xd8142e).limb([-2.5, 2.8, .3], [-5.6, 1.6, 1.3], .34, .22, 0xd8142e).limb([-2.5, 2.8, -.3], [-6.0, .6, -1.0], .34, .22, 0xb01024);
     } }),
     // Frost-Walküre: Flügelhelm, Silberharnisch mit Gold, Schwingen aus Eis
-    walk: mix(KBASE, { h1: 0xd8b45c, h2: 0xf0d890, h3: 0xb08838, v1: 0x2444a0, v2: 0x5a78cc, v3: 0x9aa8d8, pl: 0xd08c1c, bt: 0x94a2cc, pan: 0x2a3a78, gl: 0x94a2cc, hb: 0xd08c1c, be: 0xc89a30, bet: 0x8fe8ff, eye: 0x38c8ff, x: function (g, C) {
+    walk: mix(KBASE, { nob: 1, h1: 0xc4a04c, h2: 0xdcc078, h3: 0xa07c34, v1: 0x2444a0, v2: 0x5a78cc, v3: 0x9aa8d8, pl: 0xd08c1c, bt: 0x94a2cc, pan: 0x2a3a78, gl: 0x94a2cc, hb: 0xd08c1c, be: 0xc89a30, bet: 0x8fe8ff, eye: 0x38c8ff, x: function (g, C) {
       var c = g.chest, h = g.head, i, j, S1 = 0x94a2cc, G2 = 0xd89a24, k;
-      h.sph([-.45, 3.15, 0], 2.62, S1, { m: 1, s: [1, .92, 1.03] }).tor([-.1, 3.1, 0], 2.55, .3, G2, { m: 1, e: .3 }).limb([2.2, 3.4, 0], [-1.2, 5.9, 0], .26, .3, G2, { m: 1, e: .3 }).ext([2.35, 3.2, 0], [[-.7, .6], [0, 1.5], [.7, .6], [0, -1.0]], .4, G2, { m: 1, e: .4, r: [PI / 2, 0, 0] }).sph([2.6, 3.4, 0], .34, 0x8ff4ff, EM);
-      for (j = -1; j < 2; j += 2) { h.sph([.1, 3.2, j * 2.6], .85, G2, { m: 1, e: .3 }); for (i = 0; i < 5; i++) h.ext([-.1 - i * .5, 3.3, j * (2.75 + i * .08)], [[0, 0], [-.7, 1.6], [-1.2, 4.9 - i * .55], [-.2, 3.6 - i * .4], [.45, .4]], .26, i % 2 ? 0xffffff : 0xbfe8ff, { e: .55, r: [j * -.16, .2 + i * .27, j * .22] }); }
-      for (i = -1; i < 2; i += 2) c.sph([1.4, 5.25, i * 1.15], 1.52, S1, { m: 1, s: [.86, .92, 1] }).tor([1.75, 5.2, i * 1.2], 1.25, .14, G2, { m: 1, e: .4, r: [i * -.25, PI / 2, 0] });
-      c.lathe([0, -1.2, 0], [[2.12, 0], [1.98, 1.4], [2.2, 3.2]], 14, S1, { m: 1, s: [.86, 1, 1.12] }).ext([2.35, 3.4, 0], [[0, 1.6], [.75, .3], [0, -2.6], [-.75, .3]], .4, G2, { m: 1, e: .4, r: [PI / 2, 0, 0] }).ext([2.5, 3.4, 0], [[0, .8], [.36, 0], [0, -1], [-.36, 0]], .42, 0x8ff4ff, em({ r: [PI / 2, 0, 0] }));
-      for (j = 0; j < 3; j++) c.sph([0, 7.2 - j * .85, -3.4 - j * .45], 1.75 - j * .14, j % 2 ? 0x5a78cc : G2, { m: .9, s: [1, .55, 1] });
+      h.tor([-.12, 3.0, 0], 2.14, .17, G2, { m: 1, e: .35 }).ext([2.05, 3.1, 0], [[-.6, .2], [0, 1.35], [.6, .2], [0, -.55]], .26, G2, { m: 1, e: .4, r: [PI / 2, 0, 0] }).sph([2.2, 3.2, 0], .24, 0x8ff4ff, EM);
+      for (j = -1; j < 2; j += 2) { h.sph([-.1, 3.0, j * 2.12], .42, G2, { m: 1, e: .3 }); for (i = 0; i < 4; i++) h.ext([-.2 - i * .36, 3.0, j * (2.2 + i * .06)], [[0, 0], [-.45, 1.0], [-.8, 3.1 - i * .45], [-.15, 2.2 - i * .3], [.3, .3]], .16, i % 2 ? 0xffffff : 0xbfe8ff, { e: .55, r: [j * -.16, .2 + i * .27, j * .22] }); }
+      for (i = -1; i < 2; i += 2) c.sph([1.12, 5.2, i * .98], 1.36, S1, { m: .8, s: [.84, .92, 1], n: 14 }).limb([1.95, 6.2, i * .2], [1.3, 6.3, i * 2.1], .1, .08, G2, { m: 1, e: .4 });
+      c.lathe([0, -1.2, 0], [[1.92, 0], [1.68, 1.4], [1.9, 3.2]], 18, S1, { m: .8, s: [.86, 1, 1.12] }).ext([1.85, 3.2, 0], [[0, 1.4], [.55, .3], [0, -2.2], [-.55, .3]], .3, G2, { m: 1, e: .4, r: [PI / 2, 0, 0] }).ext([1.96, 3.2, 0], [[0, .7], [.28, 0], [0, -.9], [-.28, 0]], .32, 0x8ff4ff, em({ r: [PI / 2, 0, 0] }));
+      for (j = -1; j < 2; j += 2) c.sph([0, 5.75, j * 3.6], 1.12, S1, { m: .9, s: [1, .55, .85] });
       ['wgR', 'wgL'].forEach(function (n, u) { var z = u ? -1 : 1; for (i = 0; i < 7; i++) { var L = 13.5 - i * 1.35, a = 1.05 - i * .27; g[n].ext([0, -i * .35, z * i * .1], [[0, .35], [L * .45, .95], [L * .85, .6], [L, -.1], [L * .8, -.55], [L * .3, -.55]], .24, i % 2 ? 0xbff2ff : 0x6ad4ff, em({ e: .72, r: [z * -PI / 2, a, 0] })); if (i < 5) g[n].ext([.15, .2 - i * .35, z * i * .1], [[0, .4], [L * .3, .8], [L * .48, .1], [L * .25, -.5]], .4, 0xffffff, em({ e: .8, r: [z * -PI / 2, a - .06, 0] })); } g[n].limb([0, .6, 0], [0, -2.6, 0], .55, .3, G2, { m: 1, e: .3 }); });
       ['sk1', 'sk2'].forEach(function (n, u) { var w = u ? 2.5 : 1.1, L = u ? 7.4 : 5.8; g[n].ext([0, 0, 0], [[-w * .8, 0], [w * .8, 0], [w * 1.2, -L * .8], [0, -L], [-w * 1.2, -L * .8]], .3, 0xb4bce0).ext([0, 0, 0], [[-w * 1.2, -L * .8], [0, -L], [w * 1.2, -L * .8], [w * 1.1, -L * .7], [0, -L * .88], [-w * 1.1, -L * .7]], .44, G2, em({ e: .5 })); });
-      SD.forEach(function (q) { k = q[0]; var z = q[1]; g.pel.ext([.1, .5, z * 2.6], [[-1.5, 0], [1.5, 0], [1.2, -3.2], [0, -4.2], [-1.2, -3.2]], .4, S1, { m: 1, r: [0, 0, z * -.3] }).ext([.1, .4, z * 2.85], [[0, -.8], [.5, -1.8], [0, -3], [-.5, -1.8]], .4, 0x8ff4ff, em({ r: [0, 0, z * -.3] })); g['sh' + k].ext([-.4, -.8, z * 1.6], [[0, 0], [-.9, 1.2], [-2.7, 2.9], [-1.4, .2], [-.5, -1.2]], .24, 0xffffff, { e: .55 }); });
+      SD.forEach(function (q) { k = q[0]; var z = q[1]; g.pel.ext([.1, .5, z * 2.15], [[-1.2, 0], [1.2, 0], [.95, -2.7], [0, -3.6], [-.95, -2.7]], .28, S1, { m: 1, r: [0, 0, z * -.3] }).ext([.1, .4, z * 2.32], [[0, -.8], [.5, -1.8], [0, -3], [-.5, -1.8]], .4, 0x8ff4ff, em({ r: [0, 0, z * -.3] })); g['sh' + k].ext([-.4, -.8, z * 1.6], [[0, 0], [-.9, 1.2], [-2.7, 2.9], [-1.4, .2], [-.5, -1.2]], .24, 0xffffff, { e: .55 }); });
     } }),
     // Glutschmiedin: Obsidianpanzer mit Lavarissen, Feuermähne, Hörner, glühender Hammer
-    glut: mix(KBASE, { ham: 'glut', ac: 0xff5a14, sp: 0xffa22a, h1: 0xd42a0c, h2: 0xff7a1c, h3: 0x8c1606, v1: 0x1c1418, v2: 0x2c1e24, v3: 0x34222a, pl: 0x4a3a44, bt: 0x33272d, pan: 0x171014, gl: 0x241a1e, hb: 0x1c1216, be: 0x4a2412, bet: 0xff7a1a, eye: 0xffa01a, x: function (g, C) {
+    glut: mix(KBASE, { ham: 'glut', brow: 0x6a1c0c, ac: 0xff5a14, sp: 0xffa22a, h1: 0xd42a0c, h2: 0xff7a1c, h3: 0x8c1606, v1: 0x1c1418, v2: 0x2c1e24, v3: 0x34222a, pl: 0x4a3a44, bt: 0x33272d, pan: 0x171014, gl: 0x241a1e, hb: 0x1c1216, be: 0x4a2412, bet: 0xff7a1a, eye: 0xffa01a, x: function (g, C) {
       var c = g.chest, h = g.head, i, j, k, L1 = 0xff5a14, L2 = 0xffc23a;
-      for (j = -1; j < 2; j += 2) { h.limb([-.1, 3.9, j * 1.9], [-.5, 5.3, j * 3.4], .72, .56, 0x2a1c22, { m: .7 }).limb([-.5, 5.3, j * 3.4], [.5, 7.2, j * 3.7], .56, .34, 0x2a1c22, { m: .7 }).limb([.5, 7.2, j * 3.7], [1.7, 8.5, j * 3.0], .34, .05, L2, EM).tor([-.3, 4.6, j * 2.7], .66, .14, L1, em({ r: [0, 0, j * 1.1], n: 8 })); h.limb([1.75, 1.15, j * 1.05], [1.3, .3, j * 1.3], .07, .03, L1, EM); }
-      for (i = 0; i < 5; i++) h.cone([.2 - i * .5, 4.6 - i * .12, (i % 2 ? .5 : -.5)], .62, 2.6 - i * .15, i % 2 ? L2 : 0xff7a1c, em({ e: .7, r: [0, .5 + i * .2, (i % 2 ? .25 : -.25)], n: 6 }));
+      for (j = -1; j < 2; j += 2) { h.limb([.2, 4.1, j * 1.35], [.1, 5.1, j * 2.1], .4, .3, 0x2a1c22, { m: .7 }).limb([.1, 5.1, j * 2.1], [.7, 6.3, j * 2.2], .3, .17, 0x2a1c22, { m: .7 }).limb([.7, 6.3, j * 2.2], [1.4, 7.0, j * 1.8], .17, .03, L2, EM); }
+      for (i = 0; i < 5; i++) h.cone([.0 - i * .5, 4.4 - i * .1, (i % 2 ? .5 : -.5)], .5, 1.7 - i * .1, i % 2 ? L2 : 0xff7a1c, em({ e: .7, r: [0, .5 + i * .2, (i % 2 ? .25 : -.25)], n: 6 }));
       g.pt3.limb([0, 0, 0], [-4.6, .2, 0], .55, .05, L2, EM); g.pt2.limb([0, .6, .5], [-3.6, .7, .4], .3, .3, L2, em({ e: .7 }));
-      crack(c, [[2.62, 6.4, 1.9], [2.85, 5.6, 1.2], [2.75, 5.0, 1.5], [2.62, 4.2, .6], [2.3, 3.2, .3]], L1, .15); crack(c, [[2.7, 6.2, -1.6], [2.85, 5.4, -1.0], [2.72, 4.6, -1.4], [2.3, 3.6, -.9]], L2, .13); crack(c, [[-2.6, 7.4, .9], [-2.75, 6, .3], [-2.7, 4.6, 1.0], [-2.5, 3, .2]], L1, .16);
-      c.lathe([0, -1.4, 0], [[2.05, 0], [1.9, 1.5], [2.15, 3.4]], 14, 0x241a1e, { m: .6, s: [.86, 1, 1.12] }); crack(c, [[1.9, 1.9, -.5], [1.85, 1.0, .3], [1.75, .2, -.2], [1.85, -.8, .4]], L1, .13);
-      for (j = 0; j < 2; j++) c.sph([0, 7.2 - j * .9, -3.5 - j * .5], 1.85 - j * .14, j ? 0x2c1e24 : 0x4a3a44, { m: .9, s: [1, .58, 1] }); c.cone([.1, 7.9, -3.9], .5, 2.2, L2, em({ e: .8, r: [0, 0, -.6], n: 5 })).tor([0, 7.0, -3.6], 1.8, .15, L1, EM);
-      SD.forEach(function (q) { k = q[0]; var z = q[1]; crack(g['th' + k], [[1.5, -.6, z * .6], [1.6, -1.9, z * .1], [1.45, -3, z * .7], [1.3, -4.6, z * .2]], L1, .14); crack(g['fa' + k], [[1.3, -.8, 0], [1.25, -1.8, z * .5], [1.1, -3, 0]], L2, .12); g['ha' + k].box([1.05, -.05, 0], .3, .34, .8, L1, em({ e: .9, b: .5 })); g['ft' + k].box([.9, -1.62, 0], 2.2, .1, 1.2, L1, EM); });
+      crack(c, [[1.75, 6.4, 1.5], [2.14, 5.6, 1.0], [2.12, 5.0, 1.2], [2.05, 4.2, .5], [1.9, 3.2, .25]], L1, .1); crack(c, [[1.8, 6.2, -1.3], [2.14, 5.4, -.9], [2.06, 4.6, -1.1], [1.85, 3.6, -.7]], L2, .09); crack(c, [[-1.95, 7.2, .7], [-2.1, 6, .9], [-2.1, 4.6, 1.2], [-1.8, 3, .9]], L1, .12);
+      c.lathe([0, -1.4, 0], [[1.9, 0], [1.62, 1.5], [1.86, 3.4]], 18, 0x241a1e, { m: .6, s: [.86, 1, 1.12] }); crack(c, [[1.62, 1.9, -.4], [1.5, 1.0, .25], [1.42, .2, -.2], [1.55, -.8, .3]], L1, .09);
+      SD.forEach(function (q) { k = q[0]; var z = q[1]; crack(g['th' + k], [[1.42, -.6, z * .6], [1.55, -1.9, z * .1], [1.36, -3, z * .6], [1.26, -4.6, z * .2]], L1, .1); g['ft' + k].box([.9, -1.62, 0], 2.2, .1, 1.2, L1, EM); });
       ['sk1', 'sk2'].forEach(function (n, u) { var w = u ? 2.3 : 1.5, L = u ? 6.6 : 7; g[n].ext([0, 0, 0], [[-w * .9, 0], [w * .9, 0], [w * 1.1, -L * .82], [w * .35, -L * .9], [0, -L], [-w * .5, -L * .86], [-w * 1.1, -L * .78]], .32, 0x3a1c12).ext([0, 0, 0], [[-w * 1.1, -L * .78], [-w * .5, -L * .86], [0, -L], [w * .35, -L * .9], [w * 1.1, -L * .82], [w, -L * .72], [0, -L * .88], [-w, -L * .7]], .46, L1, em({ e: .85 })); });
     } })
   };
   function kyra(sk) { return function () {
-    var C = KSKIN[sk], h = hum({ top: C.v1, sleeve: KSK, fore: C.gl, skin: KSK, pants: C.pan, boots: C.bt, glove: C.gl, arm: 1.02, leg: 1.36, fat: .94, noTorso: true, dim: { hipY: 12.6, th: 6.5, sh: 6.5, shW: 3.2, hipW: 1.7, ua: 4.8, fa: 4.8, shY: 6 } }), g = h.geo, R = h.R, i, j, a;
+    var C = KSKIN[sk], h = hum({ top: C.v1, sleeve: KSK, fore: KSK, skin: KSK, pants: C.pan, boots: C.bt, glove: KSK, arm: .86, leg: 1.2, fat: .9, noTorso: true, dim: { hipY: 12.8, th: 6.7, sh: 6.6, shW: 2.85, hipW: 1.55, ua: 4.8, fa: 4.8, shY: 6 } }), g = h.geo, R = h.R, i, j, a;
     ['pt1', 'pt2', 'pt3', 'bt1', 'bt2', 'ham', 'sk1', 'sk2', 'wgR', 'wgL'].forEach(function (n) { g[n] = new Geo(); });
-    // Kopf: blonde Mähne mit Pony, eisblaue Augen, Stirnband
-    var f = g.head = new Geo(); f.sph([0, 2.05, 0], 2.12, KSK, { s: [1, 1.05, .92], e: .42 }).sph([.62, .72, 0], 1.32, KSK, { s: [.98, .86, .86], e: .42 }).cyl([-.2, -1.1, 0], .95, .9, 1.8, KSK); // weiches, schmales Gesicht
-    for (i = -1; i < 2; i += 2) f.sph([0, 1.75, i * 1.9], .42, KSK, { s: [.8, 1.1, .5] }).sph([1.84, 1.72, i * .82], .39, 0xf4f8ff, { s: [.42, .92, 1.02], e: .3 }).sph([1.98, 1.68, i * .8], .31, C.eye, em({ s: [.4, 1.12, .92], e: .8 })).sph([2.1, 1.64, i * .79], .13, 0x061226, { s: [.4, 1.2, 1] }).sph([2.1, 1.86, i * .72], .08, 0xffffff, EM).box([1.9, 2.2, i * .88], .16, .055, .5, 0x5a3a28, { r: [i * -.08, 0, i * -.2], b: .5 }).sph([.1, .95, i * 1.86], .2, C.ac, EM);
-    f.cone([1.9, 1.0, 0], .13, .4, KSK, { n: 6, e: .5 }).box([1.8, .5, 0], .06, .045, .24, 0xc8485e, { b: .5, e: .3 });
-    f.sph([-.35, 2.75, 0], 2.42, C.h1, { s: [1.04, 1.0, 1.05] }).tor([-.05, 2.95, 0], 2.36, .2, C.hb).box([2.3, 2.98, 0], .14, .26, .6, C.ac, em({ b: .4 }));
-    for (i = 0; i < 7; i++) f.cone([1.3 - abs(i - 3) * .16, 4.3, -1.5 + i * .5], .55, 2.2 + (i % 2) * .5, i % 2 ? C.h1 : C.h2, { r: [0, -2.05 + abs(i - 3) * .08, (i - 3) * .2], n: 6 }); // Pony
-    for (i = -1; i < 2; i += 2) f.limb([1.1, 3.4, i * 1.8], [1.35, -.9, i * 1.95], .5, .16, C.h2).limb([.4, 3.3, i * 2.1], [.3, -.4, i * 2.2], .55, .2, C.h1);
-    for (i = 0; i < 7; i++) f.cone([-1.3, 3.4, -1.5 + i * .5], .7, 2.6, i % 2 ? C.h1 : C.h2, { r: [(i - 3) * -.22, 2.1, 0], n: 6 });
-    f.tor([-2.3, 4.5, 0], .75, .3, C.ac, em({ r: [0, .9, 0], n: 10 }));
-    ['pt1', 'pt2', 'pt3'].forEach(function (n, k) { var w = [1.15, 1.25, .95][k]; g[n].limb([0, 0, 0], [-3.6, 0, 0], w, [1.3, 1.0, .12][k], C.h1); for (i = 0; i < 4; i++) g[n].limb([0, sin(i * 1.6) * w * .6, cos(i * 1.6) * w * .6], [-3.7 - (k === 2 ? i * .3 : 0), sin(i * 1.6) * (k === 2 ? .5 : w * .7), cos(i * 1.6) * (k === 2 ? .5 : w * .7)], w * .5, [w * .55, w * .45, .08][k], i % 2 ? C.h2 : C.h3, { n: 6 }); });
+    // Kopf: feines Gesicht, Seitenscheitel, lose Strähnen, Pferdeschwanz
+    var f = g.head = new Geo(); human(f, { skin: KSK, dark: KSD, eye: C.eye, brow: C.brow || 0x8a6426, lip: 0xb4505c, f: 1 });
+    f.sph([-.42, 2.72, 0], 2.16, C.h1, { s: [1.02, 1.0, 1.0] }).sph([-1.1, 2.0, 0], 1.75, C.h3, { s: [.9, 1.1, 1.05] }); if (!C.nob) f.tor([-.12, 3.02, 0], 2.1, .13, C.hb).box([1.98, 3.1, 0], .1, .2, .42, C.ac, em({ b: .4 }));
+    var S0 = [1.15, 4.35, .55], ST = [[1.95, 3.35, -.35, 1.75, 2.35, -1.55, .46], [1.75, 3.6, -.9, 1.2, 2.2, -1.98, .5], [1.2, 3.9, -1.3, .55, 2.3, -2.12, .55], [1.95, 3.45, 1.1, 1.6, 2.3, 1.78, .42], [1.4, 3.8, 1.45, .8, 2.1, 2.05, .5]];
+    ST.forEach(function (q, n) { f.limb(S0, [q[0], q[1], q[2]], .3, q[6], n % 2 ? C.h1 : C.h2, { n: 7 }).limb([q[0], q[1], q[2]], [q[3], q[4], q[5]], q[6], .1, n % 2 ? C.h1 : C.h2, { n: 7 }); }); // Pony fällt vom Scheitel zur Seite
+    for (i = -1; i < 2; i += 2) f.limb([.75, 2.9, i * 1.9], [1.12, 1.1, i * 1.92], .34, .26, C.h2, { n: 7 }).limb([1.12, 1.1, i * 1.92], [1.05, -1.0, i * 1.72], .26, .05, C.h2, { n: 7 }).limb([.1, 2.9, i * 2.0], [.1, .5, i * 2.0], .42, .1, C.h1, { n: 7 }).sph([-.05, .75, i * 1.86], .14, C.ac, EM); // Strähnen vor den Ohren, Ohrstecker
+    for (i = 0; i < 6; i++) f.limb([-.2 + (i % 2) * .2, 4.75, -1.0 + i * .4], [-2.3, 4.45, -.3 + i * .12], .42, .4, i % 2 ? C.h3 : C.h1, { n: 7 }); // nach hinten gebunden
+    f.tor([-2.5, 4.5, 0], .62, .22, C.ac, em({ r: [0, .9, 0], n: 10 }));
+    ['pt1', 'pt2', 'pt3'].forEach(function (n, k) { var w = [.86, 1.02, .78][k]; g[n].limb([0, 0, 0], [-3.6, 0, 0], w, [1.05, .82, .1][k], C.h1); for (i = 0; i < 4; i++) g[n].limb([0, sin(i * 1.6) * w * .6, cos(i * 1.6) * w * .6], [-3.7 - (k === 2 ? i * .3 : 0), sin(i * 1.6) * (k === 2 ? .5 : w * .7), cos(i * 1.6) * (k === 2 ? .5 : w * .7)], w * .5, [w * .55, w * .45, .08][k], i % 2 ? C.h2 : C.h3, { n: 6 }); });
     // Oberkörper: Kampfweste mit Neon-Nähten, freie Taille
-    var c = g.chest; c.lathe([0, -1.8, 0], [[0, 0], [2.0, .1], [1.75, 1.8], [2.0, 3.4], [2.55, 5.8], [2.5, 7.2], [1.8, 8.6], [.95, 9.3], [0, 9.4]], 14, KSK, { s: [.8, 1, 1.12] });
-    c.lathe([0, 1.9, 0], [[1.95, 0], [2.24, .3], [2.75, 2.4], [2.82, 3.8], [2.3, 5.4], [1.5, 6.4]], 14, C.v1, { s: [.84, 1, 1.12] }).tor([0, 2.05, 0], 2.05, .24, C.ac, em({ s: [.84, 1, 1.12] }));
-    for (i = -1; i < 2; i += 2) c.sph([1.35, 5.2, i * 1.15], 1.42, C.v3, { s: [.85, .92, 1] }); if (!C.gi) for (i = -1; i < 2; i += 2) c.box([2.2, 6.6, i * 1.3], .16, 1.3, .13, C.ac, em({ r: [i * -.45, 0, 0] })).limb([-.1, 8.2, i * 1.5], [1.7, 6.4, i * 1.7], .4, .4, C.v2);
-    if (!C.gi) c.box([2.42, 4.3, 0], .1, 1.6, .1, STEEL, { m: 1 }).tor([0, 7.35, 0], 1.45, .42, C.v2).tor([.1, 7.7, 0], 1.4, .13, C.ac, EM);
-    for (i = 0; i < 2; i++) c.sph([1.52 - i * .05, .9 - i * 1.1, .5], .55, KSK, { s: [.27, .85, .9] }).sph([1.52 - i * .05, .9 - i * 1.1, -.5], .55, KSK, { s: [.27, .85, .9] });
-    if (!C.gi) c.box([-2.0, 5, 0], .5, 2.1, 1.3, C.v2, { b: .4, m: .5 }).box([-2.55, 5.3, 0], .1, 1.2, .16, C.ac, EM).box([-2.55, 5.8, 0], .1, .16, .75, C.ac, EM); // Hammerhalterung: Rückenplatte
+    var c = g.chest; c.lathe([0, -1.8, 0], [[0, 0], [1.86, .1], [1.52, 1.8], [1.78, 3.4], [2.26, 5.8], [2.24, 7.0], [1.6, 8.3], [.86, 9.1], [0, 9.3]], 18, KSK, { s: [.8, 1, 1.12] });
+    c.lathe([0, 1.9, 0], [[1.72, 0], [1.94, .3], [2.4, 2.4], [2.46, 3.8], [2.05, 5.2], [1.25, 6.3]], 18, C.v1, { s: [.84, 1, 1.12] }).tor([0, 2.0, 0], 1.84, .13, C.ac, em({ s: [.84, 1, 1.12] }));
+    for (i = -1; i < 2; i += 2) c.sph([1.05, 5.15, i * .98], 1.34, C.v1, { s: [.82, .92, 1], n: 14 }); if (!C.gi) for (i = -1; i < 2; i += 2) c.limb([.1, 7.9, i * 1.45], [1.62, 6.5, i * 1.25], .3, .26, C.v2).limb([1.86, 6.3, i * 1.5], [1.5, 2.4, i * 1.25], .07, .07, C.ac, EM);
+    if (!C.gi) c.box([2.04, 4.1, 0], .08, 1.5, .07, STEEL, { m: 1 }).tor([0, 7.5, 0], 1.12, .24, C.v2).tor([.05, 7.75, 0], 1.08, .08, C.ac, EM);
+    for (i = 0; i < 2; i++) c.sph([1.16 - i * .02, .9 - i * 1.1, .46], .6, KSK, { s: [.34, .9, .9] }).sph([1.16 - i * .02, .9 - i * 1.1, -.46], .6, KSK, { s: [.34, .9, .9] });
+    if (!C.gi) c.box([-1.75, 5, 0], .4, 1.8, 1.1, C.v2, { b: .4, m: .5 }).box([-2.16, 5.3, 0], .1, 1.0, .13, C.ac, EM).box([-2.16, 5.8, 0], .1, .13, .6, C.ac, EM); // Hammerhalterung: Rückenplatte
     if (!C.gi) {
-    // Schulterpanzer (Hammerseite groß, links schmal)
-    for (j = 0; j < 3; j++) c.sph([0, 7.2 - j * .85, 3.6 + j * .5], 2.0 - j * .14, j % 2 ? C.v2 : C.pl, { m: .9, s: [1, .55, 1] }); c.tor([0, 7.0, 3.8], 1.95, .16, C.ac, EM).cone([.2, 7.9, 4.0], .5, 2.6, C.sp, em({ e: .7, r: [.6, 0, 0], n: 5 })).cone([-.9, 7.7, 4.1], .4, 1.8, C.sp, em({ e: .7, r: [.8, .4, 0], n: 5 })).cone([1.1, 7.7, 4.1], .36, 1.6, C.sp, em({ e: .7, r: [.8, -.4, 0], n: 5 }));
-    c.sph([0, 6.9, -3.5], 1.5, C.v2, { m: .8, s: [1, .6, 1] });
+    // schmale Schulterkappen, die Hammerseite mit zweiter Lage
+    for (i = -1; i < 2; i += 2) c.sph([0, 6.35, i * 3.15], 1.32, C.pl, { m: .8, s: [1, .72, .92] }).tor([0, 6.05, i * 3.3], 1.2, .09, C.ac, em({ r: [i * .35, 0, 0] })); c.sph([0, 5.75, 3.62], 1.12, C.v2, { m: .8, s: [1, .6, .8] });
     }
-    SD.forEach(function (q) { var k = q[0], z = q[1], n; g['ua' + k].tor([0, -3, 0], .98, .2, C.hb); if (z < 0) for (n = 0; n < 8; n++) g.uaL.box([cos(n * .8) * 1.12, -.8 - n * .28, sin(n * .8) * 1.12], .14, .2, .14, C.ac, EM); if (C.gi) return;
-      g['fa' + k].lathe([0, -4.5, 0], [[1.0, 0], [.9, .8], [1.2, 2.6], [1.4, 3.8]], 12, z > 0 ? C.pl : C.v2, { m: .8 }).box([0, -2.2, z * 1.2], .14, 1.3, .13, C.ac, EM).box([.9, -.6, 0], .4, .7, .6, C.pl, { m: .9, b: .4 });
-      g['ha' + k].box([.5, -.4, 0], .52, .62, .85, C.pan, { b: .5 }); for (n = -1; n < 2; n++) g['ha' + k].box([1.0, -.05, n * .5], .22, .24, .19, C.sp, { m: .8, e: .4 });
-      g['th' + k].box([0, -1.9, z * 1.62], .18, 1.7, .1, C.ac, EM).tor([0, -3.8, 0], 1.5, .22, C.v2); if (z > 0) g.thR.box([.2, -3.2, 1.6], .8, 1, .45, C.v2, { b: .35 });
-      g['sh' + k].lathe([0, -5.6, 0], [[1.3, 0], [1.15, 1.4], [1.5, 4], [1.65, 5]], 12, C.bt, { m: .3 }).box([1.4, -2.6, 0], .3, 1.9, .5, C.v2, { b: .4, m: .6 }).box([1.6, -.1, 0], .5, 1.0, 1.0, C.pl, { m: .9, b: .45 }).box([2.1, -.1, 0], .12, .5, .2, C.ac, EM).tor([0, -4.6, 0], 1.32, .16, C.ac, EM);
-      g['ft' + k].box([.9, -1.36, 0], 2.15, .3, 1.15, C.hb, { b: .4 }).box([2.3, -.8, 0], .85, .55, .98, C.pl, { b: .55, m: .6 }).box([-1.1, -1.0, 0], .3, .6, .9, C.ac, em({ b: .4 })); });
+    SD.forEach(function (q) { var k = q[0], z = q[1], n; g['ha' + k] = gripHand(z, KSK, .84); g['ua' + k].tor([0, -3.1, 0], .84, .1, C.ac, EM); g['fa' + k].sph([.03, -1.2, 0], .84, KSK, { s: [1, 1.6, .95] }); if (C.gi) return;
+      g['th' + k].limb([0, .1, 0], [0, -6.5, 0], 1.62, 1.18, C.pan).limb([0, -.6, z * 1.5], [0, -5.4, z * 1.2], .08, .07, C.ac, EM).tor([0, -4.0, 0], 1.38, .12, C.v2);
+      g['sh' + k].lathe([0, -5.6, 0], [[1.02, 0], [.94, 1.4], [1.3, 3.9], [1.38, 4.9]], 16, C.bt, { m: .3 }).tor([0, -.75, 0], 1.38, .13, C.v2).limb([1.02, -4.4, 0], [1.34, -1.2, 0], .07, .09, C.ac, EM).tor([0, -4.6, 0], 1.04, .09, C.ac, EM);
+      g['ft' + k].box([.9, -1.4, 0], 2.05, .24, 1.0, C.hb, { b: .4 }).box([2.2, -.9, 0], .75, .42, .84, C.bt, { b: .6, m: .3 }).box([-1.05, -1.0, 0], .2, .4, .7, C.ac, em({ b: .4 })); });
     // Hüfte: schwarzer Gürtel mit wehenden Enden
-    g.pel.sph([-.5, -.3, .9], 1.9, C.pan).sph([-.5, -.3, -.9], 1.9, C.pan).cyl([0, .5, 0], 2.55, 2.4, 1.3, C.be, { s: [.88, 1, 1.1] }).tor([0, .55, 0], 2.55, .13, C.ac, em({ s: [.88, 1, 1.1] })).box([2.3, 1.1, 0], .4, .6, .7, C.be, { b: .5 }); if (!C.gi) for (i = -1; i < 2; i += 2) g.pel.box([.2, -.7, i * 2.55], 1.3, 1.1, .28, C.v2, { b: .3, m: .6, r: [i * -.22, 0, 0] }).box([.2, -.7, i * 2.86], .9, .12, .06, C.ac, em({ r: [i * -.22, 0, 0] }));
+    g.pel.sph([-.4, -.35, .82], 1.72, C.pan).sph([-.4, -.35, -.82], 1.72, C.pan).cyl([0, .55, 0], 2.08, 1.96, .95, C.be, { s: [.88, 1, 1.12] }).tor([0, .6, 0], 2.1, .09, C.ac, em({ s: [.88, 1, 1.12] })).box([1.86, 1.0, 0], .26, .42, .5, C.be, { b: .5 }); if (!C.gi) for (i = -1; i < 2; i += 2) g.pel.box([.1, -.4, i * 2.2], .75, .7, .2, C.v2, { b: .35, m: .5, r: [i * -.2, 0, 0] });
     ['bt1', 'bt2'].forEach(function (n, k) { g[n].box([0, -2.6 + k * .3, 0], .16, 2.7 - k * .3, .5, C.be, { b: .5 }).box([0, -4.7 + k * .6, 0], .18, .2, .52, C.bet, em({ e: .6 })).box([0, -4.1 + k * .6, 0], .18, .1, .52, C.bet, em({ e: .6 })); });
     if (C.x) C.x(g, C, R);
     var B = { geo: g, R: R, bw: 92, bh: 78, fy: .62, sc: .97, hh: 12, ownWep: true };
@@ -296,17 +325,4 @@
   tumble('b_bottle', 16, function (g) { g.cyl([0, -3, 0], 1.3, 1.3, 3.6, 0x2a9a5a, { e: .35 }).cyl([0, .5, 0], 1.25, .5, 1.3, 0x2a9a5a, { e: .35 }).cyl([0, 1.7, 0], .48, .5, 1.8, 0x3ac07a, { e: .35 }).tor([0, -1.2, 0], 1.32, .5, 0xffe27a, { e: .3 }); });
   L3.mk2 = { spin: spin, tumble: tumble };
 
-  /* ---- Energiefaust (Urek): goldene Geisterfaust und Lavafaust, zeigen nach +X ---- */
-  function fistGeo(fire) { // Drachenklaue: gepanzerte Hand mit gespreizten Klingenfingern, Zeigerichtung +X
-    var g = new Geo(), j, i, A = fire ? 0x2a100c : OBS, B = fire ? 0x45170e : 0x3a3466, H = fire ? 0xff7a18 : 0xffc21f, T = fire ? 0xffd45a : 0xb45aff, o = { m: .75 };
-    g.sph([1.4, .2, 0], 3.1, A, { m: .75, s: [1.15, .8, 1.2] }).ext([1.4, 2.5, 0], [[-3, 0], [0, 1.4], [3.4, .2], [2, -.5], [-2.4, -.5]], 1.5, B, { m: .9 }).sph([1.5, 3, 0], 1, T, em({ s: [1.3, .6, .9] }));
-    for (j = 0; j < 4; j++) { var z = -3.3 + j * 2.2, k = j === 1 || j === 2 ? 1.3 : 0, sp = 1.42, x1 = 7 + k, x2 = 10.8 + k;
-      g.limb([3.4, .8, z * .85], [x1, 2.4, z * sp], 1.15, .95, A, o).sph([x1, 2.5, z * sp], 1.2, B, { m: .9 }).limb([x1, 2.4, z * sp], [x2, .8, z * sp * 1.04], .92, .66, B, { m: .9 }).box([(x1 + 3.4) / 2, 2.7, z * 1.15], 1.6, .3, .42, H, em({ b: .4, r: [-(z * sp - z * .85) / (x1 - 3.4), .35, 0] })).cone([x2 - .2, .8, z * sp * 1.04], .8, 5.2, H, em({ r: [0, -PI / 2 - .3, 0], n: 6, e: .85 })); }
-    g.limb([.6, -.6, 3.2], [4, -.6, 6.4], 1.2, .95, A, o).limb([4, -.6, 6.4], [6.6, -1.2, 6.4], .85, .6, B, o).cone([6.4, -1.2, 6.4], .7, 3.6, H, em({ r: [0, -PI / 2 - .2, 0], n: 6, e: .85 }));
-    g.limb([-1.4, 0, 0], [-13, 0, 0], 2.3, 3.6, A, o); for (i = 0; i < 4; i++) g.tor([-2.6 - i * 2.9, 0, 0], 2.7 + i * .34, .42, i % 2 ? B : H, i % 2 ? { m: .9, r: [0, PI / 2, 0], n: 12 } : em({ r: [0, PI / 2, 0], n: 12 }));
-    for (j = -1; j < 2; j++) g.ext([-4 - abs(j), 2.2, j * 2.7], [[2, 0], [-6.4, 3.6], [-4.2, .4], [-7, .2], [-4.4, -.8], [0, -.8]], .4, B, { m: .9, r: [j * .22, 0, 0] }).ext([-4 - abs(j), 2.3, j * 2.7], [[1.4, .1], [-6.7, 3.9], [-4.6, 1.2]], .24, H, em({ r: [j * .22, 0, 0], e: .8 }));
-    g.box([-6.4, 3.1, 0], 4, .3, .4, T, EM);
-    return g;
-  }
-  [['w_fist', false], ['w_firefist', true]].forEach(function (q) { def(q[0], function () { return { geo: { f: fistGeo(q[1]) }, bw: 44, bh: 30, fy: .5, n: 1, dirs: 1, noHit: true, sc: 1, hh: 0, pose: function () { return { f: trs(0, 0, 0, 0, 0, 0) }; } }; }); });
 })();

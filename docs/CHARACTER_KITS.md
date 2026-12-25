@@ -6,7 +6,7 @@ Werte (HP, Tempo, Krit …) bleiben in `CHARS`; das Kit beschreibt Ausrüstung u
 ```js
 var CHAR_KITS = {
   apu:  { weapon: 'katana', perk: 'rabe',   legendary: 'kuro',   ult: 'Neon-Iaido',        aura: ['cy', 'mg'], skills: ['sturm', 'tausch', 'dash'] },
-  urek: { weapon: 'fist',   perk: 'leucht', legendary: 'flut',   ult: 'Leuchtturm-Sturz',  aura: ['au', 'wh'], skills: ['brecher', 'gepaeck', 'dash'] },
+  urek: { weapon: 'fist',   perk: 'leucht', legendary: 'flut',   ult: 'Leuchtturm-Sturz',  aura: ['au', 'wh'], skills: ['brecher', 'aura', 'dash'] },
   kyra: { weapon: 'hammer', perk: 'kampf',  legendary: 'himmel', ult: "Kyra's Karatekick", aura: ['ic', 'eb'], skills: ['eiszeit', 'eiswall', 'dash'] }
 };
 ```
@@ -68,9 +68,9 @@ diese Dialoge fangen die Tasten ab, bevor Dash/Ulti greifen. Mobil liegen DASH (
 |---|---|---|---|---|
 | Leertaste (alle) | `dash` | **Neon-Dash** | 3 s (fest) | 76 px Sprint in 0,14 s in Laufrichtung (steht man: Ziel-/Cursorrichtung), 0,25 s unverwundbar, Nachbilder + Leuchtspur, leiser Luftstoß. |
 | Q · Apu | `sturm` | **Sturmklinge** | 9 s (erst nach Stufe 3) | Drei Nutzungen ohne Abklingzeit, Fenster 4 s je Stufe (`SK_STURM_WIN`; verfällt es, startet die Abklingzeit). **1** Dash-Schnitt bis 125 px Richtung Cursor (0,12 s, 0,3 s unverwundbar, Nachbilder): (60 + 6·Lv) × 0,95 auf der Linie. **2** 360°-Kreisschnitt (62 px): × 1,05, Rückstoß, 0,3 s Betäubung. **3** Neon-Wirbelsturm (Radius 36 px, 1,7 s, wandert Richtung Cursor): saugt Gegner an, hebt bis zu 14 kleine Gegner hoch (`e.hz`, kreisen im Trichter, betäubt), Treffer alle 0,15 s × 0,27, Schlussexplosion × 1,15 (1,6 R). HUD: Pips 1/2/3 + Fenster-Leiste unter dem Slot, mobil Punkte + Ring + „2/3". Mehrstufig über `S.hold = true` in `cast()` (keine Abklingzeit setzen). Sounds `sturm` 0–4. |
-| Q · Urek | `brecher` | **Bruchpunkt** | 9 s | Faust in den Boden: 2,5 s −40 % erlittener Schaden (`G.skDR`, in `hurt()`), 0,24 s Telegraph (Risse, Zielkreis), dann violette Kreis-Detonation (74 px × Fläche): (95 + 10·Lv) × 1,9 → 1,0 nach außen, Rückstoß, 0,6 s Betäubung; danach Energiering (0,5 → 1,6 R in 0,55 s) × 0,45 auf jeden Gegner einmal. |
-| Q · Kyra | `eiszeit` | **Eiszeit** | 8 s | Frostwelle in einem geraden Korridor Richtung Cursor (240 × 60 px, × Fläche; Front läuft in 0,42 s durch): (70 + 8·Lv) × 1,7, 0,9 s eingefroren (`e.ice`, Eisblock-Overlay), lange verlangsamt; Eiskristalle, Schneesturm-Schlieren, kalte Aura (Kristalle gedeckelt, `QG`). **Glut & Frost** (`G.ezC`): Kills laden ≈ doppelt so schnell wie die Ulti (`EZ_KILL` 2,2 × `ultFill()`), +2 %/s, jede normale Eiszeit +10 % → etwa halbe Ulti-Ladezeit. Voll: nächste Q = Eis-Welle (300 × 72 px) + 0,55 s später Lava-Welle im selben Korridor, Schaden wie Karatekick-Basis `(380 + 30·Lv) × Ulti-Stufe` × 1,3 (Eis) bzw. × 1,9 (Lava), `SRC = 'ulti'`, Boss-Bonus 10 % + 15 % Max-HP (Eliten anteilig wie Ulti, Prime-Sperre beachtet). HUD: Leiste über den Slots (eisblau, voll pulsierend Eis/Glut), mobil Ring um Q + „GLUT+FROST". Sounds `eiszeit` 0 (Knacken + Wind) / 1 (Grollen + Zischen) / 2 (bereit). |
-| E · Urek | `gepaeck` | **Handgepäck** | 11 s | Packt den dicksten Gegner in 78 px (sonst einen Koffer), bis 2,6 s im Kreis: (90 + 10·Lv) × 0,8 je Treffer. Zweites E: Wurf (330 px) × 1,6 auf der Bahn, Einschlag × 2,3, der Geworfene × 3,2. Boss in Reichweite: Kopfnuss × 5. `e.held` = nicht treffbar. |
+| Q · Urek | `brecher` | **Bruchpunkt** | 9 s | Faust in den Boden: 2,5 s −40 % erlittener Schaden (`G.skDR`, in `hurt()`), 0,24 s Telegraph (Risse, Zielkreis), dann violette Kreis-Detonation (74 px × Fläche): (95 + 10·Lv) × 1,9 → 1,0 nach außen, Rückstoß, 0,6 s Betäubung; danach Energiering (0,5 → 1,6 R in 0,55 s) × 0,45 auf jeden Gegner einmal. **Titanenbruch** (`G.qCh`, `QCH` = 3): jede normale Q lädt einen Punkt, voll: 0,34 s Ausholen, dann drei Aura-Wellen (0 / 0,12 / 0,24 s) im Kegel (±0,96 rad, 260 px × Fläche), je (95 + 10·Lv) × 2,4. HUD: drei Punkte am Q-Feld (`qChHud`, gemeinsam mit Kyra). |
+| Q · Kyra | `eiszeit` | **Eiszeit** | 8 s | Kristallgrat in einem geraden Korridor Richtung Cursor (240 × 60 px, × Fläche; Front läuft in 0,42 s durch): (70 + 8·Lv) × 1,25, 0,9 s eingefroren (`e.ice`), lange verlangsamt; nach `EZ_POP` 0,6 s sprengt die Glut die Kristalle: × 0,6. **Glut & Frost** (`G.qCh`, 3 Punkte, nur durch normale Eiszeiten): 0,2 s Ausholen, Eisdrache im Kegel (±0,64 rad, 270 px × Fläche), 0,5 s später Feuerdrache im selben Kegel. Schaden wie Karatekick-Basis `(380 + 30·Lv) × Ulti-Stufe` × 1,3 (Eis) bzw. × 1,9 (Feuer), `SRC = 'ulti'`, Boss-Bonus 10 % + 15 % Max-HP (Eliten anteilig wie Ulti, Prime-Sperre beachtet). Sounds `eiszeit` 0 Schlag / 1 Glut-Knall / 2 geladen, `kyraQ2` 0 Ausholen / 1 Eis / 2 Feuer. |
+| E · Urek | `aura` | **Königsaura** | 11 s | Aura bricht aus und begleitet Urek bis `AU_MAX` 4 s: alle 0,45 s Puls, bremst, schluckt Geschosse. Zweites E (oder Ablauf): zieht sich zusammen und entlädt sich, stärker je länger sie stand. Sounds `urekE` 0 Ausbruch / 1 Puls / 2 Entladung / 3 Zusammenziehen. |
 | E · Apu | `tausch` | **Rabentausch** | 12 s | Rabe fliegt zum Cursor (185 px), krallt sich fest, hackt. Zweites E in 4 s: Plätze tauschen, an beiden Enden (80 + 9·Lv) × 1,7, Ziel × 2,4, 0,6 s unverwundbar, `G.camO` gleitet die Kamera nach. |
 | E · Kyra | `eiswall` | **Eiswall** | 12 s | Bogen 2,1 rad, 56 px vor Kyra, 3,6 s: schiebt Gegner weg, löscht `ebul`. Zweites E: Splitter (80 + 9·Lv) × 2,4, friert ein. Boss-Kontakt × 0,8, Ablauf × 0,5. |
 
@@ -110,8 +110,8 @@ Ulti-Leiste ein kleines `R`. Mobil: `skTouchDraw` (Icon, Beschriftung Q/DASH, Ab
 
 ## Ultis: Pop-up und Impact (Runde 14)
 
-- **Teil 2** (Urek Inferno-Faust, Kyras Karatekick) hat kein großes diagonales Cut-in mehr, sondern `ultPop(text, farbe)`: kleine dunkle Box
-  mit dünnem Neon-Rand unten im Bild (Mobil bei 73 % Höhe über den Knöpfen), ein Satz, 1,5 s, z. B. „Urek entfacht die Inferno-Faust!",
+- **Teil 2** (Urek Inferno-Phönix, Kyras Karatekick) hat kein großes diagonales Cut-in mehr, sondern `ultPop(text, farbe)`: kleine dunkle Box
+  mit dünnem Neon-Rand unten im Bild (Mobil bei 73 % Höhe über den Knöpfen), ein Satz, 1,5 s, z. B. „Urek entfesselt den Inferno-Phönix!",
   „Kyra entfesselt den Sturmtritt!". Das Cut-in zu Beginn der Ulti und das Banner „ULTI ENTWICKELT" bleiben.
 - **Haupttreffer** aller Ultis über `ultImpact(x, y, R, farbe, stufe)`: Hitstop 65–85 ms, kurzer weißer + farbiger Blitz, EIN weicher
   Schockwellen-Ring (`sshock`), tiefer Bass (`AUD.sfx.ultImpact`). Mehrfach-Ringe (`shockRings`) und große Partikel-Bursts in den
@@ -125,7 +125,7 @@ Apu 130 HP · Rüstung 0 · Schaden ×1,0 (Krit/Mobilität) · Urek **Hyper-DPS-
 wie Katana (1/70) + Bruchpunkt (−40 % Schaden) · Kyra 140 HP · Rüstung 1 · Schaden ×1,1.
 
 ## Debug (`window.__dbg`)
-`kits()`, `skills(['sturm', null, 'dash'])` (Slots setzen, ohne Argument = Kit), `cast(slot)`, `skSt()` (Q-Zustand: Sturmklinge-Stufe/Fenster/Wirbel, Eiszeit-Ladung/Wellen, eingefrorene/angehobene Gegner), `ezC(v)` (Glut-&-Frost-Ladung setzen), `hammer('gsmash')`, `skLv(n)` (Q-Stufe 0–4), `skState()`, `pop()` (aktuelles Ulti-Pop-up), `legend()` (Voraussetzungen der eigenen
+`kits()`, `skills(['sturm', null, 'dash'])` (Slots setzen, ohne Argument = Kit), `cast(slot)`, `skSt()` (Q-Zustand: Sturmklinge-Stufe/Fenster/Wirbel, Eiszeit-Ladung/Wellen, eingefrorene/angehobene Gegner), `qCh(v)` (Q-Ladung 0–3 setzen, Urek + Kyra), `hammer('gsmash')`, `skLv(n)` (Q-Stufe 0–4), `skState()`, `pop()` (aktuelles Ulti-Pop-up), `legend()` (Voraussetzungen der eigenen
 Legendär-Evolution herstellen), `legFx('shadow'|'storm'|'circle'|'iai'|'wave'|'beam'|'rings'|'sky', t)`,
 `offer(['p:rabe','w:katana','p:ueber'])` (Level-up mit festen Karten), `lvAura()` / `auraAt(ph)` (Phase der Blitz-Aura erzwingen).
 
