@@ -1880,6 +1880,69 @@
         voice({ noise: 1, ft: 'highpass', ff: 4000, a: 0.002, d: 0.2, v: 0.05, t: t + 0.1 });
       }
     },
+    /* ---- E-Fähigkeiten: Urek „Handgepäck", Apu „Rabentausch", Kyra „Eiswall" ---- */
+    gepaeck: function (stage) { // 0 = Packen, 1 = Schwung (je halbe Drehung), 2 = Wurf, 3 = Einschlag, 4 = Kopfnuss
+      var S = Math.max(0, Math.min(4, (+stage) | 0)), k; if (!thr('gp' + S, S === 1 ? 90 : 140)) return; var t = ctx.currentTime, r = rnd(0.93, 1.07);
+      if (S === 0) { // Griff: Leder-Klatsch + dumpfer Ruck
+        voice({ noise: 1, ft: 'bandpass', ff: 1500 * r, q: 1.4, a: 0.0006, d: 0.05, v: 0.34, t: t, out: crunch });
+        voice({ type: 'sine', f: 150 * r, f2: 52, g: 0.12, a: 0.002, d: 0.2, v: 0.6, t: t, out: soft });
+        voice({ type: 'sawtooth', f: 62, f2: 96, g: 0.16, ft: 'lowpass', ff: 480, q: 4, a: 0.04, d: 0.12, v: 0.14, t: t + 0.02, out: evil });
+      } else if (S === 1) { // schwerer Luftzug, wandert durchs Panorama
+        var sd = Math.random() < 0.5 ? -0.6 : 0.6;
+        voice({ noise: 1, ft: 'bandpass', ff: 170 * r, q: 1.3, a: 0.07, d: 0.15, v: 0.42, t: t, pan: -sd,
+          ffm: function (fp, t0) { fp.exponentialRampToValueAtTime(820 * r, t0 + 0.1); fp.exponentialRampToValueAtTime(200, t0 + 0.24); }, panm: function (pp, t0) { pp.linearRampToValueAtTime(sd, t0 + 0.22); } });
+        voice({ type: 'sine', f: 58 * r, f2: 78 * r, g: 0.12, a: 0.05, d: 0.12, v: 0.26, t: t, out: soft });
+      } else if (S === 2) { // Wurf
+        swish(t, { r: r, lo: 220, pk: 2300, end: 420, dur: 0.24, pkAt: 0.25, q: 1.8, v: 0.55, rv: 0.2 });
+        voice({ type: 'sawtooth', f: 130, f2: 48, g: 0.2, det: -12, ft: 'lowpass', ff: 900, ff2: 180, fg: 0.2, q: 3, a: 0.004, d: 0.22, v: 0.26, t: t, out: evil });
+        voice({ type: 'sine', f: 120, f2: 44, g: 0.14, a: 0.002, d: 0.22, v: 0.5, t: t, out: soft });
+      } else if (S === 3) { // Einschlag: Knall, Sub-Drop, Geröll
+        voice({ noise: 1, ft: 'highpass', ff: 1500, a: 0.0004, d: 0.03, v: 0.34, t: t });
+        voice({ type: 'sine', f: 135, f2: 25, g: 0.36, a: 0.002, h: 0.04, d: 0.85, v: 0.95, t: t, out: soft });
+        voice({ type: 'sawtooth', f: 70, f2: 28, g: 0.5, det: -14, ft: 'lowpass', ff: 1700, ff2: 80, fg: 0.42, q: 3, a: 0.002, d: 0.55, v: 0.36, t: t, out: evil });
+        voice({ noise: 1, ft: 'lowpass', ff: 2600, ff2: 80, fg: 0.36, a: 0.002, d: 0.5, v: 0.46, t: t + 0.004, out: crunch });
+        for (k = 0; k < (lowPower ? 3 : 7); k++) voice({ noise: 1, ft: 'bandpass', ff: rnd(400, 2200), q: rnd(2, 5), a: 0.0006, d: rnd(0.012, 0.03), v: rnd(0.05, 0.1), t: t + 0.05 + Math.pow(Math.random(), 1.4) * 0.4, pan: rnd(-0.7, 0.7) });
+      } else { // Kopfnuss: trockener Knochenknacks, Glocke im Schädel, tiefer Schlag
+        voice({ noise: 1, ft: 'bandpass', ff: 2400, q: 1.2, a: 0.0004, d: 0.035, v: 0.6, t: t, out: crunch });
+        voice({ type: 'triangle', f: 330, f2: 90, g: 0.05, a: 0.0008, d: 0.12, v: 0.55, t: t, out: crunch });
+        voice({ type: 'sine', f: 105, f2: 27, g: 0.3, a: 0.002, h: 0.03, d: 0.7, v: 0.95, t: t, out: soft });
+        voice({ type: 'sawtooth', f: 58, f2: 26, g: 0.4, ft: 'lowpass', ff: 1200, ff2: 80, fg: 0.35, q: 3, a: 0.002, d: 0.42, v: 0.32, t: t, out: evil });
+        steel(t + 0.01, rnd(620, 720), 0.05, 0.6, 0.4);
+      }
+    },
+    tausch: function (stage) { // 0 = Rabe startet, 1 = krallt sich fest, 2 = Tausch
+      var S = Math.max(0, Math.min(2, (+stage) | 0)), k; if (!thr('rt' + S, 120)) return; var t = ctx.currentTime, r = rnd(0.95, 1.06);
+      function caw(t0, v) { voice({ type: 'sawtooth', f: rnd(760, 860), f2: rnd(440, 520), g: 0.13, ft: 'bandpass', ff: 1400, q: 5, a: 0.008, d: 0.13, v: v, t: t0, out: crunch, rv: 0.35 }); voice({ noise: 1, ft: 'bandpass', ff: 2100, q: 3, a: 0.004, d: 0.09, v: v * 0.6, t: t0 }); }
+      if (S === 0) {
+        caw(t, 0.13);
+        for (k = 0; k < 4; k++) voice({ noise: 1, ft: 'bandpass', ff: 420 * r + k * 70, q: 1.2, a: 0.012, d: 0.05, v: 0.24 - k * 0.04, t: t + 0.03 + k * 0.075, pan: k * 0.18 }); // Flügelschläge
+      } else if (S === 1) {
+        voice({ noise: 1, ft: 'highpass', ff: 2600, a: 0.0005, d: 0.035, v: 0.26, t: t, out: crunch });
+        steel(t, rnd(2600, 3100), 0.025, 0.2, 0.25); voice({ type: 'sine', f: 190, f2: 60, g: 0.08, a: 0.002, d: 0.14, v: 0.42, t: t, out: soft });
+      } else { // rückwärts angesaugt, Riss, zwei Schläge (links und rechts)
+        voice({ noise: 1, ft: 'bandpass', ff: 700, ff2: 7200, fg: 0.07, q: 3, a: 0.06, d: 0.02, v: 0.3, t: t });
+        swish(t + 0.03, { r: r, lo: 900, pk: 7600, end: 700, dur: 0.17, pkAt: 0.2, q: 4, v: 0.36, rv: 0.35 });
+        for (k = 0; k < 2; k++) { var t0 = t + 0.05 + k * 0.07;
+          voice({ type: 'sine', f: 130, f2: 32, g: 0.2, a: 0.002, d: 0.42, v: 0.72, t: t0, out: soft });
+          voice({ noise: 1, ft: 'lowpass', ff: 2400, ff2: 110, fg: 0.24, a: 0.002, d: 0.3, v: 0.34, t: t0, out: crunch, pan: k ? 0.6 : -0.6 }); zapAt(t0, 0.09, k ? 0.6 : -0.6); }
+        steel(t + 0.06, rnd(2500, 2900), 0.04, 0.5, 0.45); caw(t + 0.16, 0.1);
+      }
+    },
+    eiswall: function (stage) { // 0 = Wand wächst, 1 = Schuss abgefangen, 2 = Wand zerspringt
+      var S = Math.max(0, Math.min(2, (+stage) | 0)), i, tt; if (!thr('ew' + S, S === 1 ? 70 : 140)) return; var t = ctx.currentTime;
+      if (S === 1) { voice({ type: 'sine', f: rnd(2300, 3300), a: 0.0008, d: 0.12, v: 0.05, t: t, rv: 0.3 }); voice({ noise: 1, ft: 'bandpass', ff: 5200, q: 6, a: 0.0005, d: 0.02, v: 0.12, t: t, out: crunch }); return; }
+      if (S === 0) {
+        voice({ type: 'sine', f: 60, f2: 110, g: 0.22, a: 0.02, d: 0.25, v: 0.5, t: t, out: soft });
+        voice({ noise: 1, ft: 'lowpass', ff: 300, ff2: 1500, fg: 0.2, q: 2, a: 0.05, d: 0.2, v: 0.3, t: t, out: crunch });
+        for (i = 0; i < (lowPower ? 5 : 11); i++) { tt = t + i * 0.018 + Math.random() * 0.01; voice({ noise: 1, ft: 'bandpass', ff: rnd(2000, 5200) + i * 180, q: rnd(5, 11), a: 0.0005, d: rnd(0.012, 0.03), v: rnd(0.12, 0.2), t: tt, pan: (i % 2 ? 1 : -1) * i * 0.06, out: crunch }); }
+        voice({ type: 'sine', f: 128, f2: 46, g: 0.12, a: 0.002, d: 0.24, v: 0.55, t: t + 0.17, out: soft });
+        return;
+      }
+      voice({ noise: 1, ft: 'highpass', ff: 2400, a: 0.0004, d: 0.06, v: 0.42, t: t, out: crunch });
+      voice({ type: 'sine', f: 125, f2: 34, g: 0.22, a: 0.002, d: 0.45, v: 0.75, t: t, out: soft });
+      voice({ noise: 1, ft: 'bandpass', ff: 3600, ff2: 900, fg: 0.35, q: 0.9, a: 0.002, d: 0.4, v: 0.32, t: t, rv: 0.25 });
+      for (i = 0; i < (lowPower ? 7 : 18); i++) { tt = t + 0.01 + Math.pow(Math.random(), 1.6) * 0.5; voice({ type: 'sine', f: rnd(2200, 6200), a: 0.0006, d: rnd(0.05, 0.22), v: rnd(0.02, 0.045), t: tt, pan: rnd(-0.8, 0.8), rv: 0.35 }); if (i % 2) voice({ noise: 1, ft: 'bandpass', ff: rnd(3000, 7500), q: rnd(5, 12), a: 0.0005, d: rnd(0.008, 0.02), v: rnd(0.08, 0.16), t: tt, pan: rnd(-0.8, 0.8), out: crunch }); }
+    },
     ultImpact: function (k) { // Ulti-Haupttreffer: sehr tiefer Bass-Schlag (Sub-Drop) + trockener Transient, kein Hall-Brei
       if (!thr('uImp', 250)) return; var t = ctx.currentTime, w = Math.max(1, Math.min(1.6, +k || 1));
       voice({ noise: 1, ft: 'highpass', ff: 1800, a: 0.0004, d: 0.025, v: 0.3, t: t });                                       // Transient

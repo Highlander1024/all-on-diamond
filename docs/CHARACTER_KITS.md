@@ -5,9 +5,9 @@ Werte (HP, Tempo, Krit …) bleiben in `CHARS`; das Kit beschreibt Ausrüstung u
 
 ```js
 var CHAR_KITS = {
-  apu:  { weapon: 'katana', perk: 'rabe',   legendary: 'kuro',   ult: 'Neon-Iaido',        aura: ['cy', 'mg'], skills: ['sturm', null, 'dash'] },
-  urek: { weapon: 'fist',   perk: 'leucht', legendary: 'flut',   ult: 'Leuchtturm-Sturz',  aura: ['au', 'wh'], skills: ['brecher', null, 'dash'] },
-  kyra: { weapon: 'hammer', perk: 'kampf',  legendary: 'himmel', ult: "Kyra's Karatekick", aura: ['ic', 'eb'], skills: ['eiszeit', null, 'dash'] }
+  apu:  { weapon: 'katana', perk: 'rabe',   legendary: 'kuro',   ult: 'Neon-Iaido',        aura: ['cy', 'mg'], skills: ['sturm', 'tausch', 'dash'] },
+  urek: { weapon: 'fist',   perk: 'leucht', legendary: 'flut',   ult: 'Leuchtturm-Sturz',  aura: ['au', 'wh'], skills: ['brecher', 'gepaeck', 'dash'] },
+  kyra: { weapon: 'hammer', perk: 'kampf',  legendary: 'himmel', ult: "Kyra's Karatekick", aura: ['ic', 'eb'], skills: ['eiszeit', 'eiswall', 'dash'] }
 };
 ```
 
@@ -18,7 +18,7 @@ var CHAR_KITS = {
 | `legendary` | Charakter-eigene Legendär-Evolution (Waffe Stufe max + Perk ≥ 1, über Datenkern / Diamant-Truhe). |
 | `ult` | Anzeigename der Ulti (die Ulti-Logik selbst bleibt in `ultTiers()` / `startUrekUlt` / `startKyraUlt`). |
 | `aura` | Zwei Farbschlüssel aus `COL` für Randlicht, Bodenschein und Idle-Energie (`drawPresenceBack`, `drawAuraLight`). |
-| `skills` | Slots `[Q, E, Leertaste]` als Fähigkeits-IDs, `null` = leerer Slot. E ist vorbereitet und derzeit frei; Leertaste = `dash` (alle). |
+| `skills` | Slots `[Q, E, Leertaste]` als Fähigkeits-IDs, `null` = leerer Slot. Leertaste = `dash` (alle). |
 
 Hilfsfunktion: `kitOf(id?)` → Kit des Charakters (Standard: aktueller Lauf).
 
@@ -53,7 +53,7 @@ Stellschrauben: `KURO_DK`, `FLUT_DK/RK/CK`, `HIM_DK/RK/CK`.
 |---|---|---|
 | Laufen / Zielen | Linksklick halten oder WASD / Maus | Stick links (schwebend) / Auto-Zielen |
 | Q-Fähigkeit (Charakter) | `Q` | runder Knopf oben links neben ULTI („Q") |
-| E-Slot | `E` (vorbereitet, leer) | – |
+| E-Fähigkeit | `E` (zweites `E` = Stufe 2) | Knopf `E` |
 | Neon-Dash (alle) | `Leertaste` | runder Knopf direkt links neben ULTI („DASH") |
 | Ulti | `R` oder Rechtsklick | großer ULTI-Knopf rechts unten |
 | Pause / DPS | `ESC`/`P` · `T` | ❚❚ |
@@ -70,6 +70,11 @@ diese Dialoge fangen die Tasten ab, bevor Dash/Ulti greifen. Mobil liegen DASH (
 | Q · Apu | `sturm` | **Sturmklinge** | 9 s (erst nach Stufe 3) | Drei Nutzungen ohne Abklingzeit, Fenster 4 s je Stufe (`SK_STURM_WIN`; verfällt es, startet die Abklingzeit). **1** Dash-Schnitt bis 125 px Richtung Cursor (0,12 s, 0,3 s unverwundbar, Nachbilder): (60 + 6·Lv) × 0,95 auf der Linie. **2** 360°-Kreisschnitt (62 px): × 1,05, Rückstoß, 0,3 s Betäubung. **3** Neon-Wirbelsturm (Radius 36 px, 1,7 s, wandert Richtung Cursor): saugt Gegner an, hebt bis zu 14 kleine Gegner hoch (`e.hz`, kreisen im Trichter, betäubt), Treffer alle 0,15 s × 0,27, Schlussexplosion × 1,15 (1,6 R). HUD: Pips 1/2/3 + Fenster-Leiste unter dem Slot, mobil Punkte + Ring + „2/3". Mehrstufig über `S.hold = true` in `cast()` (keine Abklingzeit setzen). Sounds `sturm` 0–4. |
 | Q · Urek | `brecher` | **Bruchpunkt** | 9 s | Faust in den Boden: 2,5 s −40 % erlittener Schaden (`G.skDR`, in `hurt()`), 0,24 s Telegraph (Risse, Zielkreis), dann violette Kreis-Detonation (74 px × Fläche): (95 + 10·Lv) × 1,9 → 1,0 nach außen, Rückstoß, 0,6 s Betäubung; danach Energiering (0,5 → 1,6 R in 0,55 s) × 0,45 auf jeden Gegner einmal. |
 | Q · Kyra | `eiszeit` | **Eiszeit** | 8 s | Frostwelle in einem geraden Korridor Richtung Cursor (240 × 60 px, × Fläche; Front läuft in 0,42 s durch): (70 + 8·Lv) × 1,7, 0,9 s eingefroren (`e.ice`, Eisblock-Overlay), lange verlangsamt; Eiskristalle, Schneesturm-Schlieren, kalte Aura (Kristalle gedeckelt, `QG`). **Glut & Frost** (`G.ezC`): Kills laden ≈ doppelt so schnell wie die Ulti (`EZ_KILL` 2,2 × `ultFill()`), +2 %/s, jede normale Eiszeit +10 % → etwa halbe Ulti-Ladezeit. Voll: nächste Q = Eis-Welle (300 × 72 px) + 0,55 s später Lava-Welle im selben Korridor, Schaden wie Karatekick-Basis `(380 + 30·Lv) × Ulti-Stufe` × 1,3 (Eis) bzw. × 1,9 (Lava), `SRC = 'ulti'`, Boss-Bonus 10 % + 15 % Max-HP (Eliten anteilig wie Ulti, Prime-Sperre beachtet). HUD: Leiste über den Slots (eisblau, voll pulsierend Eis/Glut), mobil Ring um Q + „GLUT+FROST". Sounds `eiszeit` 0 (Knacken + Wind) / 1 (Grollen + Zischen) / 2 (bereit). |
+| E · Urek | `gepaeck` | **Handgepäck** | 11 s | Packt den dicksten Gegner in 78 px (sonst einen Koffer), bis 2,6 s im Kreis: (90 + 10·Lv) × 0,8 je Treffer. Zweites E: Wurf (330 px) × 1,6 auf der Bahn, Einschlag × 2,3, der Geworfene × 3,2. Boss in Reichweite: Kopfnuss × 5. `e.held` = nicht treffbar. |
+| E · Apu | `tausch` | **Rabentausch** | 12 s | Rabe fliegt zum Cursor (185 px), krallt sich fest, hackt. Zweites E in 4 s: Plätze tauschen, an beiden Enden (80 + 9·Lv) × 1,7, Ziel × 2,4, 0,6 s unverwundbar, `G.camO` gleitet die Kamera nach. |
+| E · Kyra | `eiswall` | **Eiswall** | 12 s | Bogen 2,1 rad, 56 px vor Kyra, 3,6 s: schiebt Gegner weg, löscht `ebul`. Zweites E: Splitter (80 + 9·Lv) × 2,4, friert ein. Boss-Kontakt × 0,8, Ablauf × 0,5. |
+
+**Ketten E → Q** (`skChainSet`/`skChainUse`, 1,6 s, Q-Feld leuchtet, +6 % Ulti): Urek zweiter Bruchpunkt am Einschlagort, Apu zwei stehende Wirbel an den Tauschpunkten, Kyra Eiszeit sprengt den Wall und trifft × 1,45. Mit roter Waffe zählen Q und E × 4 (`SK_RED`).
 
 **Q-Upgrades:** Level-up-Karte „FÄHIGKEIT · Q" (Typ `t: 's'`, ab Level 3, Gewicht 1,5) in 4 Stufen (`SK_UP`, Stufe 2–5):
 +30 % Schaden → −15 % Abklingzeit → +25 % Fläche & +15 % Schaden → Meisterschaft (+40 % Schaden, −10 % Abklingzeit, +10 % Fläche).
