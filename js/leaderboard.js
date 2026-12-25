@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 var W = window;
-var MAPS = { airport: 1, karaoke: 1, disco: 1, casino: 1 }, MODES = { classic: 1, endless: 1 }, CHARS = { apu: 1, urek: 1, kyra: 1 };
+var MAPS = { airport: 1, karaoke: 1, disco: 1, casino: 1 }, MODES = { classic: 1, endless: 1, rush: 1 }, CHARS = { apu: 1, urek: 1, kyra: 1 };
 var TIMEOUT = 6000, downUntil = 0, cache = {}, sent = {};
 function now() { return Date.now(); }
 function cfg() {
@@ -53,13 +53,14 @@ function clean(r) {
   if (!(o.kills >= 0 && o.kills <= 200000 && o.kills <= o.time_s * 120 + 500)) return null;
   if (!(o.level >= 1 && o.level <= 999)) return null;
   if (o.mode === 'classic' && o.time_s > 900) return null; // Classic dauert höchstens 10 min (+Reserve)
+  if (o.mode === 'rush' && o.time_s < 25) return null; // fünf Bosse brauchen länger
   return o;
 }
 function list(map, mode) {
   if (!MAPS[map] || !MODES[mode]) return Promise.reject(new Error('lb-arg'));
   var k = map + '|' + mode, c = cache[k];
   if (c && now() - c.t < 45000) return Promise.resolve(c.rows);
-  return req('/rest/v1/scores?select=name,kills,time_s,char,level,created_at&map=eq.' + encodeURIComponent(map) + '&mode=eq.' + encodeURIComponent(mode) + '&order=kills.desc,time_s.asc&limit=20', {})
+  return req('/rest/v1/scores?select=name,kills,time_s,char,level,created_at&map=eq.' + encodeURIComponent(map) + '&mode=eq.' + encodeURIComponent(mode) + '&order=' + (mode === 'rush' ? 'time_s.asc' : 'kills.desc,time_s.asc') + '&limit=20', {})
     .then(function (rows) {
       if (!Array.isArray(rows)) throw new Error('lb-format');
       var out = [];

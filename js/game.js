@@ -207,7 +207,8 @@ var save = { credits: 0, shop: {}, board: [], name: 'Spieler', vol: [70, 80], ru
         // Runde 8: Charakter, Map, Modus, geschaffte Maps (Freischalt-Kette), DPS-Anzeige
         if (o.char === 'apu' || o.char === 'urek' || o.char === 'kyra') save.char = o.char;
         if (typeof o.map === 'string') save.map = o.map;
-        if (o.mode === 'classic' || o.mode === 'endless') save.mode = o.mode;
+        if (o.mode === 'classic' || o.mode === 'endless' || o.mode === 'rush') save.mode = o.mode;
+        if (o.rush && typeof o.rush === 'object' && !Array.isArray(o.rush)) save.rush = o.rush; // Boss-Rush: Bestzeit je Map
         if (o.cleared && typeof o.cleared === 'object' && !Array.isArray(o.cleared)) save.cleared = o.cleared;
         if (typeof o.dpsOn === 'boolean') save.dpsOn = o.dpsOn;
         // Mobil: Steuerung (auto | mouse | touch), Auto-Zielen
@@ -963,6 +964,7 @@ function newRun() {
   initMapState();
   ST = {};
   recalc();
+  if (save.mode === 'rush') G.rushOn = true;
   skInit(); // Runde 13: Fähigkeiten-Slots aus dem Charakter-Kit
   P = { x: 0, y: 0, hp: ST.maxHp, r: 5, tx: 0, ty: 0, mv: false, aim: 0, fl: false, inv: 0, anim: 0, mk: 0, vx: 0, vy: 0, hold: 0 };
   en.length = 0; ebul.length = 0; proj.length = 0; strikes.length = 0; bolts.length = 0; slashes.length = 0;
@@ -984,6 +986,7 @@ function newRun() {
   showScreen(null);
   setMapAud(mapId);
   music('game');
+  if (G.rushOn) { rushInit(); showAlert(TX('BJÖRN-KONFERENZ'), TX('Fünf BjörN, keine Pause. Stell dein Team zusammen.'), 'rd', 2.6); return; }
   showAlert(endless ? TX('ENDLOS-MODUS') : TX('ÜBERLEBE ') + fmtT(M.len), M.sub + (endless ? TX(' · so lange du kannst') : ''), M.col === 'bl' ? 'cy' : M.col === 'ye' ? 'ye' : M.col, 2.4);
 }
 /* Runde 8: Termine je Map; Endlos: Bosse/Schwärme/Truhen laufen weiter (Bosse rotieren, HP steigt pro Runde) */
@@ -994,6 +997,64 @@ function setupMapTimes(M, endless) {
   for (k = 1; k <= 120; k++) BOSS_TIMES.push(lb + k * bi);
   var ls = SWARMS[SWARMS.length - 1]; for (k = 1; k <= 300; k++) SWARMS.push(ls + k * 45);
   var lc = CHEST_TIMES[CHEST_TIMES.length - 1]; for (k = 1; k <= 120; k++) CHEST_TIMES.push(lc + k * 100);
+}
+/* ======================= Boss-Rush „BjörN-Konferenz" (25.12.) =======================
+   Erst RUSH_START Upgrades wählen, dann die fünf BjörN der Map nacheinander, ohne Wellen, Events und Map-Gimmicks. Zwischen den Kämpfen gibt es
+   RUSH_PER Upgrades und eine Karte (Heilung, Extra-Upgrades oder Ulti). Gewertet wird die reine Kampfzeit (G.rush.time). Boss-HP sind fest (RUSH_HP),
+   damit Zeiten vergleichbar sind; G.t springt je Boss auf seinen Termin im Classic-Lauf, damit Gegnerschaden und Transzendenz passen.
+   G.rush = { n: aktueller Boss, ph: 'build' | 'warn' | 'fight' | 'rest', t, time, split: [Kampfzeiten], ask: Karte noch offen } · Bestzeiten: save.rush[map] = { t, char, d } */
+var RUSH_START = 14, RUSH_PER = 5, RUSH_UP = 3, RUSH_HP = [8500, 28000, 80000, 180000, 330000], RUSH_ULT = .03;
+function fmtR(s) { s = max(0, s); var m = floor(s / 60), x = floor((s - m * 60) * 10) / 10; return m + ':' + (x < 10 ? '0' : '') + x.toFixed(1).replace('.', I18.lang() === 'en' ? '.' : ','); }
+function rushBest(map) { var r = save.rush && save.rush[map]; return r && r.t > 0 ? r : null; }
+function rushLv(n) { G.level += n; G.pend += n; G.xp = 0; G.need = xpNeed(G.level); recalc(); checkUltTier(); checkAuraStage(); }
+function rushInit() {
+  G.rush = { n: 0, ph: 'build', t: 0, time: 0, split: [], ask: false }; G.len = 1e9; G.cp = null; G.rou = null; G.spot = null; G.bossNext = BOSS_TIMES.length; G.eliteT = G.rbT = G.annT = 1e9; G.t = 1;
+  rushLv(RUSH_START);
+}
+function rushAsk() { // Karte zwischen den Kämpfen
+  curChoices = [{ t: 'r', id: 'heal' }, { t: 'r', id: 'up' }, { t: 'r', id: 'ult' }]; G.pend++; levelOpen = true; rrBusy = false; tapMark(); sfx('levelup');
+  var box = D.getElementById('cards'); if (!box) { levelOpen = false; G.pend--; return; }
+  box.classList.remove('shuffle'); renderCards(box); showScreen('scr-level');
+}
+function rushCard(id) {
+  if (id === 'heal') return { icon: 'heal', name: TX('Kaffeepause'), kind: TX('TAGESORDNUNG'), lv: 0, desc: TX('Heilt 70 % deiner HP.'), rar: -1 };
+  if (id === 'up') return { icon: 'lern', name: TX('Überstunden'), kind: TX('TAGESORDNUNG'), lv: 0, desc: TX('3 zusätzliche Upgrades.'), rar: -1 };
+  return { icon: 'kraft', name: TX('Chefsache'), kind: TX('TAGESORDNUNG'), lv: 0, desc: TX('Ulti sofort voll geladen, +20 % HP.'), rar: -1 };
+}
+function rushApply(id) {
+  if (id === 'heal') { P.hp = min(ST.maxHp, P.hp + ST.maxHp * .7); sfx('heal'); }
+  else if (id === 'up') rushLv(RUSH_UP);
+  else { G.ult = 1; P.hp = min(ST.maxHp, P.hp + ST.maxHp * .2); }
+}
+function rushBossOn() { for (var i = 0; i < en.length; i++) if (en[i].boss && !en[i].dead) return true; return false; }
+function rushUpdate(dt) {
+  var R = G.rush, i;
+  if (R.ph === 'build') { // Karten werden gewählt (update() öffnet sie über G.pend), danach Vorwarnung
+    if (G.pend > 0 || G.evoQ.length) return;
+    if (R.ask) { R.ask = false; rushAsk(); return; }
+    R.ph = 'warn'; R.t = 0; sfx('siren');
+    showAlert(R.n === 4 ? TX('LETZTER TAGESORDNUNGSPUNKT') : TX('TAGESORDNUNGSPUNKT ') + (R.n + 1), bossNameOf(R.n), 'rd', 2.4); return;
+  }
+  R.t += dt;
+  if (R.ph === 'warn') {
+    if (R.t < 2.4) return;
+    G.t = max(G.t, BOSS_TIMES[R.n]); spawnBoss(R.n); R.ph = 'fight'; R.t = 0;
+  } else if (R.ph === 'fight') {
+    R.time += dt; G.ult = min(1, G.ult + RUSH_ULT * dt);
+    if (rushBossOn()) return;
+    R.split.push(R.t); R.ph = 'rest'; R.t = 0; ebul.length = 0; hzs.length = 0; lanes.length = 0; SRC = 'debug';
+    for (i = 0; i < en.length; i++) if (!en[i].dead) killEnemy(en[i], rnd() * TAU);
+    floatLabel('BjörN ' + (R.n + 1) + '/5 · ' + fmtR(R.split[R.n]), '#ffd84a');
+  } else if (R.ph === 'rest') { // Zeit zum Einsammeln des Datenkerns
+    P.inv = max(P.inv, .3); if (R.t < (R.n === 4 ? 1.6 : 3)) return;
+    if (R.n === 4) { startFinisher(); return; }
+    for (i = 0; i < items.length; i++) if (items[i].k === 'core' || items[i].k === 'chest') { items[i].x = P.x; items[i].y = P.y; }
+    R.n++; R.ph = 'build'; R.ask = true; rushLv(RUSH_PER);
+  }
+}
+function rushEnd(won) { // Bestzeit speichern
+  var R = G.rush, b = rushBest(G.map); if (!won || G.cheat || (b && b.t <= R.time)) return false;
+  save.rush = save.rush || {}; save.rush[G.map] = { t: round(R.time * 10) / 10, char: G.char, d: Date.now() }; return true;
 }
 function xpBase(lv) { // Playtest 2: ab Lv 18 zunehmend steiler (Ziel ≈ Lv 30 bei 5:00, ≈ Lv 55 bei 10:00)
   var b = 5 + (lv - 1) * 4.3 + Math.pow(lv - 1, 1.82) * .58, a = max(0, lv - 18);
@@ -3318,6 +3379,7 @@ function buildChoices() {
   return out;
 }
 function choiceInfo(c) {
+  if (c.t === 'r') return rushCard(c.id);
   if (c.t === 'w') {
     var W0 = WEAPONS[c.id], l = (G.wep[c.id] | 0) + 1, hint = '';
     var EL = evoL(W0).filter(function (ev) { return pasOk(ev.pas); });
@@ -3336,6 +3398,7 @@ function choiceInfo(c) {
   return { icon: 'credits', name: TX('Credit-Chip'), kind: 'BONUS', lv: 0, nw: false, desc: TX('+40 Credits für den Shop.'), rar: -1 };
 }
 function applyChoice(c) {
+  if (c.t === 'r') { rushApply(c.id); recalc(); return; }
   if (c.t === 'w') { if (!G.wep[c.id]) { G.wepOrder.push(c.id); if (discover(c.id)) G.found.push(c.id); } G.wep[c.id] = (G.wep[c.id] | 0) + 1; }
   else if (c.t === 'p') { if (!G.pas[c.id]) G.pasOrder.push(c.id); G.pas[c.id] = (G.pas[c.id] | 0) + 1; }
   else if (c.t === 's') { G.skLv = min(SK_UP.length, (G.skLv | 0) + 1); } // Runde 14: Q-Fähigkeit
@@ -3426,7 +3489,8 @@ function renderCards(box) {
   var fbh = D.getElementById('fbhint');
   if (fbh) fbh.style.display = fbAll ? '' : 'none';
   var rb = D.getElementById('reroll');
-  if (rb) { rb.textContent = TX('Neu würfeln (') + G.rerolls + ')'; rb.disabled = G.rerolls <= 0; rb.style.display = fbAll ? 'none' : ''; }
+  if (rb) { rb.textContent = TX('Neu würfeln (') + G.rerolls + ')'; rb.disabled = G.rerolls <= 0; rb.style.display = fbAll || curChoices[0].t === 'r' ? 'none' : ''; }
+  var lh = D.querySelector('#scr-level h2'); if (lh) lh.textContent = curChoices[0].t === 'r' ? TX('SITZUNGSPAUSE') : G.rush ? TX('NOCH ') + G.pend + TX(' UPGRADES') : 'LEVEL UP!';
 }
 function openLevelUp() {
   curChoices = buildChoices();
@@ -3442,7 +3506,7 @@ function openLevelUp() {
   setTimeout(function () { var f = box.querySelector('.card'); if (f && levelOpen) try { f.focus({ preventScroll: true }); } catch (e) {} }, 60);
 }
 function reroll() {
-  if (!levelOpen || rrBusy || !G || G.rerolls <= 0) return false;
+  if (!levelOpen || rrBusy || !G || G.rerolls <= 0 || (curChoices[0] && curChoices[0].t === 'r')) return false;
   var box = D.getElementById('cards'); if (!box) return false;
   G.rerolls--; rrBusy = true; sfx('reroll');
   var old = curChoices.map(function (c) { return c.t + c.id; }).join(), nc = null;
@@ -4569,7 +4633,7 @@ function achUnlock(id) {
   return true;
 }
 function achCheck() {
-  if (!G || G.cheat) return; // Debug-Eingriffe (skip, god, give …) schalten keine Erfolge frei
+  if (!G || G.cheat || G.rush) return; // Boss-Rush zählt nicht für Erfolge · Debug-Eingriffe (skip, god, give …) schalten keine Erfolge frei
   if (G.kills >= 1000) achUnlock('henk');
   if (G.dead && G.t < 60) achUnlock('heiko');
   if (G.wep.darm) achUnlock('dean');
@@ -4667,9 +4731,8 @@ function update(dt) {
   dpsTick();
   updatePlayer(dt);
   updatePlayerFx(dt);
-  updateSpawns(dt);
-  updateMapGimmick(dt);
-  updateMinigames(dt);
+  if (G.rush) rushUpdate(dt);
+  else { updateSpawns(dt); updateMapGimmick(dt); updateMinigames(dt); }
   updateEnemies(dt);
   updateHazards(dt);
   updateKatana(dt);
@@ -5979,7 +6042,7 @@ function drawCinematics() {
   }
   if (fin) {
     img = charImg('por');
-    drawCutIn((fin.t - .05) / 1.0, img, G.char !== 'apu' ? TX('FINALER SCHLAG') : TX('FINALER SCHNITT'), fmtT(G.len) + ' · ' + mapDef().finSub, 'ye', 'mg');
+    drawCutIn((fin.t - .05) / 1.0, img, G.char !== 'apu' ? TX('FINALER SCHLAG') : TX('FINALER SCHNITT'), (G.rush ? fmtR(G.rush.time) : fmtT(G.len)) + ' · ' + mapDef().finSub, 'ye', 'mg');
     // bildschirmweite Schnitte
     ctx.globalCompositeOperation = 'lighter';
     for (var i = 0; i < fin.lines.length; i++) {
@@ -6042,10 +6105,11 @@ function drawHUD() {
   ctx.globalCompositeOperation = 'lighter'; glowAt('cy', VW * fr, 2.2, 12, .75); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   ctx.fillStyle = 'rgba(255,43,214,.8)'; ctx.fillRect(-60, 4.4, VW + 120, .6);
   // Zeit
-  var tl = fmtT(G.t), tcol = !G.endless && G.t >= G.len - 30 ? (floor(t * 4) % 2 ? '#ffe600' : '#ff2bd6') : '#f4fbff', tw0 = PT ? 62 : 96, th0 = PT ? 15 : 20, ty0 = PT ? 11 : 9;
+  var tl = G.rush ? fmtR(G.rush.time) : fmtT(G.t), tcol = G.rush ? (G.rush.ph === 'fight' ? '#f4fbff' : '#ffd84a') : !G.endless && G.t >= G.len - 30 ? (floor(t * 4) % 2 ? '#ffe600' : '#ff2bd6') : '#f4fbff', tw0 = PT ? 62 : 96, th0 = PT ? 15 : 20, ty0 = PT ? 11 : 9;
   skewBar(VW / 2 - tw0 / 2 - 4, ty0, tw0, th0, 8); ctx.fillStyle = 'rgba(10,5,30,.72)'; ctx.fill(); ctx.strokeStyle = 'rgba(0,240,255,.45)'; ctx.lineWidth = .7; ctx.stroke();
   txt(tl, VW / 2, ty0 + (PT ? 12 : 15.6), PT ? 11 : 14, tcol, 'center');
-  txt((G.endless ? TX('ENDLOS · ') : PT ? '' : TX('ZIEL ') + fmtT(G.len) + ' · ') + mapDef().short.toUpperCase(), VW / 2, ty0 + th0 + 7, 4.4, G.endless ? '#ff6be0' : '#9fe4f2', 'center');
+  if (G.rush) txt('BJÖRN ' + (G.rush.n + 1) + '/5' + (rushBest(G.map) ? TX(' · BESTZEIT ') + fmtR(rushBest(G.map).t) : PT ? '' : ' · ' + mapDef().short.toUpperCase()), VW / 2, ty0 + th0 + 7, 4.4, '#ff9ab0', 'center');
+  else txt((G.endless ? TX('ENDLOS · ') : PT ? '' : TX('ZIEL ') + fmtT(G.len) + ' · ') + mapDef().short.toUpperCase(), VW / 2, ty0 + th0 + 7, 4.4, G.endless ? '#ff6be0' : '#9fe4f2', 'center');
   if (PT) txt(G.kills + ' KILLS', VW / 2, 42, 5, '#ff8be8', 'center');
   else { txt(G.kills + '', RX, 21, 9, '#ffffff', 'right'); ctx.font = fp(9); txt('KILLS', RX - ctx.measureText(G.kills + '').width - 4, 21, 5, '#ff6be0', 'right'); }
   // Waffen + Module
@@ -6194,31 +6258,34 @@ function endRun(won, sub) {
   if (ended) return;
   ended = true; paused = false; levelOpen = false; evoOpen = false; arcMode = null; arcDraw = null; redOffer = null;
   achCheck();
-  var earned = round(max(0, floor(G.kills / 8) + floor(tS() / 60) * 15 + G.bossKills * 120 + G.rbKills * 60 + (won ? 400 : 0) + G.crBonus) * arcK('cr')); // Runde 15: Arcana-Credits
+  var RU = G.rush, rec = RU && rushEnd(won);
+  var earned = round(max(0, floor(G.kills / 8) + floor(tS() / 60) * 15 + G.bossKills * (RU ? 50 : 120) + G.rbKills * 60 + (won ? (RU ? 200 : 400) : 0) + G.crBonus) * arcK('cr')); // Runde 15: Arcana-Credits
   save.credits += earned; save.runs = (save.runs | 0) + 1;
-  var score = G.endless ? G.kills + floor(G.t) : G.kills * 10 + floor(G.t) * 5 + G.level * 50 + G.bossKills * 1000 + G.rbKills * 400 + (won ? 5000 : 0); // Runde 8: Endlos-Wertung = Kills + Zeit
+  var score = RU ? G.bossKills * 1000 + (won ? max(0, 20000 - round(RU.time * 20)) : 0) : G.endless ? G.kills + floor(G.t) : G.kills * 10 + floor(G.t) * 5 + G.level * 50 + G.bossKills * 1000 + G.rbKills * 400 + (won ? 5000 : 0); // Runde 8: Endlos-Wertung = Kills + Zeit
   // Runde 8: Freischalt-Kette (Classic geschafft → nächste Map, Flughafen → Urek)
   var unl = [];
-  if (won && !G.endless && !G.cheat && !(save.cleared && save.cleared[G.map])) {
+  if (won && !G.endless && !RU && !G.cheat && !(save.cleared && save.cleared[G.map])) {
     save.cleared[G.map] = Date.now();
     if (G.map === 'airport') unl.push(TX('Urek ist jetzt spielbar!'));
     if (G.map === 'karaoke') unl.push(TX('Kyra ist jetzt spielbar!'));
     MAP_ORDER.forEach(function (id) { if (MAPS[id].unlock === G.map) unl.push(TX('Neue Map: ') + MAPS[id].name); });
   }
   lastEntryId = Date.now();
-  var entry = { id: lastEntryId, name: save.name || 'Spieler', score: score, time: floor(G.t), kills: G.kills, lvl: G.level, won: !!won, map: G.map, mode: G.endless ? 'endless' : 'classic', char: G.char };
-  save.board.push(entry);
+  var entry = { id: lastEntryId, name: save.name || 'Spieler', score: score, time: RU ? round(RU.time * 10) / 10 : floor(G.t), kills: G.kills, lvl: G.level, won: !!won, map: G.map, mode: RU ? 'rush' : G.endless ? 'endless' : 'classic', char: G.char };
+  if (!RU || won) save.board.push(entry); // Boss-Rush: nur geschaffte Läufe
   save.board.sort(function (a, b) { return (b.kills | 0) - (a.kills | 0) || b.score - a.score; });
-  save.board = save.board.slice(0, 120); // Runde 15: mehr Platz, weil pro Map/Modus gefiltert wird
-  lbEndRow(entry, !G.cheat);
-  var rank = -1; for (var i = 0; i < save.board.length; i++) if (save.board[i].id === lastEntryId) rank = i;
+  var brd = save.board.filter(function (e) { return e.mode === 'rush'; }).sort(function (a, b) { return a.time - b.time; }).slice(0, 60);
+  save.board = save.board.filter(function (e) { return e.mode !== 'rush'; }).slice(0, 120).concat(brd); // Runde 15: mehr Platz, weil pro Map/Modus gefiltert wird
+  lbEndRow(entry, !G.cheat && (!RU || won));
+  var rank = -1, i, rl = RU ? lbLocal(G.map, 'rush') : save.board; for (i = 0; i < rl.length; i++) if (rl[i].id === lastEntryId) rank = i;
   persist();
   var tEl = D.getElementById('endtitle'), sEl = D.getElementById('endsub'), stEl = D.getElementById('endstats');
   if (tEl) {
     tEl.className = 'big px ' + (won ? 'glow-y pulse' : 'glow-r glitch');
-    tEl.textContent = won ? 'YOU SURVIVED' : 'SYSTEM OFFLINE';
+    tEl.textContent = RU && won ? TX('KONFERENZ BEENDET') : won ? 'YOU SURVIVED' : 'SYSTEM OFFLINE';
   }
   var cnm = isUrek() ? 'Urek' : isKyra() ? 'Kyra' : 'Apu';
+  if (RU && !sub) sub = won ? TX('Alle fünf BjörN in ') + fmtR(RU.time) + (rec ? TX('. Neue Bestzeit!') : '.') : TX('Sitzung abgebrochen bei BjörN ') + (RU.n + 1) + '/5.';
   if (G.lostCp && !sub) sub = TX('Die Party ist vorbei – nur ') + G.cp.n + TX(' von 5 Plattentellern erreicht.');
   if (sEl) sEl.textContent = sub || (won ? mapDef().win + ' ' + cnm + (isUrek() ? TX(' lässt die Fäuste sinken.') : isKyra() ? TX(' schultert den Hammer.') : TX(' hält die Stellung.')) : cnm + TX(' wurde überwältigt …'));
   if (stEl) {
@@ -6228,6 +6295,7 @@ function endRun(won, sub) {
       [TX('Punkte'), fmtN(score) + (rank === 0 ? TX('  PLATZ 1!') : rank > 0 ? '  #' + (rank + 1) : '')],
       [TX('Verdiente Credits'), '+' + fmtN(earned)]
     ];
+    if (RU) { rows[0] = [TX('Kampfzeit'), fmtR(RU.time) + (rec ? TX('  BESTZEIT!') : rushBest(G.map) ? TX(' · Bestzeit ') + fmtR(rushBest(G.map).t) : '')]; rows[1] = [TX('Je Boss'), RU.split.map(fmtR).join(' · ') || '–']; rows[5] = [TX('Bosse besiegt'), G.bossKills + ' / 5']; rows[6] = [TX('Map · Modus'), mapDef().short + ' · Boss-Rush']; }
     if (G.achRun.length) { var acr = 0; G.achRun.forEach(function (id) { acr += ACH_BY[id].cr; }); rows.push([TX('Neue Erfolge'), G.achRun.length + ' (+' + fmtN(acr) + ' CR)']); }
     unl.forEach(function (u) { rows.push([TX('FREIGESCHALTET'), u]); });
     stEl.innerHTML = rows.map(function (r, j) { return '<div>' + esc(r[0]) + '</div><div' + (j >= 7 ? ' class="hl"' : '') + '>' + esc(r[1]) + '</div>'; }).join('');
@@ -6386,7 +6454,7 @@ function act(a) {
   switch (a) {
     case 'chars': renderChars(); showScreen('scr-chars'); break;
     case 'maps': renderMaps(); showScreen('scr-maps'); break;
-    case 'mode-classic': case 'mode-endless': save.mode = a === 'mode-classic' ? 'classic' : 'endless'; persist(); renderMaps(); break;
+    case 'mode-classic': case 'mode-endless': case 'mode-rush': save.mode = a.slice(5); persist(); renderMaps(); break;
     case 'dps': save.dpsOn = !save.dpsOn; persist(); renderDpsBtns(); break;
     case 'nums': save.nums = ((save.nums | 0) + 1) % 3; persist(); renderDpsBtns(); break; // Runde 10: An → Nur Krits → Aus
     case 'ctrl': save.ctrl = save.ctrl === 'auto' ? 'mouse' : save.ctrl === 'mouse' ? 'touch' : 'auto'; mobForce = null; persist(); applyCtrl(); break;
@@ -6515,6 +6583,7 @@ function dpsEst() { // Spieler-DPS der letzten 10 s (alle Waffen): Einzelziel-Sp
 }
 var BOSS_EST_S = 21, RBOSS_EST_S = 18; // Runde 9 (Auto-Balancing): Boss-HP = max(Basis, Spieler-DPS × s) – vorher 25/21 s (Bosse standen fast dauerhaft zu zweit im Bild); Mindestdauer ~22 s sichert bossDmgCap
 function setBossHP(e, base, secs) {
+  if (G.rush) { e.hp = e.mhp = e.hpBase = round(RUSH_HP[e.bi | 0] * arcK('bhp')); e.hpEst = 0; e.bornT = G.t; return; } // Boss-Rush: feste HP, sonst wären Zeiten nicht vergleichbar
   var est = dpsEst(), hp = round(max(base, est * secs) * arcK('bhp')); // Runde 15: Arcana-Fluch Boss-HP
   e.hp = e.mhp = hp; e.hpBase = round(base); e.hpEst = round(est); e.bornT = G.t;
 }
@@ -6523,7 +6592,7 @@ function bossDmgCap(e, dmg) {
   var ul = SRC === 'ulti', cap = e.boss ? (ul ? .12 : .06) : (ul ? .4 : .25);
   var mul = ul && e.boss && ult && (ult.kyra || ult.urek) ? ULT_HV_RAW : 1;
   dmg = min(dmg * mul, max(1, ceil(e.mhp * cap * mul)));      // kein Treffer über 6 % (Ulti 12 %, Kyra/Urek-Ulti 21,6 %) der Max-HP
-  var bud = e.mhp / (e.boss ? 22 : 4.7), now = G.t;            // Schadens-Budget pro Sekunde → Boss lebt ≥ ~20 s, Elite ≥ ~4 s
+  var bud = e.mhp / (e.boss ? (G.rush ? 13 : 22) : 4.7), now = G.t;            // Schadens-Budget pro Sekunde → Boss lebt ≥ ~20 s, Elite ≥ ~4 s
   e.bA = max(0, (e.bA || 0) - bud * (now - (e.bT == null ? now : e.bT))); e.bT = now;
   if (e.bA * mul + dmg > bud * mul) { var over = e.bA * mul + dmg - bud * mul; dmg = max(1, round(dmg - over * .92)); }
   else dmg = round(dmg);
@@ -9000,7 +9069,7 @@ function drawR8HUD() {
   mgHUD();
   var cdt = paused || levelOpen || evoOpen ? 0 : clamp(realT - chLast, 0, .05); chLast = realT; drawCheers(cdt);
   if (save.dpsOn) drawDpsMeter();
-  var mp = G.map, lx = 4, ly = PORT ? hudGy : 60;
+  var mp = G.rush ? '' : G.map, lx = 4, ly = PORT ? hudGy : 60;
   if (mp === 'disco' && G.cp) {
     txt(TX('PLATTEN ') + G.cp.n + (G.endless ? '' : '/5'), lx, ly, 6, G.cp.n >= 5 ? '#6dff9a' : '#7ff6ff', 'left');
     for (var i = 0; i < 5 && !G.endless; i++) { ctx.fillStyle = i < G.cp.n ? '#00f0ff' : '#2a2440'; ctx.fillRect(lx + i * 8, ly + 3, 6, 3); }
@@ -9676,10 +9745,10 @@ function renderMaps() {
   var box = D.getElementById('maplist'); if (!box) return;
   if (!mapUnlocked(save.map)) save.map = 'airport';
   selMap = save.map;
-  var mb = D.querySelectorAll('[data-act="mode-classic"],[data-act="mode-endless"]');
+  var mb = D.querySelectorAll('[data-act="mode-classic"],[data-act="mode-endless"],[data-act="mode-rush"]');
   for (var i = 0; i < mb.length; i++) { var on = mb[i].getAttribute('data-act') === 'mode-' + save.mode; mb[i].classList.toggle('on', on); mb[i].setAttribute('aria-pressed', on ? 'true' : 'false'); }
   var md = D.getElementById('modedesc');
-  if (md) md.textContent = save.mode === 'endless' ? TX('Endlos: kein Zeitlimit, Bosse rotieren mit steigender HP, die Schwierigkeit steigt immer weiter. Wertung: Kills + Zeit.') : TX('Classic: Zeitlimit, Bosse, Finisher und YOU SURVIVED. Classic geschafft schaltet die nächste Map frei.');
+  if (md) md.textContent = save.mode === 'rush' ? TX('Boss-Rush „BjörN-Konferenz“: erst 14 Upgrades wählen, dann alle fünf BjörN der Map nacheinander. Keine Wellen, keine Map-Gimmicks. Wertung: reine Kampfzeit.') : save.mode === 'endless' ? TX('Endlos: kein Zeitlimit, Bosse rotieren mit steigender HP, die Schwierigkeit steigt immer weiter. Wertung: Kills + Zeit.') : TX('Classic: Zeitlimit, Bosse, Finisher und YOU SURVIVED. Classic geschafft schaltet die nächste Map frei.');
   box.innerHTML = '';
   MAP_ORDER.forEach(function (id) {
     var M = MAPS[id], lock = !mapUnlocked(id), b = D.createElement('button');
@@ -9688,7 +9757,7 @@ function renderMaps() {
     if (lock) { var x = pc.getContext('2d'); x.fillStyle = 'rgba(6,4,16,.75)'; x.fillRect(0, 0, pc.width, pc.height); }
     b.appendChild(pc);
     b.insertAdjacentHTML('beforeend', '<span class="mn">' + esc(M.name) + (save.cleared && save.cleared[id] ? TX(' <span class="mok" title="Classic geschafft">★</span>') : '') + '</span>' +
-      '<span class="mdur">' + (save.mode === 'endless' ? TX('∞ Endlos') : TX('Dauer ') + fmtT(M.len)) + '</span>' +
+      '<span class="mdur">' + (save.mode === 'rush' ? (rushBest(id) ? TX('Bestzeit ') + fmtR(rushBest(id).t) : TX('5 Bosse')) : save.mode === 'endless' ? TX('∞ Endlos') : TX('Dauer ') + fmtT(M.len)) + '</span>' +
       '<span class="mg2">' + esc(M.gim) + '</span>' + (lock ? TX('<span class="mlock">GESPERRT · ') + esc(M.hint) + '</span>' : ''));
     b.addEventListener('click', function () { if (lock) { sfx('hurt'); return; } save.map = id; selMap = id; persist(); setMapAud(id); renderMaps(); });
     b.addEventListener('dblclick', function () { if (!lock) act('start'); });
@@ -10137,36 +10206,36 @@ var lbTab = { map: null, mode: null }, lbTok = 0;
 function lbOn() { try { return !!(W.LB && W.LB.enabled()); } catch (e) { return false; } }
 function lbDate(ms) { if (!ms) return '–'; var d = new Date(ms), p = function (x) { return (x < 10 ? '0' : '') + x; }; if (I18.lang() === 'en') return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + String(d.getFullYear()).slice(2); }
 function lbCharN(c) { return c === 'urek' ? 'Urek' : c === 'kyra' ? 'Kyra' : 'Apu'; }
-function lbTable(rows, meId) {
+function lbTable(rows, meId, rush) {
   if (!rows.length) return TX('<p class="hint" style="padding:20px">Noch keine Einträge für diese Map. Spiel eine Runde!</p>');
   var h = TX('<table><tr><th>#</th><th>Name</th><th>Kills</th><th>Zeit</th><th>Char</th><th class="lbd">Datum</th></tr>');
   rows.forEach(function (e, i) {
-    h += '<tr' + (meId && e.id === meId ? ' class="me"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(e.name === 'Spieler' ? TX('Spieler') : e.name) + (e.won ? ' ★' : '') + '</td><td>' + fmtN(e.kills) + '</td><td>' + fmtT(e.time) +
+    h += '<tr' + (meId && e.id === meId ? ' class="me"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(e.name === 'Spieler' ? TX('Spieler') : e.name) + (e.won ? ' ★' : '') + '</td><td>' + fmtN(e.kills) + '</td><td>' + (rush ? fmtR(e.time) : fmtT(e.time)) +
       '</td><td class="lbc">' + lbCharN(e.char) + '</td><td class="lbd">' + lbDate(e.date) + '</td></tr>';
   });
   return '<div class="tblwrap">' + h + '</table></div>';
 }
 function lbLocal(map, md) {
-  return save.board.filter(function (e) { return (e.map || 'airport') === map && (e.mode === 'endless' ? 'endless' : 'classic') === md; })
-    .sort(function (a, b) { return (b.kills | 0) - (a.kills | 0) || (b.score | 0) - (a.score | 0); }).slice(0, 20)
-    .map(function (e) { return { id: e.id, name: e.name, kills: e.kills | 0, time: e.time | 0, char: e.char, won: e.won, date: e.id }; });
+  return save.board.filter(function (e) { return (e.map || 'airport') === map && (e.mode === 'endless' || e.mode === 'rush' ? e.mode : 'classic') === md; })
+    .sort(function (a, b) { return md === 'rush' ? a.time - b.time : (b.kills | 0) - (a.kills | 0) || (b.score | 0) - (a.score | 0); }).slice(0, 20)
+    .map(function (e) { return { id: e.id, name: e.name, kills: e.kills | 0, time: +e.time || 0, char: e.char, won: e.won, date: e.id }; });
 }
 function renderBoard() {
   var box = D.getElementById('boardlist'); if (!box) return;
   if (!lbTab.map || !MAPS[lbTab.map]) lbTab.map = MAPS[save.map] ? save.map : 'airport';
-  if (!lbTab.mode) lbTab.mode = save.mode === 'endless' ? 'endless' : 'classic';
+  if (!lbTab.mode) lbTab.mode = save.mode === 'endless' || save.mode === 'rush' ? save.mode : 'classic';
   var map = lbTab.map, md = lbTab.mode, tok = ++lbTok;
   var tabs = '<div class="lbtabs" role="tablist">' + MAP_ORDER.map(function (id) { var M = MAPS[id]; return '<button type="button" role="tab" data-lbmap="' + id + '" class="' + (id === map ? 'on' : '') + '" aria-selected="' + (id === map) + '" style="color:' + M.hx + '">' + esc(M.short) + '</button>'; }).join('') + '</div>' +
-    '<div class="lbmodes"><button type="button" data-lbmode="classic" class="' + (md === 'classic' ? 'on' : '') + '">Classic</button><button type="button" data-lbmode="endless" class="' + (md === 'endless' ? 'on' : '') + TX('">Endlos</button></div>');
+    '<div class="lbmodes"><button type="button" data-lbmode="classic" class="' + (md === 'classic' ? 'on' : '') + '">Classic</button><button type="button" data-lbmode="endless" class="' + (md === 'endless' ? 'on' : '') + TX('">Endlos</button>') + '<button type="button" data-lbmode="rush" class="' + (md === 'rush' ? 'on' : '') + '">Boss-Rush</button></div>';
   var note = D.getElementById('boardnote'), on = lbOn();
-  function paint(rows, txt) { if (tok !== lbTok) return; var t = box.querySelector('.lbbody'); if (t) t.innerHTML = lbTable(rows, lastEntryId); if (note) note.textContent = txt; }
+  function paint(rows, txt) { if (tok !== lbTok) return; var t = box.querySelector('.lbbody'); if (t) t.innerHTML = lbTable(rows, lastEntryId, md === 'rush'); if (note) note.textContent = txt; }
   box.innerHTML = tabs + '<div class="lbbody"></div>';
   var btns = box.querySelectorAll('[data-lbmap],[data-lbmode]');
   for (var i = 0; i < btns.length; i++) btns[i].addEventListener('click', function () { var m = this.getAttribute('data-lbmap'), o = this.getAttribute('data-lbmode'); if (m) lbTab.map = m; if (o) lbTab.mode = o; renderBoard(); });
   paint(lbLocal(map, md), on ? TX('Lade Online-Bestenliste …') : TX('Lokal gespeichert (nur dieses Gerät).'));
   if (!on) return;
   W.LB.list(map, md).then(function (rows) {
-    paint(rows.map(function (r) { return { name: r.name, kills: r.kills, time: r.time_s, char: r.char, date: r.date }; }), 'Online · Top 20 · ' + MAPS[map].short + ' · ' + (md === 'endless' ? TX('Endlos') : 'Classic'));
+    paint(rows.map(function (r) { return { name: r.name, kills: r.kills, time: r.time_s, char: r.char, date: r.date }; }), 'Online · Top 20 · ' + MAPS[map].short + ' · ' + (md === 'rush' ? 'Boss-Rush' : md === 'endless' ? TX('Endlos') : 'Classic'));
   }, function () { paint(lbLocal(map, md), TX('Online-Bestenliste nicht erreichbar – lokale Einträge.')); });
 }
 function lbEndRow(entry, ok) { // Rundenende: Eintragen mit Namen (nur wenn konfiguriert und kein Debug-Lauf)
@@ -10175,7 +10244,7 @@ function lbEndRow(entry, ok) { // Rundenende: Eintragen mit Namen (nur wenn konf
   if (el.hidden) return;
   var row = { name: entry.name, map: entry.map, mode: entry.mode, char: entry.char, kills: entry.kills, time_s: entry.time, level: entry.lvl };
   if (!ok || !W.LB.clean(row)) { el.innerHTML = '<span class="lbst">' + (!ok ? TX('Debug-Lauf – keine Online-Wertung.') : TX('Lauf zu kurz für die Online-Bestenliste.')) + '</span>'; return; }
-  el.innerHTML = TX('<input type="text" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Spielername"><button type="button" class="primary">Online eintragen</button><span class="lbst">Online-Bestenliste · ') + esc(MAPS[entry.map].short) + ' · ' + (entry.mode === 'endless' ? TX('Endlos') : 'Classic') + '</span>';
+  el.innerHTML = TX('<input type="text" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Spielername"><button type="button" class="primary">Online eintragen</button><span class="lbst">Online-Bestenliste · ') + esc(MAPS[entry.map].short) + ' · ' + (entry.mode === 'rush' ? 'Boss-Rush' : entry.mode === 'endless' ? TX('Endlos') : 'Classic') + '</span>';
   var inp = el.querySelector('input'), b = el.querySelector('button'), st = el.querySelector('.lbst');
   inp.value = save.name && save.name !== 'Spieler' ? save.name : '';
   inp.placeholder = TX('Dein Name');
@@ -10429,7 +10498,7 @@ W.__dbg = {
   unlockAll: function () { MAP_ORDER.forEach(function (m) { save.cleared[m] = 1; }); persist(); if (curScreen === 'scr-chars') renderCharsR8(); if (curScreen === 'scr-maps') renderMaps(); return save.cleared; },
   lockAll: function () { save.cleared = {}; save.char = 'apu'; save.map = 'airport'; persist(); return true; },
   go: function (map, md, ch) { // Lauf direkt starten: go('disco', 'endless', 'urek')
-    if (map && MAPS[map]) save.map = map; if (md === 'classic' || md === 'endless') save.mode = md; if (ch && CHARS[ch]) save.char = ch;
+    if (map && MAPS[map]) save.map = map; if (md === 'classic' || md === 'endless' || md === 'rush') save.mode = md; if (ch && CHARS[ch]) save.char = ch;
     if (!mapUnlocked(save.map) || !charUnlocked(save.char)) W.__dbg.unlockAll();
     newRun(); return W.__dbg.r8();
   },

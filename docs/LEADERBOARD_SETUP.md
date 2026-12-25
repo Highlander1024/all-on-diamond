@@ -37,7 +37,7 @@ create table if not exists public.scores (
   created_at timestamptz not null default now(),
   name       text not null check (char_length(name) between 1 and 16),
   map        text not null check (map in ('airport', 'karaoke', 'disco', 'casino')),
-  mode       text not null check (mode in ('classic', 'endless')),
+  mode       text not null check (mode in ('classic', 'endless', 'rush')),
   "char"     text not null check ("char" in ('apu', 'urek', 'kyra')),
   kills      int  not null check (kills between 0 and 200000),
   time_s     int  not null check (time_s between 10 and 36000),
@@ -120,7 +120,7 @@ Wenn unter der Tabelle „Online-Bestenliste nicht erreichbar – lokale Einträ
 
 ## Was das Spiel abfragt (zur Info)
 
-- Lesen: `GET /rest/v1/scores?select=name,kills,time_s,char,level,created_at&map=eq.<map>&mode=eq.<classic|endless>&order=kills.desc,time_s.asc&limit=20`
+- Lesen: `GET /rest/v1/scores?select=name,kills,time_s,char,level,created_at&map=eq.<map>&mode=eq.<classic|endless|rush>&order=kills.desc,time_s.asc` (Boss-Rush: `order=time_s.asc&limit=20`
 - Eintragen: `POST /rest/v1/scores` mit `{name, map, mode, char, kills, time_s, level}`
 
 Mitgeschickt wird der Header `apikey: <Publishable key>`. Bei einem alten `anon`-JWT kommt zusätzlich `Authorization: Bearer <key>` dazu.
