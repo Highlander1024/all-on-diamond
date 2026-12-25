@@ -22,9 +22,11 @@
     airport: { src: 'music/airport.mp3', gain: 0.5, len: 7471059 }, // 136 BPM, 169,4 s
     karaoke: { src: 'music/karaoke.mp3', gain: 0.5, len: 4704000 }, // 126 BPM, 106,7 s
     disco: { src: 'music/disco.mp3', gain: 0.5, len: 5462710 },     // 124 BPM, 123,9 s
-    casino: { src: 'music/casino.mp3', gain: 0.5, len: 4939200 }    // 120 BPM, 112,0 s
+    casino: { src: 'music/casino.mp3', gain: 0.5, len: 4939200 },   // 120 BPM, 112,0 s
+    bahn: { src: 'music/bahn.mp3', gain: 0.48, len: 4490182 },      // 132 BPM, 101,8 s
+    raben: { src: 'music/raben.mp3', gain: 0.45, len: 4704000 }     // 108 BPM, 106,7 s
   };
-  var MAPS = { airport: 1, karaoke: 1, disco: 1, casino: 1 }, mapId = 'airport';
+  var MAPS = { airport: 1, karaoke: 1, disco: 1, casino: 1, bahn: 1, raben: 1 }, mapId = 'airport';
   var LOOP_PAD = 2048, LOOP_SR = 44100, LOAD_TIMEOUT_BUF = 12000;
   var FADE = 1.0, LOAD_TIMEOUT = 6000;
 

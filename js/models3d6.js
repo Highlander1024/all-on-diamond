@@ -1,4 +1,4 @@
-/* All on Diamond: Neon Survivors – models3d5.js
+/* All on Diamond: Neon Survivors – models3d6.js
  * 3D-Figuren, Teil 5: Gegner, Bosse und Deko für U-Bahnhof „Linie 1024“ und Rabenstadt.
  * Blickrichtung aller Modelle: +X, oben: +Y, rechts: +Z.
  */

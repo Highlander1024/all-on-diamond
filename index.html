@@ -610,7 +610,7 @@ body.mob #scr-level.dim{background:rgba(3,1,10,.9)}
 .lbtabs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:8px}
 .lbtabs button{font-size:9px;padding:8px 10px;min-height:36px}
 .lbtabs button.on{background:rgba(255,230,0,.18);border-color:var(--ye);color:var(--ye);box-shadow:0 0 10px rgba(255,230,0,.4)}
-.lbmodes{display:flex;gap:6px;justify-content:center;margin-bottom:10px}
+.lbmodes{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:10px}
 .lbmodes button{font-size:9px;padding:7px 12px;min-height:34px}
 .lbmodes button.on{background:rgba(0,240,255,.16);border-color:var(--cy);color:var(--cy)}
 td.lbd,th.lbd{color:#89a;font-size:12px;white-space:nowrap}
@@ -736,7 +736,9 @@ th{border-bottom-width:1px}
   #scr-evo .card canvas{width:44px;height:44px}
   #scr-evo .card .nm{font-size:14px}#scr-evo .card .ds{font-size:12px}
 }
-@media (max-width:760px){.modesw{flex-wrap:wrap}.modesw button{flex:1 1 30%!important}}
+@media (min-width:900px){#scr-maps .maps{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#scr-maps .maps.one{display:block}#scr-maps .maps:not(.one) .mapcard canvas{aspect-ratio:5/2;object-fit:cover}}
+@media (min-width:900px) and (max-height:800px){#scr-maps .maps:not(.one) .mapcard canvas{aspect-ratio:7/2}#scr-maps .mapcard{gap:4px}}
+@media (max-width:760px){.lbmodes button{flex:0 0 auto;white-space:nowrap}.modesw{flex-wrap:wrap}.modesw button{flex:1 1 30%!important}}
 </style>
 </head>
 <body>
@@ -927,7 +929,7 @@ th{border-bottom-width:1px}
 <script src="js/models3d2.js"></script>
 <script src="js/models3d3.js"></script>
 <script src="js/models3d4.js"></script>
-<script src="js/models3d5.js"></script>
+<script src="js/models3d6.js"></script>
 <script src="js/config.js"></script>
 <script src="js/leaderboard.js"></script>
 <script src="js/game.js"></script>

@@ -13,6 +13,9 @@ Files (44.1 kHz stereo MP3, 160 kbps, ~-11 LUFS, peaks <= -1 dBFS):
   karaoke.mp3  "Neon Survivors - Karaoke"  darksynth with cheesy ballad organ hooks + key change, 126 BPM, F minor, 56 bars, 106.67 s
   disco.mp3    "Neon Survivors - Disco"    dark italo-disco, four-on-the-floor, octave bass, 124 BPM, G minor, 64 bars, 123.87 s
   casino.mp3   "Neon Survivors - Casino"   noir darksynth, jazzy minor chords, swung hats, 120 BPM, C minor, 56 bars, 112.00 s
+  bahn.mp3     "Neon Survivors - U-Bahn"  driving techno darksynth with rail-joint rhythm, 132 BPM, A minor, 56 bars, 101.82 s
+  raben.mp3    "Neon Survivors - Rabenstadt"  gothic darksynth with harpsichord, organ, choir, bells, 108 BPM, D harmonic minor, 48 bars, 106.67 s
+               (bahn/raben: python3 tools/music/maps56.py <bahn|raben> <out.mp3>)
   boss.mp3     "Neon Survivors - Boss"     intense darksynth, distorted reese bass, choir pads, 145 BPM, D minor, 64 bars, 105.93 s
 
 Seamless loops: each file holds the loop plus 2048 samples of wrap-around padding at both

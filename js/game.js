@@ -10513,6 +10513,7 @@ W.__dbg = {
             if (me2.type === 'turret' && me2.ls && (me2.ls === 2 || me2.st < .6)) { var ca3 = cos(me2.la), sa3 = sin(me2.la), rx3 = P.x - me2.x, ry3 = P.y - me2.y, al3 = rx3 * ca3 + ry3 * sa3, pp3 = -rx3 * sa3 + ry3 * ca3; if (al3 > 0 && al3 < TUR_LEN && abs(pp3) < 14) { var sg = pp3 >= 0 ? 1 : -1; ax += -sa3 * sg * .3; ay += ca3 * sg * .3; nn++; } } }
           if (nn) { var al = sqrt(ax * ax + ay * ay) || 1; P.tx = P.x + ax / al * 40; P.ty = P.y + ay / al * 40; P.mv = true; }
         }
+        var bx9 = botX(); if (bx9) { P.tx = bx9[0]; P.ty = bx9[1]; P.mv = true; }
         if (dbgMgBot) { var mt = mgBotTarget(); if (mt) { P.tx = mt[0]; P.ty = mt[1]; P.mv = true; } }
       }
       realT += 1 / 60; update(1 / 60);
@@ -10705,7 +10706,7 @@ W.__dbg = {
     if (cmd === 'stop') { PF.on = false; PF.sec = false; }
     return o;
   },
-  run: function () { return G ? { hurtBy: G.hurtBy, gemsN: G.gemsN, chests: G.chests, hurtN: G.hurtN, eliteKills: G.eliteKills, annN: G.annN, bossKills: G.bossKills, rbN: G.rbN, rbKills: G.rbKills, primeKill: G.primeKill, primeFin: G.primeFin, achRun: G.achRun.slice(), ultUses: G.ultUses } : null; }
+  run: function () { return G ? { hurtBy: G.hurtBy, train: G.bahn && [G.bahn.id, G.bahn.tot], rab: G.rab && G.rab.n, gemsN: G.gemsN, chests: G.chests, hurtN: G.hurtN, eliteKills: G.eliteKills, annN: G.annN, bossKills: G.bossKills, rbN: G.rbN, rbKills: G.rbKills, primeKill: G.primeKill, primeFin: G.primeFin, achRun: G.achRun.slice(), ultUses: G.ultUses } : null; }
 };
 var dbgSpeed = 1, dbgPickFn = null, dbgFreeze = false, dbgBloom = 1, dbgNoSpawn = false, dbgMgBot = false;
 
@@ -12251,19 +12252,19 @@ function r3MapThumb(id) {
 }
 /*__R3Z__*/
 /* ======================= Runde 20 (25.12.): U-Bahnhof „Linie 1024" · Rabenstadt · Nightmare · Tagesflug =======================
-   Alles Neue steht in diesem Block, die Figuren in js/models3d5.js. Im übrigen Code gibt es nur kurze Haken (bahnRun, rabRun, modeRun, runMode, bossRage …).
+   Alles Neue steht in diesem Block, die Figuren in js/models3d6.js. Im übrigen Code gibt es nur kurze Haken (bahnRun, rabRun, modeRun, runMode, bossRage …).
    Bahnhof:   feste Gleise alle BAHN.gap Einheiten; ein Zug überrollt alles auf dem Gleis, auch den Spieler (G.bahn).
    Rabenstadt: „Der Rabe gibt": drei Karten, eine davon verdeckt; wer keine zieht, bekommt den Schwarzen Peter (G.rab).
    Nightmare: save.mode 'nightmare', je Map nach dem Classic-Sieg; Faktoren in NMK, Verfolger „Nachtmahr" (G.mahr), Siege in save.nm.
    Tagesflug: save.mode 'daily', Map + Charakter + zwei Regeln aus dem UTC-Datum (dailyDef), für alle gleich. */
 MAP_ORDER.push('bahn', 'raben');
-MAPS.bahn = { id: 'bahn', name: 'U-Bahnhof „Linie 1024"', short: 'U-Bahn', len: 600, tk: 1.25, ts: 1.5, col: 'te', hx: '#2fe6b0', tc: '#5affd0',
+MAPS.bahn = { id: 'bahn', name: 'U-Bahnhof „Linie 1024"', short: 'U-Bahn', len: 600, tk: 1.3, ts: 1.5, col: 'te', hx: '#2fe6b0', tc: '#5affd0',
   gim: 'Züge rasen über die Gleise und überrollen alles, auch dich. Locke Gegner auf die Schienen! Mini-Spiele: Gepäckband-Rallye, Sicherheitskontrolle.', unlock: 'casino', hint: 'Schaffe Casino · Classic',
   bossT: [120, 240, 360, 480, 570], swarms: [40, 87, 147, 200, 260, 313, 373, 427, 487, 540, 568], chests: [120, 220, 320, 420, 520],
   tick: 'BAHNSTEIG', stamp: 'UNGÜLTIG', sub: 'U-Bahnhof „Linie 1024"', finSub: 'DIE LINIE GEHÖRT DIR', win: 'Endstation erreicht. Pünktlich.',
   sw: ['Umsteiger aus allen Richtungen', 'Feierabendverkehr'], elite: ['u_check', 'u_vend', 'u_sweep'], summon: ['u_dodger', 'u_rat'],
   pools: [['u_dodger', 'u_dodger', 'u_rat'], ['u_dodger', 'u_rat', 'u_check', 'u_pigeon'], ['u_check', 'u_vend', 'u_dodger', 'u_pigeon', 'u_rat']] };
-MAPS.raben = { id: 'raben', name: 'Rabenstadt', short: 'Rabenstadt', len: 600, tk: 1.3, ts: 1.5, col: 'vi', hx: '#a878ff', tc: '#c8a0ff',
+MAPS.raben = { id: 'raben', name: 'Rabenstadt', short: 'Rabenstadt', len: 600, tk: 1.36, ts: 1.5, col: 'vi', hx: '#a878ff', tc: '#c8a0ff',
   gim: 'Der Rabe gibt: Zieh rechtzeitig eine von drei Karten. Eine ist verdeckt: Joker oder Schwarzer Peter. Mini-Spiel: Jackpot-Jagd.', unlock: 'bahn', hint: 'Schaffe U-Bahn · Classic',
   bossT: [120, 240, 360, 480, 570], swarms: [40, 87, 147, 200, 260, 313, 373, 427, 487, 540, 568], chests: [120, 220, 320, 420, 520],
   tick: 'AUSRUFER', stamp: '♦', sub: 'Endstation Rabenstadt', finSub: 'DER TISCH IST LEER', win: 'Der Rabe hat keine Karten mehr.',
@@ -12560,7 +12561,7 @@ var PROP_X = {
 };
 
 /* ======================= Modi: Nightmare und Tagesflug ======================= */
-var NMK = { hp: 1.55, dmg: 1.25, spd: 1.08, bhp: 1.3, bdmg: 1.2, alp: .022 }; // Faktoren Gegner/Bosse, Anteil „Alptraum"-Gegner
+var NMK = { hp: 1.55, dmg: 1.15, spd: 1.08, bhp: 1.3, bdmg: 1.15, up: .4, alp: .022 }; // Faktoren Gegner/Bosse, up = Schadens-Zuwachs bis 10:00, Anteil „Alptraum"-Gegner
 function nmUnlocked(id) { return !!(save.cleared && save.cleared[id]); }
 function runMode() { return G.rush ? 'rush' : G.endless ? 'endless' : G.nm ? 'nightmare' : G.dy ? 'daily' : 'classic'; }
 var MODE_N = { classic: 'Classic', endless: 'Endlos', rush: 'Boss-Rush', nightmare: 'Nightmare', daily: 'Tagesflug' };
@@ -12589,12 +12590,12 @@ function modeAlert(M) {
   else showAlert(TX('TAGESFLUG'), DAY_R[G.dy.a].n + ' + ' + DAY_R[G.dy.b].n + ' · ' + M.short, 'cy', 2.8);
 }
 function modeMob(e) { // Haken in spawnEnemy
-  if (G.nm) { e.hp = e.mhp = e.hp * NMK.hp; e.dmg *= NMK.dmg; e.spd *= NMK.spd;
+  if (G.nm) { e.hp = e.mhp = e.hp * NMK.hp; e.dmg *= NMK.dmg + NMK.up * min(1.5, G.t / 600); e.spd *= NMK.spd;
     if (!e.big && G.t > 45 && rnd() < NMK.alp) { e.nx = ri(1, 3); e.hp = e.mhp = e.hp * (e.nx === 2 ? 8 : 4); e.kbr = max(e.kbr, .6); e.r += 1; if (e.nx === 1) e.spd *= 1.45; } } // Alptraum: 1 schnell, 2 zäh, 3 explodiert
   if (dyOn('fast')) e.spd *= 1.2; if (dyOn('hart')) e.hp = e.mhp = e.hp * 1.4;
 }
 function modeBoss(e) { // Haken nach setBossHP
-  e.nx = 0; var k = (G.nm ? NMK.bhp : 1) * (dyOn('hart') ? 1.2 : 1); if (k !== 1) { e.hp = e.mhp = round(e.mhp * k); e.hpBase = round(e.hpBase * k); } if (G.nm) e.dmg *= NMK.bdmg;
+  e.nx = 0; var k = (G.nm ? NMK.bhp : 1) * (dyOn('hart') ? 1.2 : 1); if (k !== 1) { e.hp = e.mhp = round(e.mhp * k); e.hpBase = round(e.hpBase * k); } if (G.nm) e.dmg *= NMK.bdmg + NMK.up * min(1.5, G.t / 600);
   if (e.rb == null && !e.prime && (G.nm || e.type === 'vb4')) { e.ph2 = true; e.enr = false; }
 }
 /* ---- Der Nachtmahr: unverwundbarer Verfolger. Weglaufen, bis er verblasst, oder mit der Ulti verbannen ---- */
@@ -12651,6 +12652,13 @@ function renderDaily(box) { // eine große Karte statt der Map-Auswahl
   b.addEventListener('dblclick', function () { act('start'); }); box.appendChild(b);
 }
 
+function botX() { // Test-Bot (__dbg.sim): runter vom Gleis, weg vom Nachtmahr, offene Karte ziehen
+  var B = G.bahn, M = G.mahr, R = G.rab, d, dx, dy, b = null;
+  if (B && B.ph && abs(P.y - B.y) < 44) return [P.x, B.y + (P.y < B.y ? -80 : 80)];
+  if (M) { dx = P.x - M.x; dy = P.y - M.y; d = sqrt(dx * dx + dy * dy) || 1; if (d < 110) return [P.x + dx / d * 60 - dy / d * 20, P.y + dy / d * 60 + dx / d * 20]; }
+  if (R && R.cards && R.age > .3) { R.cards.forEach(function (c) { if (c.hid) return; dx = c.x - P.x; dy = c.y - P.y; dx = dx * dx + dy * dy; if (!b || dx < d) { b = c; d = dx; } }); return b && [b.x, b.y]; }
+  return null;
+}
 /* ---- 3D-Look: Böden, Deko, Pfützen ---- */
 (function (o) { for (var k in o) R3BKX[k] = o[k]; })({ bahn: ['u_dodger', 'u_rat', 'u_pigeon', 'u_check', 'u_vend', 'u_sweep', 'b_tick', 'b_bottle', 'p_utrain', 'p_uwagon', 'p_uvend', 'p_drop'], raben: ['v_card', 'v_crow', 'v_lamp', 'v_doc', 'v_scare', 'v_garg', 'b_card', 'b_feath', 'b_flask', 'p_vstat', 'p_drop'] });
 (function (o) { for (var k in o) R3HOV[k] = o[k]; })({ u_pigeon: 1, v_crow: 1, v_lamp: 1 }); (function (o) { for (var k in o) R3ST[k] = o[k]; })({ u_rat: 20, u_vend: 24, u_sweep: 22, v_card: 18, v_scare: 16, v_garg: 20 });
