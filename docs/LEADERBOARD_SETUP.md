@@ -1,7 +1,7 @@
 # Online-Bestenliste einrichten (Supabase)
 
 Das Spiel hat schon alles eingebaut. Ohne Konfiguration nutzt es nur die lokale Bestenliste.
-Sobald `js/config.js` ausgefüllt ist, zeigt das Menü **Bestenliste** pro Map und Modus (Classic oder Endlos) die Online-Top-20.
+Sobald `js/config.js` ausgefüllt ist, zeigt das Menü **Bestenliste** pro Map und Modus (Classic, Endlos, Boss-Rush, Nightmare, Tagesflug) die Online-Top-20.
 Nach jeder Runde kann man sich dann mit Namen eintragen.
 Ist Supabase nicht erreichbar (offline, Artifact-Version mit strenger CSP, Server-Fehler), fällt das Spiel automatisch auf die lokale Liste zurück.
 
@@ -36,14 +36,14 @@ create table if not exists public.scores (
   id         bigint generated always as identity primary key,
   created_at timestamptz not null default now(),
   name       text not null check (char_length(name) between 1 and 16),
-  map        text not null check (map in ('airport', 'karaoke', 'disco', 'casino')),
-  mode       text not null check (mode in ('classic', 'endless', 'rush')),
+  map        text not null check (map in ('airport', 'karaoke', 'disco', 'casino', 'bahn', 'raben')),
+  mode       text not null check (mode in ('classic', 'endless', 'rush', 'nightmare', 'daily')),
   "char"     text not null check ("char" in ('apu', 'urek', 'kyra')),
   kills      int  not null check (kills between 0 and 200000),
   time_s     int  not null check (time_s between 10 and 36000),
   level      int  not null check (level between 1 and 999),
-  -- Plausibilität: Classic dauert höchstens 10 Minuten, nicht mehr als ~120 Kills pro Sekunde
-  constraint scores_classic_len check (mode <> 'classic' or time_s <= 900),
+  -- Plausibilität: Classic, Nightmare und Tagesflug dauern höchstens 10 Minuten, nicht mehr als ~120 Kills pro Sekunde
+  constraint scores_classic_len check (mode in ('endless', 'rush') or time_s <= 900),
   constraint scores_kill_rate  check (kills <= time_s * 120 + 500)
 );
 
@@ -120,7 +120,9 @@ Wenn unter der Tabelle „Online-Bestenliste nicht erreichbar – lokale Einträ
 
 ## Was das Spiel abfragt (zur Info)
 
-- Lesen: `GET /rest/v1/scores?select=name,kills,time_s,char,level,created_at&map=eq.<map>&mode=eq.<classic|endless|rush>&order=kills.desc,time_s.asc` (Boss-Rush: `order=time_s.asc&limit=20`
+- Lesen: `GET /rest/v1/scores?select=name,kills,time_s,char,level,created_at&map=eq.<map>&mode=eq.<classic|endless|rush|nightmare|daily>&order=kills.desc,time_s.asc&limit=20`
+  - Boss-Rush sortiert mit `order=time_s.asc`.
+  - Tagesflug zeigt nur heute: zusätzlich `created_at=gte.<Datum>T00:00:00Z` (UTC).
 - Eintragen: `POST /rest/v1/scores` mit `{name, map, mode, char, kills, time_s, level}`
 
 Mitgeschickt wird der Header `apikey: <Publishable key>`. Bei einem alten `anon`-JWT kommt zusätzlich `Authorization: Bearer <key>` dazu.

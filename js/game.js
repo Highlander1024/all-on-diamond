@@ -207,10 +207,10 @@ var save = { credits: 0, shop: {}, board: [], name: 'Spieler', vol: [70, 80], ru
         // Runde 8: Charakter, Map, Modus, geschaffte Maps (Freischalt-Kette), DPS-Anzeige
         if (o.char === 'apu' || o.char === 'urek' || o.char === 'kyra') save.char = o.char;
         if (typeof o.map === 'string') save.map = o.map;
-        if (o.mode === 'classic' || o.mode === 'endless' || o.mode === 'rush') save.mode = o.mode;
+        if (['classic', 'endless', 'rush', 'nightmare', 'daily'].indexOf(o.mode) >= 0) save.mode = o.mode;
         if (o.rush && typeof o.rush === 'object' && !Array.isArray(o.rush)) save.rush = o.rush; // Boss-Rush: Bestzeit je Map
         if (o.cleared && typeof o.cleared === 'object' && !Array.isArray(o.cleared)) save.cleared = o.cleared;
-        ['story', 'pax'].forEach(function (k) { if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) save[k] = o[k]; }); // Story: gezeigte Kapitel, eingecheckte Passagiere
+        ['story', 'pax', 'nm'].forEach(function (k) { if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) save[k] = o[k]; }); // Story: gezeigte Kapitel, eingecheckte Passagiere
         if (typeof o.dpsOn === 'boolean') save.dpsOn = o.dpsOn;
         // Mobil: Steuerung (auto | mouse | touch), Auto-Zielen
         if (o.ctrl === 'auto' || o.ctrl === 'mouse' || o.ctrl === 'touch') save.ctrl = o.ctrl;
@@ -936,6 +936,7 @@ function recalc() {
     if (bufOn('fever')) ST.cd /= 1.2;
     if (bufOn('luck')) ST.crit += .15;
   }
+  if (G && G.dy) dyST(); // Tagesflug-Regeln
   arcST(); // Runde 15: ARCANA-Karten
   if (P && oldMax && ST.maxHp > oldMax) P.hp += ST.maxHp - oldMax;
   if (P) P.hp = min(P.hp, ST.maxHp);
@@ -944,6 +945,7 @@ function recalc() {
 /* ======================= Lauf starten ======================= */
 function newRun() {
   var chId = CHARS[save.char] && charUnlocked(save.char) ? save.char : 'apu', mapId = MAPS[save.map] && mapUnlocked(save.map) ? save.map : 'airport', M = MAPS[mapId];
+  var DY = save.mode === 'daily' ? dailyDef() : null; if (DY) { chId = DY.ch; mapId = DY.map; M = MAPS[mapId]; } // Tagesflug: Map und Charakter vom Datum
   var endless = save.mode === 'endless', w0 = CHARS[chId].wep, wst = {}; wst[w0] = 1;
   setupMapTimes(M, endless);
   G_TK = M.tk; G_TS = M.ts || 1;
@@ -963,6 +965,7 @@ function newRun() {
     hurtBy: {}, gs: null, gsT: .5, gsN: 0, aura: null, auraT: 4, autoFb: null, ultTierSeen: 0, ultBanner: null,
     rbT: rr(60, 75), rbN: 0, rbKills: 0, rbLast: -1
   };
+  G.dy = DY; G.nm = save.mode === 'nightmare' && nmUnlocked(mapId);
   if (discover(w0)) persist();
   initMapState();
   ST = {};
@@ -990,6 +993,7 @@ function newRun() {
   setMapAud(mapId);
   music('game');
   if (G.rushOn) { rushInit(); showAlert(TX('BJÖRN-KONFERENZ'), TX('Fünf BjörN, keine Pause. Stell dein Team zusammen.'), 'rd', 2.6); return; }
+  if (G.nm || G.dy) { modeAlert(M); return; }
   showAlert(endless ? TX('ENDLOS-MODUS') : TX('ÜBERLEBE ') + fmtT(M.len), M.sub + (endless ? TX(' · so lange du kannst') : ''), M.col === 'bl' ? 'cy' : M.col === 'ye' ? 'ye' : M.col, 2.4);
 }
 /* Runde 8: Termine je Map; Endlos: Bosse/Schwärme/Truhen laufen weiter (Bosse rotieren, HP steigt pro Runde) */
@@ -1080,6 +1084,7 @@ function spawnEnemy(type, x, y, hm) {
   var T = ETYPES[type], hp = T.hp * (hm || hpMul(G.t)) * DIFF_HP * (G.rouMod === 'hp' ? 1.5 : 1) * endK(G.t) * arcK('ehp'); // Runde 15: Arcana-Fluch Gegner-HP
   var e = { id: eid++, type: type, x: x, y: y, hp: hp, mhp: hp, spd: T.spd * ESPD * spdCls(type) * rr(.9, 1.1), dmg: T.dmg * dmgMul(G.t) * arcK('edmg'), r: T.r, xp: T.xp, kbr: T.kb, big: !!T.big,
     col: T.col, kx: 0, ky: 0, fl: 0, slow: 0, cdD: 0, ph: rnd() * 10, q: 0, dead: false, boss: false, fire: rr(1.5, 3), mx: 0, my: 0, mt: 0 };
+  if (G.nm || G.dy) modeMob(e);
   en.push(e); return e;
 }
 function spawnPos(ahead, a) { // Runde 11: Richtung aus den aktiven Wellen-Sektoren (nie aus der Lückenrichtung)
@@ -1101,7 +1106,7 @@ function updateSpawns(dt) {
   var t = G.t;
   wvUpdate(dt); evUpdate(dt); // Runde 11
   var bossK = 1; for (var i = 0; i < en.length; i++) if (en[i].boss && !en[i].dead) bossK = min(bossK, en[i].rb != null ? .7 : BOSS_MOB_K);
-  var tc = tS(t), target = min(994 * MOB_K, (18 + tc * .7 * (G.map !== 'airport' ? .8 : 1)) * DIFF_N) * bossK * (bufOn('boo') ? 1.35 : 1) * min(1.6, arcK('cnt')); // Runde 15: Arcana-Fluch +Gegner (gedeckelt, ECAP bleibt)
+  var tc = tS(t), target = min(994 * MOB_K, (18 + tc * .7 * (G.map !== 'airport' ? .8 : 1)) * DIFF_N) * bossK * (bufOn('boo') ? 1.35 : 1) * (dyOn('voll') ? 1.35 : 1) * min(1.6, arcK('cnt')); // Runde 15: Arcana-Fluch +Gegner (gedeckelt, ECAP bleibt)
   G.spawnT -= dt;
   if (G.spawnT <= 0) {
     G.spawnT = .1;
@@ -1136,7 +1141,7 @@ function swarm(i) {
   var t = tS(), hm = hpMul(G.t) * .8, type, n, k;
   var pool = t < 120 ? ['drone', 'drone', 'dog'] : t < 240 ? ['junkie', 'drone', 'dog', 'bomb'] : t < 400 ? ['bag', 'junkie', 'cyborg', 'spider', 'ghost', 'bomb'] : ['cyborg', 'bag', 'mech', 'junkie', 'spider', 'ghost', 'dog'];
   var MP = mapDef(); if (MP.pools) pool = MP.pools[t < 200 ? 0 : t < 480 ? 1 : 2];
-  showAlert(TX('SCHWARM!'), MP.id === 'karaoke' ? (i % 4 ? TX('Die Polonaise kommt') : TX('Das Publikum kreist dich ein')) : MP.id === 'disco' ? (i % 4 ? TX('Formation auf der Tanzfläche') : TX('Tanzkreis um dich herum')) : MP.id === 'casino' ? (i % 4 ? TX('Die Bank schickt Verstärkung') : TX('Alle Tische gegen dich')) : (i % 4 ? TX('Formation im Anflug') : TX('Sie kreisen dich ein')), 'mg', 2);
+  showAlert(TX('SCHWARM!'), MP.sw ? MP.sw[i % 4 ? 0 : 1] : MP.id === 'karaoke' ? (i % 4 ? TX('Die Polonaise kommt') : TX('Das Publikum kreist dich ein')) : MP.id === 'disco' ? (i % 4 ? TX('Formation auf der Tanzfläche') : TX('Tanzkreis um dich herum')) : MP.id === 'casino' ? (i % 4 ? TX('Die Bank schickt Verstärkung') : TX('Alle Tische gegen dich')) : (i % 4 ? TX('Formation im Anflug') : TX('Sie kreisen dich ein')), 'mg', 2);
   addTrauma(.25);
   var bk = evBossOn() ? BOSS_SWARM_K : 1; // Runde 19: im BjörN-Kampf nur kleine Schwärme
   var V = wvState(), kind = i % 4 === 0 ? 0 : i % 2 ? 1 : 2; // Runde 11: 0 Kessel (Ring mit breiter Lücke, selten) · 1 Wand · 2 Bogen aus der Hauptrichtung
@@ -1173,13 +1178,13 @@ function spawnBoss(n) {
   e.bq = []; e.step = null; e.chase = 2; e.cyc = 0; e.dir = 0; e.tele = 0; e.spiralA = 0; e.shield = 0; e.dirS = 1;
   if (!air) e.mb = G.map;
   if (i === 4 && air) { e.prime = true; e.enr = false; e.radar = null; e.sq = null; e.chase = 1.4; }
-  setBossHP(e, (air ? BOSS_HP[i] : MAP_BOSS_HP[i]) * Math.pow(1.45, cyc), BOSS_EST_S);
+  setBossHP(e, (air ? BOSS_HP[i] : MAP_BOSS_HP[i]) * Math.pow(1.45, cyc), BOSS_EST_S); modeBoss(e); if (MB && MB.sh) e.bsh = MB.sh[i];
   G.bossObj = e; music('boss');
   burst(e.x, e.y, 40, e.col, 160, .8, 2); ring(e.x, e.y, 60, e.col, .5);
   if (i === 4) { ring(e.x, e.y, 110, 'ye', .7); burst(e.x, e.y, 40, 'ye', 220, .9, 2); flashC = max(flashC, .35); flashCK = air ? 'cy' : e.col; punch(.6, .8, .5, .6); }
   showAlert(i === 4 && air ? 'BjörN PRIME' : e.bname.split(' · ')[0].toUpperCase(), i === 4 ? (air ? TX('Der Tower-Kontrolleur erscheint!') : (nm.split(' · ')[1] || TX('Der Finalboss erscheint!'))) : TX('Boss erscheint!'), 'rd', 2.4);
   addTrauma(.5);
-  e.talkT = rr(9, 13); entTalk(e, save.cleared && save.cleared.casino && !cyc && !G.rush ? STORY.bjorn[i] : lines[0], true);
+  e.talkT = rr(9, 13); entTalk(e, save.cleared && save.cleared.casino && !cyc && !G.rush && !(MB && MB.sh) ? STORY.bjorn[i] : lines[0], true);
   G.apuQ = { k: 'boss', t: 3.1 };
 }
 function bossPattern(e) {
@@ -1198,12 +1203,12 @@ function bossPattern(e) {
 }
 function bossBullet(e, a, sp) {
   if (ebul.length > 500) return;
-  ebul.push({ x: e.x + cos(a) * e.r * .6, y: e.y + sin(a) * e.r * .6, vx: cos(a) * sp, vy: sin(a) * sp, l: 6, r: 3, dmg: e.prime ? 11 : e.rb != null ? 6.5 + e.bi * 1.5 : 8.5 + e.bi * 1.7, c: e.col });
+  ebul.push({ x: e.x + cos(a) * e.r * .6, y: e.y + sin(a) * e.r * .6, vx: cos(a) * sp, vy: sin(a) * sp, l: 6, r: 3, dmg: e.prime ? 11 : e.rb != null ? 6.5 + e.bi * 1.5 : 8.5 + e.bi * 1.7, c: e.col, sh: e.bsh || null });
 }
 function updateBoss(e, dt, dx, dy, d) {
   var st = e.step;
   if (!st) {
-    if (e.bq.length) { st = e.step = e.bq.shift(); e.st0 = true; e.stT = st[1] || 0; }
+    if (e.bq.length) { st = e.step = e.bq.shift(); e.st0 = true; e.stT = (st[1] || 0) * (e.ph2 && e.enr && st[0] === 'wait' ? .6 : 1); }
     else if (e.chase > 0) {
       e.chase -= dt;
       var sp = e.spd * (e.slow > 0 ? .75 : 1);
@@ -1242,6 +1247,7 @@ function updateBoss(e, dt, dx, dy, d) {
     else if (k === 'squad') { e.sq = { a: rnd() * TAU, cx: P.x, cy: P.y, n: st[2] || 8, t: 0, d: st[1] }; sfx('runway'); }
     else if (k === 'sonic') { for (j = 0; j < (st[2] || 1); j++) addWave(e.x, e.y, st[3] || 120, 1.25, 9 * dmgMul(G.t) * (1 + .25 * (e.bcyc | 0)), j * .38, e.col); ring(e.x, e.y, 26, e.col, .3); sfx('zap'); }
     else if (k === 'flash') { e.flashT = st[1]; }
+    else if (k === 'zug') bahnCall();
   }
   if (k === 'tele') { e.tele = max(0, e.stT); }
   else if (k === 'dash') {
@@ -1350,6 +1356,7 @@ var MOB_NAMES = { dog: 'Rollfeld-Hund', bomb: 'Duty-Free-Bombe', snake: 'Gepäck
   c_chip: 'Jetonstapel', c_dealer: 'Croupier-Android', c_slot: 'Einarmiger Bandit', c_dice: 'Würfel-Bot', c_shark: 'Kredithai', c_vault: 'Tresor-Golem' };
 var MOBCNT = {}, MOBCAP = { k_mic: 6, d_ball: 5, d_influ: 4, d_fog: 3, c_dealer: 6, c_slot: 3 };
 function initMob(e) {
+  if (MOB_INIT[e.type]) MOB_INIT[e.type](e);
   switch (e.type) {
     case 'spider': e.js = 0; e.jcd = rr(1, 2.4); e.hz = 0; break;
     case 'ghost': e.gs = 0; e.gcd = rr(1.2, 2.6); break;
@@ -1392,8 +1399,8 @@ function spawnMob(type, x, y, hm) {
   if (type === 'android') { if (cntAnd >= 3) type = 'junkie'; else cntAnd++; }
   // Runde 8: Gruppen-Spawns und Obergrenzen für Schützen
   if (MOBCAP[type] && (MOBCNT[type] | 0) >= MOBCAP[type]) type = mapDef().pools ? mapDef().pools[0][0] : 'drone';
-  if (type === 'k_shot' || type === 'k_groupie' || type === 'd_roller') {
-    var gn = type === 'k_shot' ? ri(5, 7) : type === 'k_groupie' ? ri(6, 9) : ri(3, 4), g0 = null, ga = atan2(P.y - y, P.x - x), gx = -sin(ga), gy = cos(ga);
+  if (type === 'k_shot' || type === 'k_groupie' || type === 'd_roller' || type === 'u_rat' || type === 'v_crow') {
+    var gn = type === 'k_shot' || type === 'u_rat' ? ri(5, 7) : type === 'v_crow' ? ri(3, 5) : type === 'k_groupie' ? ri(6, 9) : ri(3, 4), g0 = null, ga = atan2(P.y - y, P.x - x), gx = -sin(ga), gy = cos(ga);
     for (i = 0; i < gn; i++) {
       var ox = type === 'd_roller' ? gx * (i - (gn - 1) / 2) * 11 : rr(-13, 13), oy = type === 'd_roller' ? gy * (i - (gn - 1) / 2) * 11 : rr(-13, 13);
       e = spawnEnemy(type, x + ox, y + oy, hm); if (e) { initMob(e); if (type === 'd_roller') e.lg = .2 + i * .05; g0 = g0 || e; }
@@ -1556,10 +1563,10 @@ function updateHazards(dt) {
       if (h.t >= h.d) { hzs[i] = hzs[hzs.length - 1]; hzs.pop(); }
       continue;
     }
-    if (h.k === 'fog') { if (h.t >= h.d) { hzs[i] = hzs[hzs.length - 1]; hzs.pop(); } continue; }
-    if (h.k === 'fire') {
+    if (h.k === 'fog' || h.k === 'wet') { if (h.t >= h.d) { hzs[i] = hzs[hzs.length - 1]; hzs.pop(); } continue; }
+    if (h.k === 'fire' || h.k === 'pois') {
       if (h.t > .12 && inR && !G.dead) { hurtSrc = 'boss'; hurt(h.dmg); }
-      if (rnd() < .2) part(h.x + rr(-h.r, h.r) * .6, h.y + rr(-3, 3), rr(-6, 6), rr(-40, -16), rr(.25, .45), rnd() < .6 ? 'or' : 'ye', 1, 0, 1);
+      if (rnd() < .2) part(h.x + rr(-h.r, h.r) * .6, h.y + rr(-3, 3), rr(-6, 6), rr(-40, -16), rr(.25, .45), h.k === 'pois' ? 'tg' : rnd() < .6 ? 'or' : 'ye', 1, 0, 1);
       if (h.t >= h.d) { hzs[i] = hzs[hzs.length - 1]; hzs.pop(); }
       continue;
     }
@@ -1567,7 +1574,7 @@ function updateHazards(dt) {
       h.done = true;
       if (inR && !G.dead) { hurtSrc = h.k === 'bomb' ? 'bomb' : 'boss'; hurt(h.dmg); }
       query(h.x, h.y, h.r, function (e, dx, dy) { if (!e.boss) { var a = atan2(dy, dx), k = 170 * (1 - e.kbr); e.kx += cos(a) * k; e.ky += sin(a) * k; } });
-      var hc = h.k === 'stamp' ? 'ye' : 'or';
+      var hc = h.k === 'stamp' ? 'ye' : h.k === 'flask' ? 'tg' : 'or'; if (h.k === 'flask') addHazard('pois', h.x, h.y, 19, 0, h.dmg * .6, 3.2);
       ring(h.x, h.y, h.r, hc, .35); ring(h.x, h.y, h.r * .55, 'wh', .2); burst(h.x, h.y, 18, hc, 170, .45, 2); part(h.x, h.y, 0, 0, .25, hc, h.r * 2, 3);
       addTrauma(.15); sfx('boom', false);
     }
@@ -1576,7 +1583,7 @@ function updateHazards(dt) {
 }
 function drawHazardsGround(t) {
   for (var i = 0; i < hzs.length; i++) {
-    var h = hzs[i]; if (R3) { haz3(h, t); continue; }
+    var h = hzs[i]; if (R3) { haz3(h, t); continue; } if (h.k === 'wet' || h.k === 'pois') { hazPud(h, t); continue; } if (h.k === 'flask') hazFlask(h);
     if (h.k === 'fire') { var ff = min(1, (h.d - h.t) * 2); ctx.globalAlpha = .55 * ff; ctx.fillStyle = '#1a0a02'; ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r, h.r * .6, 0, 0, TAU); ctx.fill(); continue; }
     if (h.k === 'wave') {
       if (h.t < 0) { ctx.globalAlpha = .35; ctx.strokeStyle = cstr(h.c || 'mg', 1); ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.arc(h.x, h.y, 6, 0, TAU); ctx.stroke(); ctx.setLineDash([]); continue; }
@@ -1882,7 +1889,7 @@ function evDrawHud() { // kleine Statuszeile unter dem Timer
 function drawMobTells(t) {
   for (var i = 0; i < en.length; i++) {
     var e = en[i]; if (e.dead) continue; if (R3) { tell3(e, t); continue; }
-    if ((e.type === 'spider' || e.type === 'k_stool') && e.js) {
+    if ((e.type === 'spider' || e.type === 'k_stool' || e.type === 'v_scare') && e.js) {
       var pu = .5 + .5 * abs(sin(t * 18));
       ctx.globalAlpha = pu; ctx.strokeStyle = '#9dff5a'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(e.tx, e.ty, 9, 0, TAU); ctx.stroke();
@@ -1942,7 +1949,7 @@ function spawnRBoss(k) {
   if (!e) { for (var i = en.length - 1; i >= 0; i--) if (!en[i].boss && !en[i].elite) { en[i] = en[en.length - 1]; en.pop(); break; } e = spawnEnemy('mech', x, y, 1); }
   if (!e) return null;
   e.boss = true; e.rb = k; e.rbp = R.p != null ? R.p : k; e.bi = min(3, floor(tS() / 150)); e.bname = R.n; e.lines = R.lines; e.type = R.type;
-  setBossHP(e, rbHP(tS()), RBOSS_EST_S); e.r = R.r; e.sc = 2; e.dmg = R.dmg * .7 + tS() / 60 * 1.3; e.kbr = .95; e.col = R.col; e.spd = R.spd;
+  setBossHP(e, rbHP(tS()), RBOSS_EST_S); modeBoss(e); e.r = R.r; e.sc = 2; e.dmg = (R.dmg * .7 + tS() / 60 * 1.3) * (G.nm ? NMK.bdmg : 1); e.kbr = .95; e.col = R.col; e.spd = R.spd;
   e.bq = []; e.step = null; e.chase = 1.6; e.cyc = 0; e.dir = 0; e.tele = 0; e.spiralA = 0; e.shield = 0; e.dirS = 1; e.trailT = 0;
   music('boss'); sfx('siren'); addTrauma(.4);
   burst(e.x, e.y, 36, e.col, 160, .8, 2); ring(e.x, e.y, 56, e.col, .5); ring(e.x, e.y, 30, 'wh', .3);
@@ -1975,6 +1982,7 @@ function rbPattern(e, c) {
 function mapBossPattern(e, c) {
   var i = e.bi, mp = e.mb, m = c % 2, m3 = c % 3;
   e.chaseN = [1.6, 1.3, 1.4, 1.2, 1.0][i];
+  if (MAP_BOSS[mp] && MAP_BOSS[mp].sh) return mapBossX(e, i, m, m3);
   if (mp === 'karaoke') {
     if (i === 0) return m ? [['tele', .6], ['dash', .42, 340], ['wait', .4], ['sonic', .4, 1, 90]] : [['sonic', .6, 2, 110], ['wait', .5], ['fan', 0, 7], ['wait', .5]];
     if (i === 1) return m ? [['sonic', .8, 3, 130], ['wait', .4], ['fan', 0, 9], ['wait', .4]] : [['tp'], ['wait', .2], ['ring', 0, 16], ['wait', .35], ['ring', 0, 16, .2], ['wait', .4]];
@@ -2029,7 +2037,7 @@ function hitEnemy(e, dmg, crit, kbA, kbP, heavy) {
   G.dmgBy[SRC] = (G.dmgBy[SRC] || 0) + dealt;
   G.dpsCur[SRC] = (G.dpsCur[SRC] || 0) + dealt;
   e.hp -= dmg; e.fl = .09;
-  if (e.prime && !e.enr && !fin && e.hp <= e.mhp * .5) { e.hp = e.mhp * .5; primeEnrage(e); }
+  if ((e.prime || e.ph2) && !e.enr && !fin && e.hp <= e.mhp * .5) { e.hp = e.mhp * .5; primeEnrage(e); }
   G.totalDmg += dealt; if (dmg > G.maxHit) G.maxHit = dmg;
   if (dealt > 0 && SRC !== 'debug' && SRC !== 'finale') G.lsAcc += dealt * (ST.ls + (SRC === 'katana' || SRC === 'mond' || SRC === 'kuro' || SRC === 'fist' || SRC === 'flut' || SRC === 'hammer' || SRC === 'himmel' || RED[SRC] ? ST.lsKat : 0));
   dmgNum(e.x, e.y - e.r - 2, dmg, crit, e);
@@ -2072,7 +2080,7 @@ function killEnemy(e, a) {
     }
     for (i = talks.length - 1; i >= 0; i--) if (talks[i].e === e) talks.splice(i, 1);
     if (G.blog && G.blog.length < 200) G.blog.push([e.rb != null ? -1 : e.bi, round(G.t), round((G.t - (e.bornT == null ? G.t : e.bornT)) * 10) / 10, e.mhp]); // Statistik: Boss-Kampfdauer
-    if (e.prime) primeDeathFx(e);
+    if (e.prime) primeDeathFx(e); if (e.type === 'vb4' && !G.cheat && !G.rush) achUnlock('rabe');
     for (i = 0; i < 8; i++) dropGem(e.x + rr(-20, 20), e.y + rr(-20, 20), 8);
     var other = false; for (i = 0; i < en.length; i++) if (en[i].boss && !en[i].dead) other = true;
     if (!other && !fin) music('game');
@@ -2085,6 +2093,7 @@ function killEnemy(e, a) {
   // Runde 8: Map-Gegner-Eigenheiten beim Tod
   if (e.type === 'c_chip' && !e.small && !e.elite) { for (var cs = 0; cs < 2; cs++) { var ch = spawnEnemy('c_chip', e.x + rr(-6, 6), e.y + rr(-6, 6), hpMul(G.t) * .5); if (ch) { ch.small = 1; ch.r = 4; ch.xp = 1; ch.kx = cos(a + (cs ? 1 : -1)) * 120; ch.ky = sin(a + (cs ? 1 : -1)) * 120; } } burst(e.x, e.y, 6, 'rd', 90, .3); }
   else if (e.type === 'c_slot' && rnd() < .2) { for (var js = 0; js < 6; js++) dropGem(e.x + rr(-12, 12), e.y + rr(-12, 12), 3); worldPop(e.x, e.y, 'JACKPOT!'); sfx('chest'); }
+  else if (e.nx || MOB_INIT[e.type]) mobDown(e);
   else if (e.type === 'c_vault') { for (var vs = 0; vs < 5; vs++) dropGem(e.x + rr(-14, 14), e.y + rr(-14, 14), 5); }
   var r = rnd();
   if (r < .00225) items.push({ k: 'heal', x: e.x, y: e.y, ph: rnd() * 6 }); // Runde 8: Heil-Drops −50 %
@@ -4313,6 +4322,7 @@ function spawnSquad(e) {
   sfx('zap');
 }
 function primeEnrage(e) {
+  if (!e.prime) { bossRage(e); return; } // Rabe und Nightmare-Bosse
   e.enr = true; e.shield = 1.6; e.step = null; e.bq = [['wait', 1.6]]; e.chase = 0; e.radar = null; e.sq = null; e.tele = 0;
   e.type = 'bjorn4r'; e.col = 'rd'; e.spd *= 1.2;
   lanes.length = 0; ebul.length = 0;
@@ -4615,7 +4625,7 @@ function renderPax() {
     var on = paxIn(nm);
     h += '<div class="pax' + (on ? ' on' : '') + '"><i>' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</i><span>' + esc(nm) + '</span><em>' + (on ? TX('EINGECHECKT') : i < 3 ? TX('GESPERRT') : TX('VERMISST')) + '</em></div>';
   });
-  h += '</div><div class="paxh">' + (n >= 20 ? TX('Alle zwanzig sind da. Der Flug wartet auf Rabenstadt.') : TX('Besiege Gast-Elites, damit deine Freunde einchecken.')) + '</div>';
+  h += '</div><div class="paxh">' + (n >= 20 ? TX('Alle zwanzig sind da. Zwanzig Leute, zwanzig Stühle. Bleibt lieber stehen.') : TX('Besiege Gast-Elites, damit deine Freunde einchecken.')) + '</div>';
   MAP_ORDER.forEach(function (id, i) {
     if (!STORY.ch[id]) return; var ok = save.cleared && save.cleared[id];
     h += '<div class="stch' + (ok ? '' : ' off') + '">' + (ok ? storyHTML(id) : '<b>' + TX('Kapitel ') + (i + 1) + '</b><p>' + TX('Schaffe ') + esc(MAPS[id].short) + TX(' im Classic-Modus.') + '</p>') + '</div>';
@@ -4686,7 +4696,7 @@ function drawTicker(dt) {
   ctx.fillStyle = 'rgba(8,4,2,.92)'; ctx.fillRect(0, y0, VW, bh);
   ctx.fillStyle = '#5a3a10'; ctx.fillRect(0, y0, VW, 1);
   // Label
-  var MT = mapDef(), tcol = MT.id === 'karaoke' ? '#ff6be0' : MT.id === 'disco' ? '#5aa0ff' : MT.id === 'casino' ? '#ffd84a' : '#ffb020';
+  var MT = mapDef(), tcol = MT.id === 'karaoke' ? '#ff6be0' : MT.id === 'disco' ? '#5aa0ff' : MT.id === 'casino' ? '#ffd84a' : MT.tc || '#ffb020';
   ctx.fillStyle = tcol; ctx.fillRect(0, y0 + 1, TICK_LW, bh - 1);
   ctx.fillStyle = '#1a0e00';
   var px0 = 4, py0 = y0 + 3;
@@ -4835,6 +4845,7 @@ function update(dt) {
   dpsTick();
   updatePlayer(dt);
   updatePlayerFx(dt);
+  bahnRun(dt); modeRun(dt); if (!G.rush) rabRun(dt); // Runde 20: Züge, Nachtmahr, Karten des Raben
   if (G.rush) rushUpdate(dt);
   else { updateSpawns(dt); updateMapGimmick(dt); updateMinigames(dt); }
   updateEnemies(dt);
@@ -6188,7 +6199,7 @@ function hudBoss(b, x, y, w, h, t) { // Lost-Ark-Prinzip: viele Lebensbalken üb
   if (vv > lf) { skewBar(x, y, w * min(1, vv), h, k); ctx.fillStyle = '#fff4e0'; ctx.fill(); }
   skewBar(x, y, w * lf, h, k); ctx.fillStyle = b.shield > 0 && floor(t * 12) % 2 ? '#ffffff' : hGrad(y, h, A[0], A[1]); ctx.fill();
   skewBar(x + k * .7, y + h * .12, w * lf, h * .2, k * .2); ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fill();
-  if (b.prime) { ctx.fillStyle = '#ffe600'; ctx.fillRect(x + w / 2, y - 2, .8, h + 4); }
+  if (b.prime || b.ph2) { ctx.fillStyle = '#ffe600'; ctx.fillRect(x + w / 2, y - 2, .8, h + 4); }
   txt('×' + n, x + w - 3, y + h - 1.4, h * .72, '#ffffff', 'right');
   txt(Math.ceil(f * 100) + TX(' %'), x + 5, y + h - 1.6, h * .55, 'rgba(255,255,255,.85)', 'left');
 }
@@ -6214,7 +6225,7 @@ function drawHUD() {
   skewBar(VW / 2 - tw0 / 2 - 4, ty0, tw0, th0, 8); ctx.fillStyle = 'rgba(10,5,30,.72)'; ctx.fill(); ctx.strokeStyle = 'rgba(0,240,255,.45)'; ctx.lineWidth = .7; ctx.stroke();
   txt(tl, VW / 2, ty0 + (PT ? 12 : 15.6), PT ? 11 : 14, tcol, 'center');
   if (G.rush) txt('BJÖRN ' + (G.rush.n + 1) + '/5' + (rushBest(G.map) ? TX(' · BESTZEIT ') + fmtR(rushBest(G.map).t) : PT ? '' : ' · ' + mapDef().short.toUpperCase()), VW / 2, ty0 + th0 + 7, 4.4, '#ff9ab0', 'center');
-  else txt((G.endless ? TX('ENDLOS · ') : PT ? '' : TX('ZIEL ') + fmtT(G.len) + ' · ') + mapDef().short.toUpperCase(), VW / 2, ty0 + th0 + 7, 4.4, G.endless ? '#ff6be0' : '#9fe4f2', 'center');
+  else txt((G.endless ? TX('ENDLOS · ') : G.nm ? 'NIGHTMARE · ' : G.dy ? TX('TAGESFLUG · ') : PT ? '' : TX('ZIEL ') + fmtT(G.len) + ' · ') + mapDef().short.toUpperCase(), VW / 2, ty0 + th0 + 7, 4.4, G.nm ? '#ff4a60' : G.endless ? '#ff6be0' : '#9fe4f2', 'center');
   if (PT) txt(G.kills + ' KILLS', VW / 2, 42, 5, '#ff8be8', 'center');
   else { txt(G.kills + '', RX, 21, 9, '#ffffff', 'right'); ctx.font = fp(9); txt('KILLS', RX - ctx.measureText(G.kills + '').width - 4, 21, 5, '#ff6be0', 'right'); }
   // Waffen + Module
@@ -6274,7 +6285,7 @@ function drawHUD() {
   for (var bj = 0; bj < bossL.length; bj++) {
     var boss = bossL[bj], bw = PT ? VW - 24 : min(290, VW * .6), bx = VW / 2 - bw / 2 - 3, by = by0 + bj * bst, bh = PT ? 8 : 10;
     var ng = ctx.createLinearGradient(bx, 0, bx + bw, 0); ng.addColorStop(0, 'rgba(6,2,20,0)'); ng.addColorStop(.3, 'rgba(6,2,20,.7)'); ng.addColorStop(.7, 'rgba(6,2,20,.7)'); ng.addColorStop(1, 'rgba(6,2,20,0)'); ctx.fillStyle = ng; ctx.fillRect(bx, by - 13, bw, 11);
-    txtFit((boss.bname || BOSS_NAMES[boss.bi]) + (boss.prime ? boss.enr ? ' · PHASE 2' : ' · PHASE 1' : ''), VW / 2, by - 4.5, 7, boss.prime ? (boss.enr ? '#ff5070' : '#7ff6ff') : boss.rb != null ? '#ffb020' : '#ff8a9e', 'center', VW - 8);
+    txtFit((boss.bname || BOSS_NAMES[boss.bi]) + (boss.prime || boss.type === 'vb4' ? boss.enr ? ' · PHASE 2' : ' · PHASE 1' : ''), VW / 2, by - 4.5, 7, boss.prime ? (boss.enr ? '#ff5070' : '#7ff6ff') : boss.rb != null ? '#ffb020' : '#ff8a9e', 'center', VW - 8);
     hudBoss(boss, bx, by, bw, bh, t);
     var sx = hsx(boss.x), sy = hsy(boss.y); // Richtungspfeil, wenn außerhalb
     if (sx < 0 || sx > VW || sy < 0 || sy > VH) {
@@ -6364,19 +6375,21 @@ function endRun(won, sub) {
   ended = true; paused = false; levelOpen = false; evoOpen = false; arcMode = null; arcDraw = null; redOffer = null;
   achCheck();
   var RU = G.rush, rec = RU && rushEnd(won);
-  var earned = round(max(0, floor(G.kills * KILL_W / 8) + floor(tS() / 60) * 15 + G.bossKills * (RU ? 50 : 120) + G.rbKills * 60 + (won ? (RU ? 200 : 400) : 0) + G.crBonus) * arcK('cr')); // Runde 15: Arcana-Credits
+  var earned = round(max(0, floor(G.kills * KILL_W / 8) + floor(tS() / 60) * 15 + G.bossKills * (RU ? 50 : 120) + G.rbKills * 60 + (won ? (RU ? 200 : 400) : 0) + G.crBonus) * arcK('cr') * (G.nm || dyOn('gold') ? 2 : 1)); // Runde 15: Arcana-Credits · Nightmare/Duty-Free ×2
   save.credits += earned; save.runs = (save.runs | 0) + 1;
   var score = RU ? G.bossKills * 1000 + (won ? max(0, 20000 - round(RU.time * 20)) : 0) : G.endless ? G.kills + floor(G.t) : G.kills * 10 + floor(G.t) * 5 + G.level * 50 + G.bossKills * 1000 + G.rbKills * 400 + (won ? 5000 : 0); // Runde 8: Endlos-Wertung = Kills + Zeit
   // Runde 8: Freischalt-Kette (Classic geschafft → nächste Map, Flughafen → Urek)
   var unl = [];
-  if (won && !G.endless && !RU && !G.cheat && !(save.cleared && save.cleared[G.map])) {
+  if (won && G.nm && !G.cheat) { save.nm = save.nm || {}; if (!save.nm[G.map]) save.nm[G.map] = Date.now(); achUnlock('nacht'); }
+  if (won && !G.endless && !RU && !G.dy && !G.cheat && !(save.cleared && save.cleared[G.map])) {
     save.cleared[G.map] = Date.now();
     if (G.map === 'airport') unl.push(TX('Urek ist jetzt spielbar!'));
     if (G.map === 'karaoke') unl.push(TX('Kyra ist jetzt spielbar!'));
     MAP_ORDER.forEach(function (id) { if (MAPS[id].unlock === G.map) unl.push(TX('Neue Map: ') + MAPS[id].name); });
+    unl.push('Nightmare · ' + mapDef().short);
   }
   lastEntryId = Date.now();
-  var entry = { id: lastEntryId, name: save.name || 'Spieler', score: score, time: RU ? floor(RU.time * 10) / 10 : floor(G.t), kills: G.kills, lvl: G.level, won: !!won, map: G.map, mode: RU ? 'rush' : G.endless ? 'endless' : 'classic', char: G.char };
+  var entry = { id: lastEntryId, name: save.name || 'Spieler', score: score, time: RU ? floor(RU.time * 10) / 10 : floor(G.t), kills: G.kills, lvl: G.level, won: !!won, map: G.map, mode: runMode(), char: G.char };
   if (!RU || won) save.board.push(entry); // Boss-Rush: nur geschaffte Läufe
   save.board.sort(function (a, b) { return (b.kills | 0) - (a.kills | 0) || b.score - a.score; });
   var brd = save.board.filter(function (e) { return e.mode === 'rush'; }).sort(function (a, b) { return a.time - b.time; }).slice(0, 60);
@@ -6396,7 +6409,7 @@ function endRun(won, sub) {
   if (stEl) {
     var rows = [
       [TX('Zeit'), fmtT(G.t)], ['Kills', fmtN(G.kills)], ['Level', G.level], [TX('Höchster Treffer'), fmtN(G.maxHit)],
-      [TX('Gesamtschaden'), fmtN(G.totalDmg)], [TX('Bosse besiegt'), G.bossKills + (G.endless ? '' : ' / ' + BOSS_TIMES.length) + (G.rbKills ? TX(' · Zufallsbosse ') + G.rbKills : '')], [TX('Map · Modus'), mapDef().short + ' · ' + (G.endless ? TX('Endlos') : 'Classic')],
+      [TX('Gesamtschaden'), fmtN(G.totalDmg)], [TX('Bosse besiegt'), G.bossKills + (G.endless ? '' : ' / ' + BOSS_TIMES.length) + (G.rbKills ? TX(' · Zufallsbosse ') + G.rbKills : '')], [TX('Map · Modus'), mapDef().short + ' · ' + MODE_N[runMode()]],
       [TX('Punkte'), fmtN(score) + (rank === 0 ? TX('  PLATZ 1!') : rank > 0 ? '  #' + (rank + 1) : '')],
       [TX('Verdiente Credits'), '+' + fmtN(earned)]
     ];
@@ -6407,7 +6420,7 @@ function endRun(won, sub) {
   }
   var cEl = D.getElementById('endstory'); // Story: Kapitel beim ersten Classic-Sieg je Map
   if (cEl) {
-    var chap = won && !G.endless && !RU && !G.cheat && STORY.ch[G.map] && !(save.story && save.story[G.map]);
+    var chap = won && !G.endless && !RU && !G.dy && !G.cheat && STORY.ch[G.map] && !(save.story && save.story[G.map]);
     cEl.hidden = !chap; cEl.innerHTML = chap ? storyHTML(G.map) : '';
     if (chap) { save.story = save.story || {}; save.story[G.map] = Date.now(); persist(); }
   }
@@ -6565,7 +6578,7 @@ function act(a) {
   switch (a) {
     case 'chars': renderChars(); showScreen('scr-chars'); break;
     case 'maps': renderMaps(); showScreen('scr-maps'); break;
-    case 'mode-classic': case 'mode-endless': case 'mode-rush': save.mode = a.slice(5); persist(); renderMaps(); break;
+    case 'mode-classic': case 'mode-endless': case 'mode-rush': case 'mode-nightmare': case 'mode-daily': save.mode = a.slice(5); persist(); renderMaps(); break;
     case 'dps': save.dpsOn = !save.dpsOn; persist(); renderDpsBtns(); break;
     case 'nums': save.nums = ((save.nums | 0) + 1) % 3; persist(); renderDpsBtns(); break; // Runde 10: An → Nur Krits → Aus
     case 'ctrl': save.ctrl = save.ctrl === 'auto' ? 'mouse' : save.ctrl === 'mouse' ? 'touch' : 'auto'; mobForce = null; persist(); applyCtrl(); break;
@@ -6581,7 +6594,7 @@ function act(a) {
     case 'pax': renderPax(); showScreen('scr-pax'); break;
     case 'ach': renderAch(); showScreen('scr-ach'); break;
     case 'main': toMain(); break;
-    case 'start': case 'again': if (!mapUnlocked(save.map)) save.map = 'airport'; newRun(); break;
+    case 'start': case 'again': if (save.mode === 'nightmare' && !nmUnlocked(save.map)) { sfx('hurt'); break; } if (!mapUnlocked(save.map)) save.map = 'airport'; newRun(); break;
     case 'resume': resume(); break;
     case 'reroll': reroll(); break;
     case 'autoreset': setAutoFb(null); renderPauseAuto(); var rb2 = D.querySelector('#scr-pause button.primary'); if (rb2) try { rb2.focus({ preventScroll: true }); } catch (e) {} break;
@@ -6661,7 +6674,7 @@ function initMapState() {
   G.rou = G.map === 'casino' ? { nextT: 70, spin: 0, res: null, modT: 0, goldT: 0, a: 0 } : null;
   G.rouMod = null; G.blind = 0;
   for (var k in MOBCNT) MOBCNT[k] = 0;
-  mgInit();
+  mgInit(); modeInit();
 }
 /* ---- DPS-Messung: Sekunden-Eimer (Anzeige: 5 s rollend, Boss-HP: 10 s rollend) ---- */
 function dpsTick() {
@@ -6722,7 +6735,7 @@ function ultBossBonus(e, frac, key) { // frac/key = Anteil je Phase (Runde 12: U
   bon[bk] = 1; frac = frac > 0 ? min(1, frac) : 1;
   if (e.shield > 0 || e.gs === 1) return 0;                            // unverwundbar (z. B. Prime-Schild) → kein Bonus
   var dmg = round(e.mhp * (e.boss ? (ult.urek || ult.kyra ? ULT_BONUS_BOSS_HV : ULT_BONUS_BOSS) : ULT_BONUS_ELITE) * frac), lock = false;
-  if (e.prime && !e.enr) { var fl = e.mhp * .5; if (e.hp - dmg <= fl) { dmg = max(0, round(e.hp - fl)); lock = true; } } // Prime-Phasensperre
+  if ((e.prime || e.ph2) && !e.enr) { var fl = e.mhp * .5; if (e.hp - dmg <= fl) { dmg = max(0, round(e.hp - fl)); lock = true; } } // Prime-Phasensperre
   if (dmg <= 0) { if (lock && !e.enr) { e.hp = e.mhp * .5; primeEnrage(e); } return 0; }
   var dealt = min(dmg, max(0, e.hp)), os = SRC; SRC = 'ulti';
   G.dmgBy.ulti = (G.dmgBy.ulti || 0) + dealt; G.dpsCur.ulti = (G.dpsCur.ulti || 0) + dealt;
@@ -8479,7 +8492,7 @@ function ezBossBonus(w, e, frac) { // wie ultBossBonus (25 % der Max-HP pro Eins
   var bon = w.bon, bk = e.id; if (bon[bk]) return; bon[bk] = 1;
   if (e.shield > 0 || e.gs === 1) return;
   var dmg = round(e.mhp * (e.boss ? ULT_BONUS_BOSS_HV : ULT_BONUS_ELITE) * frac), lock = false;
-  if (e.prime && !e.enr) { var fl = e.mhp * .5; if (e.hp - dmg <= fl) { dmg = max(0, round(e.hp - fl)); lock = true; } }
+  if ((e.prime || e.ph2) && !e.enr) { var fl = e.mhp * .5; if (e.hp - dmg <= fl) { dmg = max(0, round(e.hp - fl)); lock = true; } }
   if (dmg <= 0) { if (lock && !e.enr) { e.hp = e.mhp * .5; primeEnrage(e); } return; }
   var dealt = min(dmg, max(0, e.hp));
   G.dmgBy.ulti = (G.dmgBy.ulti || 0) + dealt; G.dpsCur.ulti = (G.dpsCur.ulti || 0) + dealt; G.totalDmg += dealt; if (dmg > G.maxHit) G.maxHit = dmg;
@@ -9017,8 +9030,8 @@ var ROU_MODS = [
 ];
 function rouDef(id) { for (var i = 0; i < ROU_MODS.length; i++) if (ROU_MODS[i].id === id) return ROU_MODS[i]; return null; }
 function fogSlow() { // Nebel der Nebelmaschine: −30 % Tempo
-  if (!G || G.map !== 'disco') return 1;
-  for (var i = 0; i < hzs.length; i++) { var h = hzs[i]; if (h.k !== 'fog') continue; var dx = P.x - h.x, dy = P.y - h.y; if (dx * dx + dy * dy < h.r * h.r) return .7; }
+  if (!G || (G.map !== 'disco' && G.map !== 'bahn')) return 1;
+  for (var i = 0; i < hzs.length; i++) { var h = hzs[i]; if (h.k !== 'fog' && h.k !== 'wet') continue; var dx = P.x - h.x, dy = P.y - h.y; if (dx * dx + dy * dy < h.r * h.r) return .7; }
   return 1;
 }
 function updateMapGimmick(dt) {
@@ -9086,7 +9099,7 @@ function updateMapGimmick(dt) {
 }
 var DCOL = ['#ff2bd6', '#00f0ff', '#ffe600', '#4d8dff', '#3affd0'];
 function drawMapFloor(cx, cy) { // normaler Pass direkt über dem Boden
-  var mp = G.map, t = realT, i;
+  var mp = G.map, t = realT, i; if (!R3) mapFloor2D(cx, cy);
   if (mp === 'disco') { // Runde 10: Tanzfläche statisch – nur konstante, leichte Abdunkelung (Lesbarkeit), keine Farbwechsel
     ctx.fillStyle = 'rgba(4,2,12,.34)'; ctx.fillRect(cx - 2, cy - 2, VW + 4, VH + 4);
     var U0 = G.cp && G.cp.cur;
@@ -9105,6 +9118,7 @@ function drawMapFloor(cx, cy) { // normaler Pass direkt über dem Boden
   }
 }
 function drawR8Dark() {
+  mahr2D();
   drawUrekFireDark();
   drawGravDark();
 }
@@ -9177,11 +9191,12 @@ function drawRoulette(R) {
   txt('ROULETTE', cx, cy + r + 12, 6, '#ffd84a', 'center');
 }
 function drawR8HUD() {
+  modeVeil();
   if (G.blind > 0) { ctx.globalAlpha = min(R3 ? .5 : .88, G.blind * (R3 ? .8 : 1.2)); ctx.fillStyle = R3 ? '#e8c8ff' : '#ffffff'; ctx.fillRect(-60, -60, VW + 120, VH + 120); ctx.globalAlpha = 1; } // Selfie-/Glitzer-Blitz
   mgHUD();
   var cdt = paused || levelOpen || evoOpen ? 0 : clamp(realT - chLast, 0, .05); chLast = realT; drawCheers(cdt);
   if (save.dpsOn) drawDpsMeter();
-  var mp = G.rush ? '' : G.map, lx = 4, ly = PORT ? hudGy : 60;
+  var mp = G.rush ? '' : G.map, lx = 4, ly = PORT ? hudGy : 60; modeHUD(lx, ly);
   if (mp === 'disco' && G.cp) {
     txt(TX('PLATTEN ') + G.cp.n + (G.endless ? '' : '/5'), lx, ly, 6, G.cp.n >= 5 ? '#6dff9a' : '#7ff6ff', 'left');
     for (var i = 0; i < 5 && !G.endless; i++) { ctx.fillStyle = i < G.cp.n ? '#00f0ff' : '#2a2440'; ctx.fillRect(lx + i * 8, ly + 3, 6, 3); }
@@ -9305,6 +9320,7 @@ function mgPick() {
   var m = G.map, k;
   if (m === 'karaoke') k = 'duel';
   else if (m === 'disco') k = 'dance';
+  else if (m === 'raben') k = 'gob';
   else if (m === 'casino') k = G.t < 150 ? 'gob' : G.mg.last === 'slot' ? 'gob' : 'slot'; // Automat erst, wenn genug Lauf-Credits da sind
   else k = G.mg.last === 'bags' ? 'scan' : G.mg.last === 'scan' ? 'bags' : (rnd() < .5 ? 'bags' : 'scan');
   return k;
@@ -9581,7 +9597,7 @@ function updateProps(dt) {
         if (p.sT <= 0) { p.sT = .09; var ga = rnd() * TAU, gd = rr(12, 46); dropGem(p.x + cos(ga) * gd, p.y + sin(ga) * gd * .75, 2); part(p.x, p.y - 8, cos(ga) * gd * 2.4, -rr(70, 130), .5, 'ye', 2, 1, 1, 260); }
         if (p.cT <= 0) { p.cT = .4; G.crBonus += 1; }
       }
-    }
+    } else if (PROP_X[p.k]) PROP_X[p.k](p, dt, touch);
   }
 }
 function drawProps(t) {
@@ -9857,20 +9873,21 @@ function renderMaps() {
   var box = D.getElementById('maplist'); if (!box) return;
   if (!mapUnlocked(save.map)) save.map = 'airport';
   selMap = save.map;
-  var mb = D.querySelectorAll('[data-act="mode-classic"],[data-act="mode-endless"],[data-act="mode-rush"]');
+  var mb = D.querySelectorAll('[data-act^="mode-"]');
   for (var i = 0; i < mb.length; i++) { var on = mb[i].getAttribute('data-act') === 'mode-' + save.mode; mb[i].classList.toggle('on', on); mb[i].setAttribute('aria-pressed', on ? 'true' : 'false'); }
   var md = D.getElementById('modedesc');
-  if (md) md.textContent = save.mode === 'rush' ? TX('Boss-Rush „BjörN-Konferenz“: erst 5 Power-Ups wählen, dann alle fünf BjörN der Map nacheinander. Keine Wellen, keine Map-Gimmicks. Wertung: reine Kampfzeit.') : save.mode === 'endless' ? TX('Endlos: kein Zeitlimit, Bosse rotieren mit steigender HP, die Schwierigkeit steigt immer weiter. Wertung: Kills + Zeit.') : TX('Classic: Zeitlimit, Bosse, Finisher und YOU SURVIVED. Classic geschafft schaltet die nächste Map frei.');
-  box.innerHTML = '';
+  if (save.mode === 'nightmare' && !nmUnlocked(save.map)) save.map = MAP_ORDER.filter(nmUnlocked).pop() || save.map;
+  if (md) md.textContent = save.mode === 'nightmare' || save.mode === 'daily' ? modeDesc() : save.mode === 'rush' ? TX('Boss-Rush „BjörN-Konferenz“: erst 5 Power-Ups wählen, dann alle fünf BjörN der Map nacheinander. Keine Wellen, keine Map-Gimmicks. Wertung: reine Kampfzeit.') : save.mode === 'endless' ? TX('Endlos: kein Zeitlimit, Bosse rotieren mit steigender HP, die Schwierigkeit steigt immer weiter. Wertung: Kills + Zeit.') : TX('Classic: Zeitlimit, Bosse, Finisher und YOU SURVIVED. Classic geschafft schaltet die nächste Map frei.');
+  box.innerHTML = ''; box.classList.toggle('one', save.mode === 'daily'); if (save.mode === 'daily') { renderDaily(box); return; }
   MAP_ORDER.forEach(function (id) {
-    var M = MAPS[id], lock = !mapUnlocked(id), b = D.createElement('button');
+    var M = MAPS[id], nm = save.mode === 'nightmare', lock = nm ? !nmUnlocked(id) : !mapUnlocked(id), b = D.createElement('button');
     b.type = 'button'; b.className = 'mapcard' + (save.map === id ? ' sel' : '') + (lock ? ' locked' : ''); b.style.setProperty('--mc', M.hx);
     var pv = mapPreview(id), pc = mk(pv.width, pv.height); pc.getContext('2d').drawImage(pv, 0, 0);
     if (lock) { var x = pc.getContext('2d'); x.fillStyle = 'rgba(6,4,16,.75)'; x.fillRect(0, 0, pc.width, pc.height); }
     b.appendChild(pc);
-    b.insertAdjacentHTML('beforeend', '<span class="mn">' + esc(M.name) + (save.cleared && save.cleared[id] ? TX(' <span class="mok" title="Classic geschafft">★</span>') : '') + '</span>' +
+    b.insertAdjacentHTML('beforeend', '<span class="mn">' + esc(M.name) + (save.cleared && save.cleared[id] ? TX(' <span class="mok" title="Classic geschafft">★</span>') : '') + (save.nm && save.nm[id] ? ' <span class="mnm" title="Nightmare">★</span>' : '') + '</span>' +
       '<span class="mdur">' + (save.mode === 'rush' ? (rushBest(id) ? TX('Bestzeit ') + fmtR(rushBest(id).t) : TX('5 Bosse')) : save.mode === 'endless' ? TX('∞ Endlos') : TX('Dauer ') + fmtT(M.len)) + '</span>' +
-      '<span class="mg2">' + esc(M.gim) + '</span>' + (lock ? TX('<span class="mlock">GESPERRT · ') + esc(M.hint) + '</span>' : ''));
+      '<span class="mg2">' + esc(M.gim) + '</span>' + (lock ? TX('<span class="mlock">GESPERRT · ') + esc(nm ? TX('Schaffe ') + M.short + ' · Classic' : M.hint) + '</span>' : ''));
     b.addEventListener('click', function () { if (lock) { sfx('hurt'); return; } save.map = id; selMap = id; persist(); setMapAud(id); renderMaps(); });
     b.addEventListener('dblclick', function () { if (!lock) act('start'); });
     box.appendChild(b);
@@ -10328,17 +10345,17 @@ function lbTable(rows, meId, rush) {
   return '<div class="tblwrap">' + h + '</table></div>';
 }
 function lbLocal(map, md) {
-  return save.board.filter(function (e) { return (e.map || 'airport') === map && (e.mode === 'endless' || e.mode === 'rush' ? e.mode : 'classic') === md; })
+  return save.board.filter(function (e) { return (e.map || 'airport') === map && entMode(e) === md && (md !== 'daily' || dayKey(e.id) === dayKey()); })
     .sort(function (a, b) { return md === 'rush' ? a.time - b.time : (b.kills | 0) - (a.kills | 0) || (b.score | 0) - (a.score | 0); }).slice(0, 20)
     .map(function (e) { return { id: e.id, name: e.name, kills: e.kills | 0, time: +e.time || 0, char: e.char, won: e.won, date: e.id }; });
 }
 function renderBoard() {
   var box = D.getElementById('boardlist'); if (!box) return;
   if (!lbTab.map || !MAPS[lbTab.map]) lbTab.map = MAPS[save.map] ? save.map : 'airport';
-  if (!lbTab.mode) lbTab.mode = save.mode === 'endless' || save.mode === 'rush' ? save.mode : 'classic';
-  var map = lbTab.map, md = lbTab.mode, tok = ++lbTok;
-  var tabs = '<div class="lbtabs" role="tablist">' + MAP_ORDER.map(function (id) { var M = MAPS[id]; return '<button type="button" role="tab" data-lbmap="' + id + '" class="' + (id === map ? 'on' : '') + '" aria-selected="' + (id === map) + '" style="color:' + M.hx + '">' + esc(M.short) + '</button>'; }).join('') + '</div>' +
-    '<div class="lbmodes"><button type="button" data-lbmode="classic" class="' + (md === 'classic' ? 'on' : '') + '">Classic</button><button type="button" data-lbmode="endless" class="' + (md === 'endless' ? 'on' : '') + TX('">Endlos</button>') + '<button type="button" data-lbmode="rush" class="' + (md === 'rush' ? 'on' : '') + '">Boss-Rush</button></div>';
+  if (!lbTab.mode) lbTab.mode = entMode(save);
+  var md = lbTab.mode, map = md === 'daily' ? dailyDef().map : lbTab.map, tok = ++lbTok; // Tagesflug: nur die Map von heute
+  var tabs = '<div class="lbtabs" role="tablist">' + (md === 'daily' ? [map] : MAP_ORDER).map(function (id) { var M = MAPS[id]; return '<button type="button" role="tab" data-lbmap="' + id + '" class="' + (id === map ? 'on' : '') + '" aria-selected="' + (id === map) + '" style="color:' + M.hx + '">' + esc(M.short) + '</button>'; }).join('') + '</div>' +
+    '<div class="lbmodes">' + Object.keys(MODE_N).map(function (k) { return '<button type="button" data-lbmode="' + k + '" class="' + (md === k ? 'on' : '') + '">' + MODE_N[k] + '</button>'; }).join('') + '</div>';
   var note = D.getElementById('boardnote'), on = lbOn();
   function paint(rows, txt) { if (tok !== lbTok) return; var t = box.querySelector('.lbbody'); if (t) t.innerHTML = lbTable(rows, lastEntryId, md === 'rush'); if (note) note.textContent = txt; }
   box.innerHTML = tabs + '<div class="lbbody"></div>';
@@ -10347,7 +10364,7 @@ function renderBoard() {
   paint(lbLocal(map, md), on ? TX('Lade Online-Bestenliste …') : TX('Lokal gespeichert (nur dieses Gerät).'));
   if (!on) return;
   W.LB.list(map, md).then(function (rows) {
-    paint(rows.map(function (r) { return { name: r.name, kills: r.kills, time: r.time_s, char: r.char, date: r.date }; }), 'Online · Top 20 · ' + MAPS[map].short + ' · ' + (md === 'rush' ? 'Boss-Rush' : md === 'endless' ? TX('Endlos') : 'Classic'));
+    paint(rows.map(function (r) { return { name: r.name, kills: r.kills, time: r.time_s, char: r.char, date: r.date }; }), 'Online · Top 20 · ' + MAPS[map].short + ' · ' + MODE_N[md]);
   }, function () { paint(lbLocal(map, md), TX('Online-Bestenliste nicht erreichbar – lokale Einträge.')); });
 }
 function lbEndRow(entry, ok) { // Rundenende: Eintragen mit Namen (nur wenn konfiguriert und kein Debug-Lauf)
@@ -10356,7 +10373,7 @@ function lbEndRow(entry, ok) { // Rundenende: Eintragen mit Namen (nur wenn konf
   if (el.hidden) return;
   var row = { name: entry.name, map: entry.map, mode: entry.mode, char: entry.char, kills: entry.kills, time_s: entry.time, level: entry.lvl };
   if (!ok || !W.LB.clean(row)) { el.innerHTML = '<span class="lbst">' + (!ok ? TX('Debug-Lauf – keine Online-Wertung.') : TX('Lauf zu kurz für die Online-Bestenliste.')) + '</span>'; return; }
-  el.innerHTML = TX('<input type="text" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Spielername"><button type="button" class="primary">Online eintragen</button><span class="lbst">Online-Bestenliste · ') + esc(MAPS[entry.map].short) + ' · ' + (entry.mode === 'rush' ? 'Boss-Rush' : entry.mode === 'endless' ? TX('Endlos') : 'Classic') + '</span>';
+  el.innerHTML = TX('<input type="text" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Spielername"><button type="button" class="primary">Online eintragen</button><span class="lbst">Online-Bestenliste · ') + esc(MAPS[entry.map].short) + ' · ' + MODE_N[entry.mode] + '</span>';
   var inp = el.querySelector('input'), b = el.querySelector('button'), st = el.querySelector('.lbst');
   inp.value = save.name && save.name !== 'Spieler' ? save.name : '';
   inp.placeholder = TX('Dein Name');
@@ -10610,7 +10627,7 @@ W.__dbg = {
   unlockAll: function () { MAP_ORDER.forEach(function (m) { save.cleared[m] = 1; }); persist(); if (curScreen === 'scr-chars') renderCharsR8(); if (curScreen === 'scr-maps') renderMaps(); return save.cleared; },
   lockAll: function () { save.cleared = {}; save.char = 'apu'; save.map = 'airport'; persist(); return true; },
   go: function (map, md, ch) { // Lauf direkt starten: go('disco', 'endless', 'urek')
-    if (map && MAPS[map]) save.map = map; if (md === 'classic' || md === 'endless' || md === 'rush') save.mode = md; if (ch && CHARS[ch]) save.char = ch;
+    if (map && MAPS[map]) save.map = map; if (MODE_N[md]) save.mode = md; if (ch && CHARS[ch]) save.char = ch;
     if (!mapUnlocked(save.map) || !charUnlocked(save.char)) W.__dbg.unlockAll();
     newRun(); return W.__dbg.r8();
   },
@@ -10627,6 +10644,9 @@ W.__dbg = {
     inSpot: G.inSpot, orw: G.orw, ovN: G.ovN, aura: auraStage(), scale: +pScale().toFixed(2), blind: +(G.blind || 0).toFixed(2), dpsOn: !!save.dpsOn, bossNext: G.bossNext, mobs: W.__dbg.mobs() } : null; },
   cp: function (n) { if (G && G.cp) { G.cp.n = clamp(n | 0, 0, 5); G.cheat = true; return G.cp.n; } return null; },
   cpHere: function () { if (!G || !G.cp) return false; G.cp.nextT = 0; G.cp.cur = null; updateMapGimmick(0); if (G.cp.cur) { G.cp.cur.x = P.x + 60; G.cp.cur.y = P.y; } return !!G.cp.cur; },
+  train: function (y) { if (!G || !G.bahn) return false; if (y != null) P.y = bahnNear(P.y) + y; G.bahn.ph = 0; return bahnCall() && { y: G.bahn.y, dir: G.bahn.dir }; }, // Runde 20: Zug rufen (y = Spieler relativ zum Gleis)
+  rabe: function (id) { if (!G || !G.rab) return false; if (id) { rabPick(id); return G.rab.mod; } G.rab.mod = null; rabDeal(); return G.rab.cards.map(function (c) { return c.id; }); },
+  mahr: function () { if (!G) return false; if (!G.mahr) mahrSpawn(); return true; }, daily: function (d) { return dailyDef(d); },
   roulette: function (id) { if (!G || !G.rou) return false; G.rou.res = id && rouDef(id).id === id ? id : pick(ROU_MODS).id; G.rou.spin = .05; G.rouMod = null; return G.rou.res; },
   spot: function () { if (!G || !G.spot) return null; G.spot.x = P.x; G.spot.y = P.y; return true; },
   orw: function () { if (G) { G.orwT = 0; G.orw = 0; } return true; },
@@ -10884,8 +10904,9 @@ function r3Actors(cx, cy, t) {
   if (!G.dead) r3HeroPrep(t); var hsOn = G.wep.hass && !G.dead && !ult; if (hsOn) shades3Prep(t);
   for (i = 0; i < drawList.length; i++) if (drawList[i].boss) r3BossPrep(drawList[i], t);
   if (fin && fin.prime && !fin.prime.dead && drawList.indexOf(fin.prime) < 0) r3BossPrep(fin.prime, t);
+  if (G.mahr) r3BossPrep(G.mahr, t);
   L.live(r3L);
-  r3Q.length = 0;
+  r3Q.length = 0; if (G.mahr) r3Q.push(G.mahr);
   for (i = 0; i < r3Props.length; i++) r3Q.push(r3Props[i]);
   for (i = 0; i < drawList.length; i++) r3Q.push(drawList[i]);
   if (hsOn && G.shades) { for (i = 0; i < G.shades.length; i++) r3Q.push(G.shades[i]); for (i = 0; i < G.blades.length; i++) r3Q.push(G.blades[i]); }
@@ -10895,7 +10916,7 @@ function r3Actors(cx, cy, t) {
   for (i = 0; i < r3Q.length; i++) {
     e = r3Q[i];
     if (e === P) { after3Draw(); drawPlayer(); ctx.imageSmoothingEnabled = true; continue; }
-    if (e.prop) { r3Prop(e); continue; }
+    if (e.prop) { if (e.fn) e.fn(e); else r3Prop(e); continue; }
     if (e.hs3) { shade3(e); continue; } if (e.hb) { blade3(e); continue; }
     if (e.fl && e.v != null && e.l != null && e.h) { ice3One(e); ctx.imageSmoothingEnabled = true; continue; }
     if (e.boss) { r3Boss(e, t); continue; }
@@ -10914,7 +10935,7 @@ var R3GP = { spk: ['p_kspk', .95, '#ff2bd6'], fogm: ['p_dfog', 1.05, '#3affd0'],
 function r3GameProp(p, t) { // Lautsprecher, Nebelmaschine, Münzbrunnen
   var K = R3GP[p.k], rdy = p.cd <= 0 && p.st === 0 && p.fog <= 0 && p.spew <= 0, i, x = p.x + (p.st === 1 ? rr(-1, 1) * 1.6 : 0); if (!K) return;
   if (p.k === 'fogm' && p.fog > 0) for (i = 0; i < 9; i++) { var a = i * .9 + t * .4, r = 34 + 22 * sin(t * .7 + i), z = 34; ctx.globalAlpha = .5 * min(1, p.fog / 1.5); ctx.drawImage(txSmoke(i % 3), p.x + cos(a) * r - z, p.y - 4 + sin(a) * r * .6 - z, z * 2, z * 2); }
-  ctx.globalAlpha = 1; if (rdy) { ctx.globalCompositeOperation = 'lighter'; r3Flat(txShock(p.k === 'spk' ? 'mg' : p.k === 'fogm' ? 'te' : 'ye'), p.x, p.y + 3, 25 + 1.5 * sin(t * 4 + p.ph), 0, .7, .6); ctx.globalCompositeOperation = 'source-over'; }
+  ctx.globalAlpha = 1; if (rdy) { ctx.globalCompositeOperation = 'lighter'; r3Flat(txShock(p.k === 'spk' || p.k === 'snack' ? 'mg' : p.k === 'fogm' ? 'te' : p.k === 'stat' ? 'vi' : 'ye'), p.x, p.y + 3, 25 + 1.5 * sin(t * 4 + p.ph), 0, .7, .6); ctx.globalCompositeOperation = 'source-over'; }
   ctx.globalAlpha = 1; if (!W.L3.draw(ctx, K[0], x, p.y + 6, 0, 0, 0, K[1])) W.L3.want(K[0]);
   if (rdy && abs(p.x - P.x) < 150 && abs(p.y - P.y) < 110) worldLabel('!', p.x, p.y - 44 - abs(sin(t * 4 + p.ph)) * 2, '#ffe680');
 }
@@ -10952,6 +10973,7 @@ function r3Enemy(e, t) {
     var gk = e.gob ? 1.5 : 1.25; sc *= gk; var pr = e.r * 2.1 + sin(t * 6 + e.ph);
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .75; ctx.drawImage(glowSpr('ye'), e.x - pr * 1.5, fy - pr * .85, pr * 3, pr * 1.7); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = .95; ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.ellipse(e.x, fy - 1, pr, pr * .6, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
   }
+  if (e.nx) { sc *= 1.25; var nr = e.r * 2 + sin(t * 7 + e.ph); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .7; ctx.drawImage(glowSpr(e.nx === 3 ? 'or' : 'rd'), e.x - nr * 1.6, fy - nr, nr * 3.2, nr * 2); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } // Alptraum-Gegner
   if (ty === 'ghost') ctx.globalAlpha = max(.1, e.gs === 1 ? 1 - .85 * (1 - e.st / .42) : e.gs === 2 ? .15 + .85 * (1 - e.st / .3) : .82 + .1 * sin(t * 6 + e.ph));
   L.draw(ctx, ty, x, fy, e.yw, e.q3, st, sc);
   ctx.globalAlpha = 1;
@@ -12051,7 +12073,8 @@ function r3TileX(mp) {
       for (a = 0; a < 25; a++) { g.fillStyle = lit ? rgba(C2, .3) : 'rgba(120,120,190,.09)'; g.beginPath(); g.arc(x + 9 + (a % 5) * 7.5, y + 9 + floor(a / 5) * 7.5, .9, 0, TAU); g.fill(); } }
     for (i = 0; i < 9; i++) for (j = 0; j < 9; j++) { g.fillStyle = '#3a3a58'; g.beginPath(); g.arc(i * T, j * T, 2.4, 0, TAU); g.fill(); g.fillStyle = '#7c7ca4'; g.beginPath(); g.arc(i * T - .5, j * T - .5, 1, 0, TAU); g.fill(); }
     for (i = 0; i < 26; i++) { g.strokeStyle = 'rgba(210,220,255,.07)'; g.lineWidth = .5; x = sr() * U; y = sr() * U; a = sr() * TAU; g.beginPath(); g.moveTo(x, y); g.lineTo(x + cos(a) * 22, y + sin(a) * 22); g.stroke(); }
-  } else { // Casino: bordeauxroter Teppich, Rauten aus Goldgarn, Kartenfarben
+  } else if (TILE3[mp]) TILE3[mp](g, U, wrap, blot);
+  else { // Casino: bordeauxroter Teppich, Rauten aus Goldgarn, Kartenfarben
     var R = 48; g.fillStyle = '#3a0c1c'; g.fillRect(0, 0, U, U);
     for (i = 0; i < 9; i++) for (j = 0; j < 9; j++) { if ((i + j) % 2) continue; x = i * R; y = j * R; g.save(); g.translate(x, y); var gn = (i + j * 3) % 4 === 0; g.fillStyle = gn ? '#0f3426' : '#2a0a1c'; g.beginPath(); g.moveTo(0, -R + 4); g.lineTo(R - 4, 0); g.lineTo(0, R - 4); g.lineTo(-R + 4, 0); g.closePath(); g.fill(); g.strokeStyle = 'rgba(214,160,60,.62)'; g.lineWidth = 1.3; g.stroke(); g.scale(.82, .82); g.strokeStyle = 'rgba(214,160,60,.24)'; g.lineWidth = .8; g.stroke(); g.scale(1.22, 1.22); g.globalAlpha = .62; r3Suit(g, ((i * 5 + j * 7) >> 1) % 4, 0, 0, 13, gn ? '#c89a3a' : (((i * 5 + j * 7) >> 1) % 4) < 2 ? '#c4283e' : '#c89a3a'); g.globalAlpha = 1; g.restore(); }
     for (i = 0; i < 9; i++) for (j = 0; j < 9; j++) { if (!((i + j) % 2)) continue; x = i * R; y = j * R; g.save(); g.translate(x, y); for (a = 0; a < 8; a++) { g.save(); g.rotate(a / 8 * TAU); g.fillStyle = a % 2 ? 'rgba(214,160,60,.42)' : 'rgba(240,190,90,.62)'; g.beginPath(); g.ellipse(a % 2 ? 9 : 12, 0, a % 2 ? 4 : 6, 1.6, 0, 0, TAU); g.fill(); g.restore(); } g.fillStyle = '#e8b850'; g.beginPath(); g.arc(0, 0, 2.6, 0, TAU); g.fill(); g.strokeStyle = 'rgba(214,160,60,.3)'; g.lineWidth = .8; g.beginPath(); g.arc(0, 0, 21, 0, TAU); g.stroke(); g.restore(); }
@@ -12078,13 +12101,14 @@ var R3LTX = { karaoke: { p_kspk: 'mg', p_kstage: 'mg', p_kjuke: 'ye', p_kbar: 'm
 var R3GLX = { karaoke: ['mg', 'or', 'vi'], disco: ['mg', 'cy', 'vi'], casino: ['ye', 'rd', 'or'] };
 function r3Spill(v, mp) { // Lache auf dem Boden: Bier, Glitzer oder Cocktail
   return tx3('spl' + mp + v, 200, 120, function (g, w, h) {
-    var i, sh = mk(w, h), s = sh.getContext('2d'), C = mp === 'karaoke' ? [[210, 130, 20], [190, 40, 110]][v % 2] : mp === 'disco' ? [[40, 180, 230], [220, 40, 190]][v % 2] : [[190, 30, 60], [210, 150, 30]][v % 2]; s.fillStyle = '#fff'; for (i = 0; i < 10; i++) { s.beginPath(); s.ellipse(w / 2 + (r3Hash(i, v, 3) - .5) * w * .6, h / 2 + (r3Hash(i, v, 4) - .5) * h * .4, 12 + r3Hash(i, v, 5) * 26, 7 + r3Hash(i, v, 6) * 14, 0, 0, TAU); s.fill(); }
+    var i, sh = mk(w, h), s = sh.getContext('2d'), C = mp === 'karaoke' ? [[210, 130, 20], [190, 40, 110]][v % 2] : mp === 'disco' ? [[40, 180, 230], [220, 40, 190]][v % 2] : mp === 'bahn' ? [[40, 130, 160], [120, 90, 40]][v % 2] : mp === 'raben' ? [[70, 60, 150], [50, 120, 60]][v % 2] : [[190, 30, 60], [210, 150, 30]][v % 2]; s.fillStyle = '#fff'; for (i = 0; i < 10; i++) { s.beginPath(); s.ellipse(w / 2 + (r3Hash(i, v, 3) - .5) * w * .6, h / 2 + (r3Hash(i, v, 4) - .5) * h * .4, 12 + r3Hash(i, v, 5) * 26, 7 + r3Hash(i, v, 6) * 14, 0, 0, TAU); s.fill(); }
     var l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, rgba(mixC(C, [0, 0, 0], .55), .75)); l.addColorStop(1, rgba(mixC(C, [0, 0, 0], .75), .8)); g.fillStyle = l; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
     for (i = 0; i < 20; i++) { g.fillStyle = rgba(mixC(C, [255, 255, 255], .5), .08 + .16 * r3Hash(i, v, 9)); g.fillRect(r3Hash(i, v, 10) * w, r3Hash(i, v, 11) * h, 8 + r3Hash(i, v, 12) * 40, 1.2); }
     g.globalCompositeOperation = 'destination-in'; g.drawImage(sh, 0, 0); g.globalCompositeOperation = 'destination-over'; s.globalCompositeOperation = 'source-in'; s.fillStyle = rgba(mixC(C, [255, 255, 255], .3), .22); s.fillRect(0, 0, w, h); g.drawImage(sh, 0, 1.2); g.globalCompositeOperation = 'source-over';
   });
 }
 function r3Deco(mp, v) { // kleine Bodenbilder: Noten, Konfetti, Jetons, Karten, Sterne
+  if (TILE3[mp]) return decoX(mp, v);
   return tx3('dec' + mp + v, 120, 120, function (g) {
     var i, a, P2 = [[255, 43, 214], [24, 232, 255], [255, 210, 31], [122, 80, 255], [61, 255, 122]]; g.translate(60, 60); SEEDR = 31 + v * 7;
     if (v === 0) { for (i = 0; i < 34; i++) { g.save(); g.rotate(sr() * TAU); g.translate(sr() * 52, 0); g.rotate(sr() * TAU); g.fillStyle = rgba(P2[floor(sr() * 4.99)], .35 + sr() * .45); g.fillRect(-2.6, -1.2, 3 + sr() * 4, 2.2); g.restore(); } return; }
@@ -12099,6 +12123,7 @@ function r3FloorX(cx, cy, mp) {
   var T = r3TileX(mp), i, j, x, y, px = 1 / S, t = R3T, n3 = QG >= .55, G3 = R3GLX[mp], LT = R3LTX[mp], PK = R3PKX[mp]; ctx.imageSmoothingEnabled = true;
   var x0 = floor(cx / R3TW) * R3TW, y0 = floor(cy / R3TW) * R3TW;
   for (y = y0; y < cy + VH; y += R3TW) for (x = x0; x < cx + VW; x += R3TW) ctx.drawImage(T, round((x - cx) * S) / S + cx, round((y - cy) * S) / S + cy, R3TW + px, R3TW + px);
+  if (mp === 'bahn') bahnFloor(cx, cy, realT);
   ctx.globalCompositeOperation = 'lighter';
   if (n3) for (i = floor((cx - 150) / 300); i <= floor((cx + VW + 150) / 300); i++) for (j = floor((cy - 120) / 240); j <= floor((cy + VH + 120) / 240); j++) { var hq = r3Hash(i, j, 21); ctx.globalAlpha = (mp === 'casino' ? .08 : .12) + .08 * r3Hash(i, j, 22); ctx.drawImage(glowSpr(G3[floor(hq * 2.99)]), (i + r3Hash(i, j, 23)) * 300 - 170, (j + r3Hash(i, j, 24)) * 240 - 115, 340, 230); }
   if (mp === 'disco' && n3) for (i = 0; i < 26; i++) { // Lichtpunkte der Spiegelkugel wandern langsam über den Boden
@@ -12108,13 +12133,13 @@ function r3FloorX(cx, cy, mp) {
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   r3Props.length = 0; var gx0 = floor((cx - 60) / R3CX), gx1 = floor((cx + VW + 60) / R3CX), gy0 = floor((cy - 50) / R3CX), gy1 = floor((cy + VH + 70) / R3CX), lights = [];
   for (i = gx0; i <= gx1; i++) for (j = gy0; j <= gy1; j++) {
-    var h = r3Hash(i, j, 1), wx = (i + .2 + .6 * r3Hash(i, j, 2)) * R3CX, wy = (j + .2 + .6 * r3Hash(i, j, 3)) * R3CX, h4 = r3Hash(i, j, 4), sl = ((i + j * 2) % 3 + 3) % 3; ctx.globalAlpha = 1; // gleichmäßig verteilt: jede dritte Zelle Möbel
+    var h = r3Hash(i, j, 1), wx = (i + .2 + .6 * r3Hash(i, j, 2)) * R3CX, wy = (j + .2 + .6 * r3Hash(i, j, 3)) * R3CX, h4 = r3Hash(i, j, 4), sl = ((i + j * 2) % 3 + 3) % 3; ctx.globalAlpha = 1; if (mp === 'bahn' && abs(wy - bahnNear(wy)) < 58) continue; // gleichmäßig verteilt: jede dritte Zelle Möbel
     if (sl === 1 && h < .4) { ctx.globalAlpha = mp === 'casino' ? .4 : .55; ctx.drawImage(r3Spill(floor(h4 * 1.99), mp), wx - 28, wy - 17, 56, 34); }
     else if (sl && h < .75) { var dv = floor(h4 * 2.99); ctx.globalAlpha = .85; ctx.save(); ctx.translate(wx, wy); if (dv) ctx.rotate((r3Hash(i, j, 6) - .5) * 1.4); ctx.drawImage(r3Deco(mp, dv), -26, -26, 52, 52); ctx.restore(); }
     else if (!sl && h > .12 && abs(wx) + abs(wy) > 50) { var pk = PK[floor(h4 * PK.length)]; r3Props.push({ n: pk[0], x: wx, y: wy, sc: pk[1] * 1.3, prop: 1, h: h4 }); if (LT[pk[0]]) lights.push(wx, wy, LT[pk[0]]); }
   }
   ctx.globalAlpha = 1; if (n3) { ctx.globalCompositeOperation = 'lighter'; for (i = 0; i < lights.length; i += 3) { ctx.globalAlpha = .3; ctx.drawImage(glowSpr(lights[i + 2]), lights[i] - 70, lights[i + 1] - 42, 140, 92); } ctx.globalCompositeOperation = 'source-over'; }
-  if (mode === 'play' && G) r3Gimmick(t); fx3Ground(); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
+  if (mode === 'play' && G) { r3Gimmick(t); if (G.bahn) bahnCars(); if (G.rab) { rabFog(cx, cy, t); rabCards(t); } } fx3Ground(); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
 }
 function r3Gimmick(t) { // Spotlight (Karaoke) und Plattenteller (Disco) als Bodenbild
   ctx.imageSmoothingEnabled = true;
@@ -12125,6 +12150,7 @@ function r3Gimmick(t) { // Spotlight (Karaoke) und Plattenteller (Disco) als Bod
 }
 function r3MapLight(cy, t) { // Lichtpass: Kegel über Spotlight und Plattenteller
   var s, u; if (G.map === 'karaoke' && (s = G.spot)) { var k = G.inSpot ? 1 : .7, h = s.y - cy + 12; ctx.save(); ctx.beginPath(); ctx.moveTo(s.x - 12, cy - 12); ctx.lineTo(s.x + 12, cy - 12); ctx.lineTo(s.x + s.r, s.y); ctx.ellipse(s.x, s.y, s.r, s.r * .62, 0, 0, PI); ctx.closePath(); var l = ctx.createLinearGradient(0, cy, 0, s.y + s.r * .6); l.addColorStop(0, 'rgba(255,240,190,.34)'); l.addColorStop(1, 'rgba(255,225,140,.1)'); ctx.globalAlpha = k * .8; ctx.fillStyle = l; ctx.fill(); ctx.restore(); if (QG > .5) for (var i = 0; i < 8; i++) { var q = (t * .16 + i * .125) % 1, a = i * 2.4 + t * .3; glowW('ye', s.x + cos(a) * s.r * .8 * (1 - q * .4), s.y + sin(a) * s.r * .4 - q * 70, 2.6, .7 * sin(q * PI)); } }
+  if (G.bahn) mapLightX(cy, t);
   if (G.map === 'disco' && G.cp && (u = G.cp.cur)) { var w = 26 + 3 * sin(t * 6); ctx.globalAlpha = .45; ctx.drawImage(txBeam('cy'), u.x - w, cy - 10, w * 2, u.y - cy + 14); glowW('mg', u.x, u.y, 60, .35); }
   ctx.globalAlpha = 1;
 }
@@ -12144,9 +12170,10 @@ function haz3(h, t) { // eine Gefahrenfläche
   if (h.k === 'wave') { var c = h.c || 'mg'; if (h.t < 0) { ctx.globalCompositeOperation = 'lighter'; r3Flat(txShock(c), h.x, h.y, 9, 0, .5, 1); ctx.globalCompositeOperation = 'source-over'; return; } var k = min(1, h.t / h.d), r = h.r * k, w = 1 - k * .6; ctx.globalAlpha = .55 * w; ctx.strokeStyle = '#05030c'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(h.x, h.y, r, 0, TAU); ctx.stroke(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .35 * w; ctx.strokeStyle = cstr(c, 1); ctx.lineWidth = 9; ctx.stroke(); ctx.globalAlpha = w; ctx.lineWidth = 2.6; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = .9; ctx.stroke(); ctx.globalAlpha = .3 * w; ctx.strokeStyle = cstr(c, 1); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(h.x, h.y, r * .84, 0, TAU); ctx.stroke();
     for (i = 0; i < 6; i++) { a = i / 6 * TAU + h.x * .01 + k * 1.2; ctx.globalAlpha = w; ctx.drawImage(r3NoteT(c), h.x + cos(a) * r - 6, h.y + sin(a) * r - 9, 12, 14); } ctx.globalCompositeOperation = 'source-over'; return; }
   if (h.k === 'fog') { var f = min(1, h.t * 2) * min(1, (h.d - h.t) * 1.5); for (i = 0; i < 4; i++) { a = h.x * .03 + i * 1.6 + t * .5; var z = h.r * (1 + .12 * i); ctx.globalAlpha = .5 * f; ctx.drawImage(txSmoke(i % 3), h.x + cos(a) * h.r * .34 - z, h.y + sin(a) * h.r * .22 - z * .8, z * 2, z * 1.6); } ctx.globalAlpha = 1; return; }
-  if (h.done) return; var p = clamp(h.t / h.tele, 0, 1), st = h.k === 'stamp', C = st ? 'rd' : 'or';
+  if (h.k === 'wet' || h.k === 'pois') { hazPud(h, t); return; }
+  if (h.done) return; var p = clamp(h.t / h.tele, 0, 1), st = h.k === 'stamp', C = st ? 'rd' : h.k === 'flask' ? 'tg' : 'or';
   if (st) { var X = h.x - h.r, Y = h.y - h.r * .7, W2 = h.r * 2, H2 = h.r * 1.4; ctx.globalAlpha = .3; ctx.fillStyle = '#7a0a22'; r3RR(X, Y, W2, H2, 5); ctx.fill(); ctx.globalAlpha = .5; ctx.fillStyle = '#ff2a4a'; ctx.fillRect(h.x - h.r * p, h.y - h.r * .7 * p, W2 * p, H2 * p); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .35; ctx.strokeStyle = '#ff2a4a'; ctx.lineWidth = 5; r3RR(X, Y, W2, H2, 5); ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 1.6; ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; worldLabel(h.lb || TX('ZOLL'), h.x, h.y, '#ffd0d8'); }
-  else { r3Flat(glowSpr(C), h.x, h.y, h.r * 1.3, 0, .25, 1); ctx.globalAlpha = .4; ctx.fillStyle = '#ff6a1a'; ctx.beginPath(); ctx.arc(h.x, h.y, h.r * p, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'lighter'; r3Flat(txShock(C), h.x, h.y, h.r * 1.12, 0, .95, 1); r3Flat(txRunes(C), h.x, h.y, h.r * .95, t * .8, .5, 1); ctx.globalCompositeOperation = 'source-over'; }
+  else { r3Flat(glowSpr(C), h.x, h.y, h.r * 1.3, 0, .25, 1); ctx.globalAlpha = .4; ctx.fillStyle = C === 'tg' ? '#5ad01a' : '#ff6a1a'; ctx.beginPath(); ctx.arc(h.x, h.y, h.r * p, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'lighter'; r3Flat(txShock(C), h.x, h.y, h.r * 1.12, 0, .95, 1); r3Flat(txRunes(C), h.x, h.y, h.r * .95, t * .8, .5, 1); ctx.globalCompositeOperation = 'source-over'; if (h.k === 'flask') hazFlask(h); }
   ctx.globalAlpha = 1;
 }
 function glowDark() { return tx3('gdk', 64, 64, function (g) { var q = g.createRadialGradient(32, 32, 2, 32, 32, 32); q.addColorStop(0, 'rgba(20,6,2,.95)'); q.addColorStop(.6, 'rgba(20,6,2,.6)'); q.addColorStop(1, 'rgba(20,6,2,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }); }
@@ -12198,7 +12225,7 @@ function ev3World(E, t, cx, cy) { // Startbahn, Kopfgeld, Abwurfkiste; false = a
   return false;
 }
 function tell3(e, t) { // Vorwarnungen einzelner Gegner; true = gezeichnet
-  if ((e.type === 'spider' || e.type === 'k_stool') && e.js) { ctx.globalCompositeOperation = 'lighter'; r3Flat(txShock('gr'), e.tx, e.ty, 13, 0, .6 + .4 * abs(sin(t * 14)), .7); r3Flat(txRunes('gr'), e.tx, e.ty, 10, t * 3, .7, .7); }
+  if ((e.type === 'spider' || e.type === 'k_stool' || e.type === 'v_scare') && e.js) { ctx.globalCompositeOperation = 'lighter'; r3Flat(txShock('gr'), e.tx, e.ty, 13, 0, .6 + .4 * abs(sin(t * 14)), .7); r3Flat(txRunes('gr'), e.tx, e.ty, 10, t * 3, .7, .7); }
   else if (e.type === 'ghost' && e.gs === 1) { ctx.globalCompositeOperation = 'lighter'; r3Flat(txRunes('ic'), e.tx, e.ty, 13 + 4 * (1 - e.st / .42), t * 4, .8, .7); }
   else if (e.type === 'turret' && e.ls === 1) { ctx.globalCompositeOperation = 'lighter'; r3Aim(e.x, e.y - 8, e.la, TUR_LEN, e.st <= .4 ? 'wh' : 'mg', 1 - e.st / 1.05, e.st <= .4); }
   else if (e.type === 'android') { ctx.globalCompositeOperation = 'lighter'; r3Flat(txShock('pk'), e.x, e.y + 4, 74, 0, .26, 1); }
@@ -12223,9 +12250,467 @@ function r3MapThumb(id) {
   } catch (e) { return null; }
 }
 /*__R3Z__*/
+/* ======================= Runde 20 (25.12.): U-Bahnhof „Linie 1024" · Rabenstadt · Nightmare · Tagesflug =======================
+   Alles Neue steht in diesem Block, die Figuren in js/models3d5.js. Im übrigen Code gibt es nur kurze Haken (bahnRun, rabRun, modeRun, runMode, bossRage …).
+   Bahnhof:   feste Gleise alle BAHN.gap Einheiten; ein Zug überrollt alles auf dem Gleis, auch den Spieler (G.bahn).
+   Rabenstadt: „Der Rabe gibt": drei Karten, eine davon verdeckt; wer keine zieht, bekommt den Schwarzen Peter (G.rab).
+   Nightmare: save.mode 'nightmare', je Map nach dem Classic-Sieg; Faktoren in NMK, Verfolger „Nachtmahr" (G.mahr), Siege in save.nm.
+   Tagesflug: save.mode 'daily', Map + Charakter + zwei Regeln aus dem UTC-Datum (dailyDef), für alle gleich. */
+MAP_ORDER.push('bahn', 'raben');
+MAPS.bahn = { id: 'bahn', name: 'U-Bahnhof „Linie 1024"', short: 'U-Bahn', len: 600, tk: 1.25, ts: 1.5, col: 'te', hx: '#2fe6b0', tc: '#5affd0',
+  gim: 'Züge rasen über die Gleise und überrollen alles, auch dich. Locke Gegner auf die Schienen! Mini-Spiele: Gepäckband-Rallye, Sicherheitskontrolle.', unlock: 'casino', hint: 'Schaffe Casino · Classic',
+  bossT: [120, 240, 360, 480, 570], swarms: [40, 87, 147, 200, 260, 313, 373, 427, 487, 540, 568], chests: [120, 220, 320, 420, 520],
+  tick: 'BAHNSTEIG', stamp: 'UNGÜLTIG', sub: 'U-Bahnhof „Linie 1024"', finSub: 'DIE LINIE GEHÖRT DIR', win: 'Endstation erreicht. Pünktlich.',
+  sw: ['Umsteiger aus allen Richtungen', 'Feierabendverkehr'], elite: ['u_check', 'u_vend', 'u_sweep'], summon: ['u_dodger', 'u_rat'],
+  pools: [['u_dodger', 'u_dodger', 'u_rat'], ['u_dodger', 'u_rat', 'u_check', 'u_pigeon'], ['u_check', 'u_vend', 'u_dodger', 'u_pigeon', 'u_rat']] };
+MAPS.raben = { id: 'raben', name: 'Rabenstadt', short: 'Rabenstadt', len: 600, tk: 1.3, ts: 1.5, col: 'vi', hx: '#a878ff', tc: '#c8a0ff',
+  gim: 'Der Rabe gibt: Zieh rechtzeitig eine von drei Karten. Eine ist verdeckt: Joker oder Schwarzer Peter. Mini-Spiel: Jackpot-Jagd.', unlock: 'bahn', hint: 'Schaffe U-Bahn · Classic',
+  bossT: [120, 240, 360, 480, 570], swarms: [40, 87, 147, 200, 260, 313, 373, 427, 487, 540, 568], chests: [120, 220, 320, 420, 520],
+  tick: 'AUSRUFER', stamp: '♦', sub: 'Endstation Rabenstadt', finSub: 'DER TISCH IST LEER', win: 'Der Rabe hat keine Karten mehr.',
+  sw: ['Alle zwanzig Stühle rücken', 'Der Rabe mischt neu'], elite: ['v_doc', 'v_scare', 'v_garg'], summon: ['v_card', 'v_crow'],
+  pools: [['v_card', 'v_card', 'v_crow'], ['v_card', 'v_crow', 'v_doc', 'v_lamp'], ['v_scare', 'v_doc', 'v_card', 'v_lamp', 'v_crow']] };
+(function (o) { for (var k in o) ETYPES[k] = o[k]; })({
+  // U-Bahnhof „Linie 1024"
+  u_dodger: { hp: 20,  spd: 47, dmg: 6,  r: 5, xp: 1, kb: .1,  col: 'te', unlock: 0,   map: 'bahn', wt: 9, wg: -.4 },
+  u_rat:    { hp: 8,   spd: 84, dmg: 4,  r: 4, xp: 1, kb: 0,   col: 'sv', unlock: 30,  map: 'bahn', wt: 1.5, wg: 0 },
+  u_pigeon: { hp: 24,  spd: 56, dmg: 5,  r: 5, xp: 2, kb: .1,  col: 'ic', unlock: 70,  map: 'bahn', wt: 1.3, wg: .04 },
+  u_check:  { hp: 34,  spd: 40, dmg: 6,  r: 5, xp: 2, kb: .2,  col: 'bl', unlock: 110, map: 'bahn', wt: 1.2, wg: .05 },
+  u_vend:   { hp: 76,  spd: 27, dmg: 8,  r: 6, xp: 4, kb: .6,  col: 'pk', unlock: 170, map: 'bahn', wt: .8, wg: .04 },
+  u_sweep:  { hp: 700, spd: 25, dmg: 14, r: 11, xp: 20, kb: .94, col: 'or', unlock: 280, map: 'bahn', wt: .5, wg: .1, big: 1 },
+  // Rabenstadt
+  v_card:   { hp: 22,  spd: 47, dmg: 6,  r: 5, xp: 1, kb: .2,  col: 'rd', unlock: 0,   map: 'raben', wt: 9, wg: -.4 },
+  v_crow:   { hp: 11,  spd: 78, dmg: 4,  r: 4, xp: 1, kb: 0,   col: 'vi', unlock: 30,  map: 'raben', wt: 1.3, wg: .03 },
+  v_lamp:   { hp: 32,  spd: 38, dmg: 6,  r: 5, xp: 2, kb: .2,  col: 'mg', unlock: 80,  map: 'raben', wt: 1.2, wg: .05 },
+  v_doc:    { hp: 38,  spd: 40, dmg: 7,  r: 5, xp: 3, kb: .3,  col: 'tg', unlock: 130, map: 'raben', wt: 1, wg: .05 },
+  v_scare:  { hp: 48,  spd: 46, dmg: 9,  r: 6, xp: 3, kb: .3,  col: 'am', unlock: 200, map: 'raben', wt: 1.5, wg: .08 },
+  v_garg:   { hp: 780, spd: 24, dmg: 16, r: 11, xp: 22, kb: .94, col: 'vi', unlock: 280, map: 'raben', wt: .5, wg: .1, big: 1 }
+});
+MAP_BOSS.bahn = { spr: ['ub0', 'ub1', 'ub2', 'ub3', 'ub4'], col: ['bl', 'or', 'gr', 'rd', 'te'], sh: ['tick', 'tick', 'bottle', 'tick', 'tick'],
+  names: ['BjörN · Fahrkartenkontrolle', 'Ersatzverkehr-BjörN', 'Pfand-BjörN', 'BjörN Verspätung', 'BjörN · Der Zugführer'],
+  lines: [['Die Fahrscheine, bitte.', 'Ihr Ticket gilt nur montags.', 'Sechzig Euro. Oder dein Leben.', 'Umdrehen gilt als Schwarzfahren.'],
+    ['Heute fahre ich.', 'Ersatzverkehr. Ohne Ersatzbremse.', 'Bitte festhalten. Alle.', 'Nächster Halt: du.'],
+    ['Acht Cent. Für dich reicht das.', 'Leergut wird eingesammelt.', 'Du bist Einweg.', 'Klirr.'],
+    ['Ich komme später. Viel später.', 'Verzögerungen im Betriebsablauf. Mit Absicht.', 'Noch fünf Minuten.', 'Grund dafür bin ich.'],
+    ['Zurückbleiben, bitte.', 'Rabenstadt ist die letzte Station. Für alle.', 'Türen schließen. Augen auch.', 'Steigt aus. Ich meine es ernst.']] };
+MAP_BOSS.raben = { spr: ['vb0', 'vb1', 'vb2', 'vb3', 'vb4'], col: ['rd', 'rd', 'wh', 'or', 'vi'], sh: ['card', 'card', 'card', 'card', 'feath'],
+  names: ['BjörN · Karo Zwei', 'BjörN · Karo Vier', 'BjörN · Kreuz Zehn', 'BjörN · Zwanzigste Schicht', 'Der Rabe · Kartengeber'],
+  lines: [['Ich bin die Zwei. Mich legt jeder ab.', 'Alles doppelt. Auch der Schmerz.', 'Zwei ist eine Meinung.', 'Er hat mich zuerst gezogen.'],
+    ['Vier Ecken, vier Treffer.', 'Der Rabe legt mich gern nach links.', 'Stillhalten. Ich stemple.', 'Karo ist auch nur ein schiefes Quadrat.'],
+    ['Zehn von zehn. Schmerzen.', 'Kreuz. Dein Ding, nicht meins.', 'Ich zähle bis zehn. Schnell.', 'Zehn Bomben, eine Hand.'],
+    ['Ich bin der letzte. Neunzehn sind schon gegangen.', 'Bitte, dreht um. Ein letztes Mal.', 'Meine Schicht endet nie.', 'Er schläft nicht. Also ich auch nicht.'],
+    ['Zwanzig Stühle. Setz dich.', 'Noch eine Runde.', 'Wer aufsteht, verliert.', 'Ich gebe. Du nimmst.']] };
+var RABE_ENR = ['Alles auf Karo? Dann decke ich auf.', 'Die Nacht hat mehr Karten als du.', 'Niemand steht hier auf.', 'Federn statt Karten.'];
+MAP_RBOSS.bahn = [
+  { n: 'Abfahrts-Achim', type: 'ru0', col: 'or', spd: 44, r: 15, dmg: 16, p: 0, lines: ['Abfahrt!', 'Ich pfeife, du rennst.', 'Zurück von der Kante.', 'Der Zug wartet nicht. Ich schon.'] },
+  { n: 'Graffiti-Greta', type: 'ru1', col: 'mg', spd: 52, r: 14, dmg: 15, p: 1, lines: ['Kunst ist, wenn es knallt.', 'Ich tagge dich.', 'Wand voll. Jetzt du.', 'Pssst. Frisch gestrichen.'] },
+  { n: 'Rolltreppen-Rolf', type: 'ru2', col: 'cy', spd: 48, r: 14, dmg: 17, p: 2, lines: ['Rechts stehen, links sterben.', 'Außer Betrieb? Bin ich nie.', 'Es geht abwärts.', 'Bitte die Schnürsenkel beachten.'] },
+  { n: 'Die Durchsage', type: 'ru3', col: 'ye', spd: 38, r: 16, dmg: 16, p: 3, lines: ['Krrrk … verehrte … krrk.', 'Bitte beachten Sie: mich.', 'Diese Durchsage endet nicht.', 'Gleis eins. Nein, zwei. Nein, du.'] }];
+MAP_RBOSS.raben = [
+  { n: 'Nachtwächter Nikodem', type: 'rv0', col: 'ye', spd: 44, r: 15, dmg: 16, p: 0, lines: ['Hört, ihr Leut. Zum letzten Mal.', 'Sperrstunde. Für immer.', 'Ich habe dich gesehen.', 'Zehn Uhr und alles brennt.'] },
+  { n: 'Giftmischerin Gundula', type: 'rv1', col: 'tg', spd: 52, r: 14, dmg: 15, p: 1, lines: ['Einmal schütteln, einmal fallen.', 'Das ist Medizin. Für mich.', 'Eine Prise Samurai fehlt noch.', 'Riecht ihr das? Gut.'] },
+  { n: 'Der Kutscher', type: 'rv2', col: 'or', spd: 48, r: 14, dmg: 17, p: 2, lines: ['Kopf verloren. Peitsche nicht.', 'Einsteigen, letzte Fahrt.', 'Ich nehme immer den kurzen Weg.', 'Hüa.'] },
+  { n: 'Vogelfrau Valeska', type: 'rv3', col: 'mg', spd: 38, r: 16, dmg: 16, p: 3, lines: ['Meine Kleinen haben Hunger.', 'Füttern verboten? Nicht heute.', 'Krah heißt ja.', 'Haltet still, dann geht es schneller.'] }];
+MAP_ANNOUNCE.bahn = [
+  'Heiko, bitte ganz auf den Bahnsteig treten. Halb reicht nicht.', 'Henk, bitte hassen Sie den Fahrkartenautomaten leiser.',
+  'Dean, die Bahnhofstoilette wurde nach Ihnen benannt. Und gesperrt.', 'Paul, Pippifax ist keine gültige Fahrkarte.',
+  'Lennart, Ihre Lanze steckt in Tür 4. Bitte ziehen, nicht drücken.', 'Dennis, das Gewitter in Wagen 2 bitte beenden.',
+  'Ludwig, die Langaxt braucht einen eigenen Sitzplatz. Bitte Zusatzticket lösen.', 'Nico, Nagelkeulen sind kein Haltegriff.',
+  'Daniel, bitte duellieren Sie sich nur in Fahrtrichtung.', 'Rojhat, Ihre Rache hat Anschluss an Gleis 10.',
+  'Hinweis: Wer auf den Schienen steht, fährt kostenlos mit. Kurz.', 'Die Rolltreppe fährt heute nur nach unten. Morgen auch.',
+  'Linie 1024 verkehrt pünktlich. Wir entschuldigen uns für die Umstände.', 'BjörN wurde auf Gleis 1, 2 und 24 gesichtet. Gleichzeitig.'];
+MAP_ANNOUNCE.raben = [
+  'Heiko hat am Tisch halb gewonnen. Der Rabe behält die andere Hälfte.', 'Henk, bitte hassen Sie die Karten nicht. Die Karten hassen zurück.',
+  'Dean, Gundula bittet um das Rezept.', 'Paul, der Pippipfeil hat die Turmuhr getroffen. Es ist jetzt immer zehn.',
+  'Felix, Ihr Fluch wurde hier erfunden. Tantiemen folgen.', 'Moritz, der Mond gehört heute der Stadt. Bitte zurückgeben.',
+  'Tom, der Terror hat hier Hausrecht. Bitte hinten anstellen.', 'Philipp, der Panzerstecher ist kein Dietrich.',
+  'Dominik, die Krähen haben Ihre Frisur als Nest gemeldet.', 'Sören, bitte die Grabsteine nicht als Schleudermunition verwenden.',
+  'Justyn, das Messer kam zurück. Mit einer Feder daran.', 'Rojhat, der Rabe sagt: Rache ist nur eine Karte.',
+  'Neunzehn Stühle sind besetzt. Der zwanzigste ist noch warm.', 'Der Ausrufer weist darauf hin: Hier wird nicht aufgestanden.'];
+LINES_MAP.bahn = ['Ich fahre schwarz.', 'Der Zug räumt auf.', 'Zurückbleiben. Alle.', 'Nächster Halt: Ruhe.', 'Riecht nach Pfand.'];
+LINES_MAP.raben = ['Ein Rabe. Wie ich.', 'Ich ziehe. Du verlierst.', 'Karo gewinnt.', 'Zu still hier.', 'Kein Stuhl für mich.'];
+CROWD.bahn = { boss: ['Die Leitstelle jubelt: BjörN ist ausgefallen.', 'Applaus auf Gleis 10. Einige klatschen sogar auf Gleis 24.', 'Der Betriebsablauf ist wiederhergestellt. Für etwa eine Minute.'],
+  w: ['PÜNKTLICH!', 'BRAVO!', 'FREIE FAHRT!'], mgWin: ['Alle Koffer an Bord. Das gab es hier noch nie.', 'Die Leitstelle verleiht Ihnen die goldene Monatskarte.'], mgLose: ['Zug verpasst. Der nächste kommt vielleicht.', 'Bitte treten Sie zurück. Und noch weiter.'] };
+CROWD.raben = { boss: ['Eine Karte fällt. Die Stadt hält den Atem an.', 'Die Krähen klatschen. Es klingt furchtbar.', 'Der Rabe streicht einen Namen von der Liste.'],
+  w: ['KRAH!', 'KRAH KRAH!', 'ALL IN!'], mgWin: ['Der Rabe zieht den Hut. Er trägt keinen.', 'Gold in Rabenstadt. Das hat er nicht gern.'], mgLose: ['Der Rabe lacht. Es klingt wie Kies.', 'Verspielt. Noch eine Runde?'] };
+EV_INFO.gold.n.bahn = 'PFANDFLASCHEN-RAUSCH'; EV_INFO.black.n.bahn = 'TUNNEL OHNE LICHT'; EV_INFO.stamp.n.bahn = 'FEIERABEND-STURM'; EV_INFO.bounty.n.bahn = 'KOPFGELD: TASCHENDIEB'; EV_INFO.drop.n.bahn = 'FUNDSACHEN-ABWURF';
+EV_INFO.gold.n.raben = 'GOLDENE NACHT'; EV_INFO.black.n.raben = 'MONDFINSTERNIS'; EV_INFO.stamp.n.raben = 'KARTENMARSCH'; EV_INFO.bounty.n.raben = 'KOPFGELD: GRABRÄUBER'; EV_INFO.drop.n.raben = 'SARG-LIEFERUNG';
+EV_HERD.bahn = 'u_dodger'; EV_HERD.raben = 'v_card';
+(function (o) { for (var k in o) MOB_NAMES[k] = o[k]; })({ u_dodger: 'Schwarzfahrer', u_rat: 'Gleis-Ratte', u_pigeon: 'Bomben-Taube', u_check: 'Kontrolleur-Bot', u_vend: 'Snackautomat', u_sweep: 'Putzkoloss',
+  v_card: 'Kartensoldat', v_crow: 'Krähe', v_lamp: 'Irrlicht-Laterne', v_doc: 'Pestdoktor', v_scare: 'Vogelscheuche', v_garg: 'Wasserspeier' });
+(function (o) { for (var k in o) MOBCAP[k] = o[k]; })({ u_pigeon: 6, u_check: 5, u_vend: 3, v_lamp: 4, v_doc: 4 });
+(function (o) { for (var k in o) SPD_OF[k] = o[k]; })({ u_rat: 'fast', v_crow: 'fast', u_vend: 'slow', u_sweep: 'slow', v_lamp: 'slow', v_garg: 'slow' });
+(function (o) { for (var k in o) SALIAS[k] = o[k]; })({ u_dodger: ['junkie', '#2fe6b0'], u_rat: ['dog', '#b8c0d8'], u_pigeon: ['drone', '#a8d8ff'], u_check: ['cyborg', '#3a7aff'], u_vend: ['mech', '#ff5aa8'], u_sweep: ['koloss', '#ff9a2a'],
+  v_card: ['bag', '#ff3a50'], v_crow: ['drone', '#8a5aff'], v_lamp: ['tdrone', '#d86aff'], v_doc: ['android', '#8aff5a'], v_scare: ['spider', '#d89a3a'], v_garg: ['brute', '#8a80b8'], nmahr: ['bjorn3', '#a00820'],
+  ub0: ['bjorn0', '#3a7aff'], ub1: ['bjorn1', '#ff9a2a'], ub2: ['bjorn2', '#5aff8a'], ub3: ['bjorn3', '#ff4a5a'], ub4: ['bjorn4', '#2fe6b0'],
+  vb0: ['bjorn0', '#ff3a50'], vb1: ['bjorn1', '#ff3a50'], vb2: ['bjorn2', '#e8e8ff'], vb3: ['bjorn3', '#ff9a2a'], vb4: ['bjorn4', '#8a5aff'],
+  ru0: ['rb0', '#ff9a2a'], ru1: ['rb1', '#ff2bd6'], ru2: ['rb2', '#3ad0ff'], ru3: ['rb3', '#ffd84a'], rv0: ['rb0', '#ffd84a'], rv1: ['rb1', '#8aff5a'], rv2: ['rb2', '#ff9a2a'], rv3: ['rb3', '#c05aff'] });
+TILEOV.bahn = 'rgba(40,220,190,.12)'; TILEOV.raben = 'rgba(130,70,255,.18)';
+STORY.ch.bahn = { t: 'Kapitel 5 · Linie 1024', s: 'Hinter Gate 10/24 liegt kein Rollfeld, nur eine Rolltreppe nach unten. Die Linie 1024 hat genau eine Haltestelle. Der Zugführer legt die Mütze ab: „Neunzehn von uns sind schon oben und bewachen den Tisch. Steigt nicht aus.“ Dann gehen die Türen auf, und draußen krächzt es.' };
+STORY.ch.raben = { t: 'Kapitel 6 · Der zwanzigste Stuhl', s: 'Die BjörN waren nie die Wächter der Stadt, sondern ihre letzten Gäste. Wer sich setzt, spielt für immer. Du bleibst stehen, drehst die letzte Karte um, und es ist Karo. Der Tisch ist leer, der Rabe mischt trotzdem neu. „Nachts“, sagt er, „nachts spielen wir ohne Licht.“' };
+STORY.ann.push([4, 'bahn', 'Nächster Halt: Rabenstadt. Bitte nicht aussteigen.'], [4, 'bahn', 'Zwanzig Fahrgäste nach Rabenstadt, einfache Fahrt. Rückfahrten verkaufen wir nicht.'], [4, 'bahn', 'Fundsache: ein Ass, leicht angepickt. Der Besitzer kommt bestimmt noch.'],
+  [5, 'raben', 'Willkommen in Rabenstadt. Bitte nehmen Sie Platz. Bitte.'], [5, 'raben', 'Neunzehn BjörN haben hier Platz genommen. Keiner ist aufgestanden.'], [5, '', 'Der Rabe hat Ihre Nummer. Sie lautet zwanzig.'],
+  [6, '', 'Der Tisch ist leer. Der Rabe mischt trotzdem.'], [6, 'raben', 'Letzte Runde. Wirklich. Fast.']);
+ACH.push({ id: 'zug', n: "Urek's U-Bahn", d: 'Lass Züge 150 Gegner in einem Lauf überrollen.', cr: 150 }, { id: 'joker', n: "Kyra's Kartentrick", d: 'Zieh in Rabenstadt den Joker.', cr: 120 },
+  { id: 'rabe', n: "Apu's Abreise", d: 'Besiege den Raben · Kartengeber.', cr: 400 }, { id: 'nacht', n: "Apu's Albtraum", d: 'Gewinne einen Nightmare-Lauf.', cr: 500 }, { id: 'bann', n: "Rojhat's Ruhestörung", d: 'Verbanne den Nachtmahr mit deiner Ulti.', cr: 120 });
+ACH.slice(-5).forEach(function (a) { ACH_BY[a.id] = a; });
+
+/* ---- Gegner-KI ---- */
+var MOB_INIT = {
+  u_dodger: function (e) { e.lg = rr(1, 3); e.fa = rnd() < .5 ? 1 : -1; }, u_pigeon: function (e) { e.fire = rr(1, 2.4); e.fa = rnd() < .5 ? 1 : -1; },
+  u_check: function (e) { e.fire = rr(1.4, 3); }, u_vend: function (e) { e.fire = rr(1.4, 3); e.rot = rnd() * TAU; }, u_sweep: function (e) { e.lg = rr(2, 4); e.lt = 0; e.wt = 1; },
+  v_crow: function (e) { e.fa = rr(-.9, .9); e.lg = rr(.5, 1.5); e.lt = 0; }, v_lamp: function (e) { e.fire = rr(1.6, 3); e.rot = rnd() * TAU; e.bst = 0; }, v_doc: function (e) { e.fire = rr(1.4, 3); },
+  v_scare: function (e) { e.js = 0; e.jcd = rr(1, 2.4); e.hz = 0; }, v_garg: function (e) { e.lg = rr(2, 4); e.lt = 0; }
+};
+function mobKeep(dx, dy, d, sp, far, near, side) { var w = d > far ? 1 : d < near ? -1 : 0; AIX = dx / d * sp * w + (-dy / d) * sp * side; AIY = dy / d * sp * w + (dx / d) * sp * side; }
+MOB_AI.u_dodger = function (e, dt, dx, dy, d, sp) { // Schwarzfahrer: läuft im Zickzack und sprintet zwischendurch
+  e.lg -= dt; if (e.lg < -.55) { e.lg = rr(2, 3.6); e.fa = -e.fa; }
+  var a = atan2(dy, dx) + e.fa * (e.lg < 0 ? .75 : .3) * clamp(d / 70, .2, 1), v = sp * (e.lg < 0 ? 1.7 : .92); AIX = cos(a) * v; AIY = sin(a) * v;
+};
+MOB_AI.u_rat = MOB_AI.k_shot;
+MOB_AI.u_pigeon = function (e, dt, dx, dy, d, sp) { // fliegt über dich hinweg und lässt Bomben fallen
+  var a = atan2(dy, dx) + e.fa * (d < 60 ? 1.5 : .35); AIX = cos(a) * sp; AIY = sin(a) * sp; e.fire -= dt;
+  if (e.fire <= 0 && d < 62) { e.fire = rr(2.6, 3.8); e.fa = -e.fa; addHazard('bomb', e.x, e.y + 8, 17, .95, 6 * dmgMul(G.t)); }
+};
+MOB_AI.u_check = function (e, dt, dx, dy, d, sp) { // hält Abstand und stellt Tickets aus
+  mobKeep(dx, dy, d, sp, 120, 86, .4); e.fire -= dt;
+  if (e.fire <= 0 && d < 200) { e.fire = rr(2.5, 3.4); var a = atan2(dy, dx); mobBullet(e, a - .1, 92, 5.5, 'ic', 'tick'); mobBullet(e, a + .1, 92, 5.5, 'ic', 'tick'); }
+};
+MOB_AI.u_vend = function (e, dt, dx, dy, d, sp) { // bleibt stehen und schießt Dosen im Ring
+  e.fire -= dt; if (e.fire < .5 && e.fire > 0) { AIX = AIY = 0; return; }
+  if (e.fire <= 0 && d < 210) { e.fire = rr(3.3, 4.2); e.rot += .3; for (var q = 0; q < 7; q++) mobBullet(e, e.rot + q / 7 * TAU, 68, 5.5, 'pk', 'bottle'); sfx1('pickup'); }
+  AIX = dx / d * sp; AIY = dy / d * sp;
+};
+MOB_AI.u_sweep = function (e, dt, dx, dy, d, sp) { // rammt und zieht eine nasse Spur (macht dich langsam)
+  MOB_AI.k_bouncer(e, dt, dx, dy, d, sp); e.wt -= dt; if (e.wt <= 0 && d < 240) { e.wt = 1.1; addHazard('wet', e.x, e.y + 6, 24, 0, 0, 5); }
+};
+MOB_AI.v_card = function (e, dt, dx, dy, d, sp) { // marschiert im Gleichschritt: alle treten gleichzeitig vor
+  var k = G.t * 1.6 % 1, v = sp * (k < .55 ? 1.55 : .32), a = atan2(dy, dx) + sin(e.ph * 5) * .3 * clamp((d - 30) / 80, 0, 1); AIX = cos(a) * v; AIY = sin(a) * v;
+};
+MOB_AI.v_crow = MOB_AI.dog; MOB_AI.v_scare = MOB_AI.spider; MOB_AI.v_garg = MOB_AI.k_bouncer;
+MOB_AI.v_lamp = function (e, dt, dx, dy, d, sp) { // dreht sich und streut eine Lichtspirale
+  mobKeep(dx, dy, d, sp, 112, 78, .5);
+  if (e.bst > 0) { AIX *= .15; AIY *= .15; e.bt -= dt; if (e.bt <= 0) { e.bt = .13; e.bst--; e.rot += .55; mobBullet(e, e.rot, 74, 5.5, 'mg', 'orb'); mobBullet(e, e.rot + PI, 74, 5.5, 'mg', 'orb'); } return; }
+  e.fire -= dt; if (e.fire <= 0 && d < 190) { e.fire = rr(3.6, 4.8); e.bst = 6; e.bt = .35; sfx1('zap'); }
+};
+MOB_AI.v_doc = function (e, dt, dx, dy, d, sp) { // wirft Flaschen, die eine Giftpfütze hinterlassen
+  mobKeep(dx, dy, d, sp, 125, 90, .35); e.fire -= dt;
+  if (e.fire <= 0 && d < 190) { e.fire = rr(3.2, 4.4); var h = addHazard('flask', P.x + P.vx * .45 + rr(-14, 14), P.y + P.vy * .45 + rr(-10, 10), 20, 1.05, 7 * dmgMul(G.t)); if (h) { h.x0 = e.x; h.y0 = e.y - 8; } }
+};
+function mobDown(e) { // Eigenheiten beim Tod
+  if (e.type === 'u_vend' && rnd() < .12) items.push({ k: 'heal', x: e.x, y: e.y, ph: 0 });
+  else if (e.type === 'u_sweep' || e.type === 'v_garg') for (var i = 0; i < 5; i++) dropGem(e.x + rr(-14, 14), e.y + rr(-14, 14), 5);
+  if (e.nx) { for (i = 0; i < 3; i++) dropGem(e.x + rr(-9, 9), e.y + rr(-9, 9), 4); G.crBonus += 1; if (e.nx === 3) addHazard('bomb', e.x, e.y, 30, .85, 11 * dmgMul(G.t)); }
+}
+
+/* ---- Map-Bosse ---- */
+function mapBossX(e, i, m, m3) {
+  if (e.mb === 'bahn') {
+    if (i === 0) return m ? [['fan', 0, 7], ['wait', .4], ['fan', 0, 7, .2], ['wait', .4], ['summon', 0, 3, 'u_check'], ['wait', .4]] : [['tele', .6], ['dash', .42, 340], ['wait', .35], ['stamp', .95, 3], ['wait', .5]];
+    if (i === 1) return m ? [['zug'], ['wait', .5], ['ring', 0, 16], ['wait', .4]] : [['tele', .45], ['dash', .4, 420], ['tele', .4], ['dash', .4, 420], ['tele', .4], ['dash', .4, 420], ['wait', .5], ['summon', 0, 6, 'u_dodger']];
+    if (i === 2) return m ? [['bombs', 0, 4], ['wait', .5], ['fan', 0, 9], ['wait', .4]] : [['ring', 0, 14], ['wait', .3], ['ring', 0, 14, .22], ['wait', .4], ['summon', 0, 2, 'u_rat'], ['wait', .5]];
+    if (i === 3) return m ? [['spiral', 2, 2], ['wait', .9], ['ring', 0, 22], ['wait', .4]] : [['tp'], ['wait', .3], ['ring', 0, 16], ['wait', .7], ['ring', 0, 16, .2], ['wait', .5], ['zug'], ['fan', 0, 9]];
+    if (m3 === 0) return [['zug'], ['spiral', 2.2, 3], ['wait', .4], ['fan', 0, 9], ['wait', .4]];
+    if (m3 === 1) return [['lanes', .5, 1], ['wait', .7], ['ring', 0, 24], ['wait', .4], ['summon', 0, 7, 'u_dodger']];
+    return [['zug'], ['tele', .5], ['dash', .4, 430], ['tele', .4], ['dash', .4, 430], ['wait', .3], ['stamp', .9, 5], ['wait', .4]];
+  }
+  if (i === 0) return m ? [['fan', 0, 5], ['wait', .25], ['fan', 0, 5, .2], ['wait', .6]] : [['tele', .5], ['dash', .35, 380], ['tele', .35], ['dash', .35, 380], ['wait', .4], ['stamp', .95, 2], ['wait', .4]];
+  if (i === 1) return m ? [['stamp', .9, 4], ['wait', .7], ['stamp', .9, 4], ['wait', .4]] : [['fan', 0, 4], ['wait', .28], ['fan', 0, 4, .3], ['wait', .28], ['fan', 0, 4, -.3], ['wait', .28], ['ring', 0, 16], ['wait', .5]];
+  if (i === 2) return m ? [['ring', 0, 20], ['wait', .35], ['ring', 0, 20, .15], ['wait', .5], ['summon', 0, 6, 'v_card'], ['wait', .4]] : [['bombs', 0, 5], ['wait', .5], ['tele', .45], ['dash', .4, 430], ['wait', .4]];
+  if (i === 3) return m ? [['tp'], ['fan', 0, 9], ['wait', .35], ['fan', 0, 9, .17], ['wait', .3], ['tele', .45], ['dash', .4, 420], ['wait', .4]] : [['spiral', 2, 3], ['wait', .4], ['sonic', .5, 2, 130], ['wait', .4], ['summon', 0, 1, 'v_crow']];
+  if (e.enr) { // Rabe, Phase 2: Federsturm
+    if (m3 === 0) return [['tp'], ['spiral', 2.4, 4], ['wait', .4], ['fan', 0, 11], ['wait', .3]];
+    if (m3 === 1) return [['lanes', .45, 2], ['wait', .6], ['ring', 0, 26], ['wait', .35], ['ring', 0, 26, .12], ['wait', .4]];
+    return [['tele', .4], ['dash', .35, 500], ['tele', .35], ['dash', .35, 500], ['wait', .2], ['summon', 0, 2, 'v_crow'], ['stamp', .85, 5], ['wait', .4]];
+  }
+  if (m3 === 0) return [['fan', 0, 9], ['wait', .35], ['fan', 0, 9, .15], ['wait', .4], ['stamp', .9, 4], ['wait', .4]];
+  if (m3 === 1) return [['tp'], ['wait', .2], ['spiral', 2.1, 3], ['wait', .4], ['summon', 0, 7, 'v_card'], ['wait', .4]];
+  return [['radar', 3.2, 2], ['ring', 0, 22], ['wait', .4]];
+}
+function bossRage(e) { // Phase 2 bei 50 %: der Rabe und im Nightmare-Modus jeder BjörN
+  var rv = e.type === 'vb4'; e.enr = true; e.shield = 1.3; e.step = null; e.bq = [['wait', 1.3]]; e.chase = 0; e.radar = null; e.sq = null; e.tele = 0; e.spd *= 1.25; e.cyc = 0; ebul.length = 0;
+  query(e.x, e.y, 150, function (q, dx, dy) { if (!q.boss) { var a = atan2(dy, dx); q.kx += cos(a) * 380; q.ky += sin(a) * 380; } });
+  ring(e.x, e.y, 120, 'rd', .7); ring(e.x, e.y, 80, e.col, .5); burst(e.x, e.y, 60, 'rd', 260, .9, 2); if (rv) { feathers(e.x, e.y, 40, 240); sfx('raven'); }
+  flashC = max(flashC, .5); flashCK = rv ? 'vi' : 'rd'; addTrauma(.7); punch(.7, 1, .8, .7); sfx('siren'); sfx('rage'); sfx('boom', true);
+  showAlert(rv ? TX('DER RABE DECKT AUF') : TX('ZORN DER NACHT'), e.bname.split(' · ')[rv ? 0 : 1] || e.bname, 'rd', 2.2);
+  if (rv) entTalk(e, pick(RABE_ENR), true); e.talkT = rr(10, 14);
+}
+
+/* ---- Gimmick 1: Züge ---- */
+var BAHN = { gap: 420, off: 210, h: 21, spd: 640, warn: 2.6, n: 5, car: 86 }; // h = halbe Gleisbreite, n Wagen je car Einheiten
+function bahnNear(y) { return round((y - BAHN.off) / BAHN.gap) * BAHN.gap + BAHN.off; }
+function bahnCall() {
+  var B = G.bahn; if (!B || B.ph) return false;
+  B.ph = 1; B.t = BAHN.warn; B.y = bahnNear(P.y); B.dir = rnd() < .5 ? 1 : -1; B.id++; B.kills = 0; sfx('runway');
+  if (B.id === 1 && !G.rush) showAlert(TX('ZUG FÄHRT EIN'), TX('Runter von den Schienen! Locke die Gegner darauf.'), 'rd', 2.4); else floatLabel(TX('ZUG FÄHRT EIN'), '#ff6a6a');
+  return true;
+}
+function bahnRun(dt) { // läuft auch im Boss-Rush (dort ruft nur der Boss Züge)
+  var B = G.bahn, i, e; if (!B) return;
+  if (!B.ph) { if (!G.rush && G.t >= B.nextT && G.len - G.t > 6) bahnCall(); return; }
+  B.t -= dt;
+  if (B.ph === 1) { if (B.t <= 0) { B.ph = 2; var R = max(PVW, PVH) * .7 + 40; B.x = P.x - B.dir * R; B.x1 = P.x + B.dir * (R + BAHN.n * BAHN.car); sfx('boom', true); } return; }
+  B.x += B.dir * BAHN.spd * dt; var a = B.dir > 0 ? B.x - BAHN.n * BAHN.car : B.x, b = a + BAHN.n * BAHN.car, k0 = G.kills;
+  propSrc(function () {
+    for (i = 0; i < en.length; i++) {
+      e = en[i]; if (e.dead || e.gob || e.trK === B.id || e.x < a - e.r || e.x > b + e.r || abs(e.y - B.y) > BAHN.h + e.r * .6 || e.hz > 6) continue;
+      e.trK = B.id; hitEnemy(e, e.boss ? e.mhp * .05 : e.big || e.elite ? e.mhp * .6 : e.hp + 1, true, B.dir > 0 ? rr(-.5, .5) : PI + rr(-.5, .5), e.boss ? 0 : 420, true);
+    }
+  });
+  k0 = G.kills - k0; B.kills += k0; B.tot += k0; if (B.tot >= 150 && !G.rush && !G.cheat) achUnlock('zug');
+  if (!G.dead && P.x > a - 3 && P.x < b + 3 && abs(P.y - B.y) < BAHN.h + 1) { hurtSrc = 'train'; hurt(20 * dmgMul(G.t)); P.y = B.y + (P.y < B.y ? -1 : 1) * (BAHN.h + 4); }
+  if ((B.x1 - B.x) * B.dir <= 0) {
+    B.ph = 0; B.nextT = G.t + rr(14, 20);
+    if (B.kills >= 15 && !G.rush) { var c = min(40, 6 + floor(B.kills / 3)); G.crBonus += c; floatLabel(TX('VOLLE BAHN! ') + B.kills + ' Kills · +' + c + ' CR', '#5affd0'); sfx('coin'); }
+  }
+}
+function bahnTex() { // ein Stück Gleisbett: Schotter, Schwellen, Schienen, gelbe Leitstreifen
+  return tx3('gleis', 768, 152, function (g, w, h) {
+    var i, x; g.scale(2, 2); w = 384; h = 76; SEEDR = 5151; g.fillStyle = '#0b1018'; g.fillRect(0, 10, w, h - 20);
+    for (i = 0; i < 900; i++) { var v = 30 + sr() * 46; g.fillStyle = rgba([v * .9, v, v * 1.25], .8); x = sr() * (w - 4); g.fillRect(x, 12 + sr() * (h - 26), 1.4 + sr() * 2.2, 1.2 + sr() * 1.6); }
+    for (i = 0; i < 24; i++) { x = i * 16 + 3; g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x + 1, 17, 8, h - 32); g.fillStyle = i % 5 ? '#3a3246' : '#463a4c'; g.fillRect(x, 16, 8, h - 34); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(x, 16, 8, 1); }
+    [26, 48].forEach(function (y) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, y + 1, w, 4.5); g.fillStyle = '#5a6a8a'; g.fillRect(0, y - 1.4, w, 4); g.fillStyle = '#d8ecff'; g.fillRect(0, y - 1.4, w, 1); g.fillStyle = 'rgba(60,240,200,.45)'; g.fillRect(0, y - .4, w, .7); });
+    [[0, 0], [h - 10, 1]].forEach(function (q) { var l = g.createLinearGradient(0, q[0], 0, q[0] + 10); l.addColorStop(q[1], '#3c4a62'); l.addColorStop(1 - q[1], '#1a2434'); g.fillStyle = l; g.fillRect(0, q[0], w, 10); g.fillStyle = '#d8a80c'; g.fillRect(0, q[1] ? q[0] + 3 : q[0] + 2.4, w, 4.4); g.fillStyle = 'rgba(40,24,0,.4)'; for (i = 0; i < 64; i++) g.fillRect(i * 6 + 4, q[1] ? q[0] + 3 : q[0] + 2.4, 1.2, 4.4); });
+  });
+}
+function bahnFloor(cx, cy, t) { // Gleise im Bild, bei Einfahrt rot mit laufenden Pfeilen
+  var im = bahnTex(), k, x, y, B = mode === 'play' && G && G.bahn; ctx.globalAlpha = 1;
+  for (k = floor((cy - 40 - BAHN.off) / BAHN.gap); k <= Math.ceil((cy + VH + 40 - BAHN.off) / BAHN.gap); k++) {
+    y = k * BAHN.gap + BAHN.off; if (y < cy - 40 || y > cy + VH + 40) continue;
+    for (x = floor(cx / 384) * 384; x < cx + VW; x += 384) ctx.drawImage(im, x, y - 38, 384.4, 76);
+    if (B && B.ph && B.y === y) {
+      var on = B.ph === 2 ? .5 : .35 + .35 * abs(sin(t * 9)); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = on; var l = ctx.createLinearGradient(0, y - 30, 0, y + 30); l.addColorStop(0, 'rgba(255,40,60,.1)'); l.addColorStop(.5, 'rgba(255,40,60,.85)'); l.addColorStop(1, 'rgba(255,40,60,.1)'); ctx.fillStyle = l; ctx.fillRect(cx - 4, y - 30, VW + 8, 60);
+      ctx.fillStyle = '#ff8a7a'; ctx.globalAlpha = .9; var s0 = (t * 130 * B.dir) % 56; for (x = floor(cx / 56) * 56 - 56 + s0; x < cx + VW + 60; x += 56) { ctx.beginPath(); ctx.moveTo(x - 7 * B.dir, y - 12); ctx.lineTo(x + 3 * B.dir, y - 12); ctx.lineTo(x + 14 * B.dir, y); ctx.lineTo(x + 3 * B.dir, y + 12); ctx.lineTo(x - 7 * B.dir, y + 12); ctx.lineTo(x + 4 * B.dir, y); ctx.fill(); }
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    }
+  }
+}
+function bahnCars() { // Wagen in die Tiefensortierung legen
+  var B = G.bahn; if (!B || B.ph !== 2) return;
+  for (var i = 0; i < BAHN.n; i++) { var x = B.x - B.dir * (i + .5) * BAHN.car; if (x < camX - 80 || x > camX + VW + 80) continue; r3Props.push({ prop: 1, x: x, y: B.y + 8, car: i, dir: B.dir, fn: bahnCar }); }
+}
+function bahnCar(q) { var n = q.car ? 'p_uwagon' : 'p_utrain'; ctx.save(); ctx.globalAlpha = 1; ctx.translate(q.x, q.y + 9); ctx.scale(q.dir, 1); if (!W.L3.draw(ctx, n, 0, 0, 0, 0, 0, 1.3)) W.L3.want(n); ctx.restore(); }
+
+/* ---- Gimmick 2: Der Rabe gibt ---- s = Farbe (0 Herz, 1 Karo, 2 Pik, 3 Kreuz) ---- */
+var RAB_K = {
+  h: { n: 'HERZ', d: '+35 % HP, dazu +3 HP/s', c: 'pk', s: 0, t: 20 }, d: { n: 'KARO', d: 'Kristalle und Credits regnen', c: 'ye', s: 1, t: 20 },
+  p: { n: 'PIK', d: '+30 % Krit-Chance, +100 % Krit-Schaden', c: 'cy', s: 2, t: 25 }, k: { n: 'KREUZ', d: '+50 % Schaden', c: 'gr', s: 3, t: 25 },
+  j: { n: 'JOKER', d: 'Alles fliegt, dazu eine Diamant-Truhe', c: 'ye', s: 1, t: 0 }, x: { n: 'SCHWARZER PETER', d: 'Turbo-Gegner und ein Krähenschwarm', c: 'rd', s: 2, t: 15 }
+};
+function rabRun(dt) {
+  var R = G.rab, i, c; if (!R) return;
+  if (R.mod) {
+    R.modT -= dt;
+    if (R.mod === 'd') { R.goldT -= dt; if (R.goldT <= 0) { R.goldT = .3; var a = rnd() * TAU, d = rr(20, 110); dropGem(P.x + cos(a) * d, P.y + sin(a) * d * .7, 3); G.crBonus += 1; part(P.x + cos(a) * d, P.y + sin(a) * d * .7 - 30, 0, 90, .3, 'ye', 2, 1, 0); } }
+    if (R.modT <= 0) { R.mod = null; G.rouMod = null; G.inSpot = false; R.nextT = G.t + 42; }
+    return;
+  }
+  if (!R.cards) { if (G.t >= R.nextT && !(G.mg && G.mg.cur) && G.len - G.t > 14) rabDeal(); return; }
+  R.t -= dt; R.age += dt;
+  for (i = 0; i < 3; i++) { c = R.cards[i]; var dx = c.x - P.x, dy = c.y - P.y; if (R.age > .45 && dx * dx + dy * dy < 21 * 21) { rabPick(c.id); return; } }
+  if (R.t <= 0) rabPick('x', true);
+}
+function rabDeal() {
+  var R = G.rab, S0 = shuf(['h', 'd', 'p', 'k']), a = rnd() * TAU, L = [S0[0], S0[1], rnd() < .55 ? 'j' : 'x'], i;
+  if (P.hp < ST.maxHp * .4 && L.indexOf('h') < 0) L[0] = 'h'; // wer fast tot ist, bekommt immer ein Herz angeboten
+  R.t = 9; R.age = 0; R.n++; R.cards = L.map(function (id, i) { var b = a + i / 3 * TAU; return { id: id, hid: i === 2, x: P.x + cos(b) * 84, y: P.y + sin(b) * 60 }; });
+  for (i = 0; i < 3; i++) feathers(R.cards[i].x, R.cards[i].y, 5, 60);
+  sfx('raven'); if (R.n < 3) showAlert(TX('DER RABE GIBT'), TX('Zieh eine Karte, bevor die Zeit abläuft!'), 'vi', 2.4); else floatLabel(TX('DER RABE GIBT'), '#c8a0ff');
+}
+function rabPick(id, late) {
+  var R = G.rab, K = RAB_K[id], i; R.cards = null; R.mod = K.t ? id : null; R.modT = K.t; R.goldT = 0; if (!K.t) R.nextT = G.t + 60;
+  showAlert(K.n, late ? TX('Keine Karte gezogen. Der Rabe wählt für dich.') : K.d + (K.t ? ' · ' + K.t + ' s' : ''), K.c, 2.4); ring(P.x, P.y, 60, K.c, .5); burst(P.x, P.y, 26, K.c, 170, .6, 2);
+  if (id === 'h') { P.hp = min(ST.maxHp, P.hp + ST.maxHp * .35); G.rouMod = 'heal'; sfx('heal'); }
+  else if (id === 'd') { G.rouMod = 'gold'; sfx('chest'); }
+  else if (id === 'p') { G.rouMod = 'crit'; sfx('upgrade', 2); }
+  else if (id === 'k') { G.inSpot = true; sfx('upgrade', 2); } // gleicher Bonus wie das Karaoke-Spotlight (siehe roll)
+  else if (id === 'j') { propSrc(function () { explode(P.x, P.y, 170, 220 * hpMul(G.t), 'ye', true); }); prizeChest(P.x + 26, P.y); sfx('checkpoint'); flashC = max(flashC, .35); flashCK = 'ye'; if (!G.cheat) achUnlock('joker'); }
+  else { G.rouMod = 'fast'; sfx('raven'); for (i = 0; i < 14; i++) { var a = i / 14 * TAU, e = spawnEnemy('v_crow', P.x + cos(a) * 170, P.y + sin(a) * 150, hpMul(G.t)); if (e) initMob(e, true); } }
+}
+function rabTex(id, hid) { // Kartenbild 104×148
+  return tx3('rab' + (hid ? 'back' : id), 104, 148, function (g) {
+    var K = RAB_K[id], red = K.s < 2, col = id === 'x' ? '#1a1430' : red ? '#d01838' : '#161a34', i; g.fillStyle = 'rgba(0,0,0,.55)'; r3RRg(g, 5, 7, 96, 138, 11); g.fill();
+    if (hid) { var l = g.createLinearGradient(0, 0, 104, 148); l.addColorStop(0, '#4a2a9a'); l.addColorStop(1, '#1a0a40'); g.fillStyle = l; r3RRg(g, 2, 2, 96, 138, 11); g.fill(); g.strokeStyle = '#d8b0ff'; g.lineWidth = 3; g.stroke(); g.strokeStyle = 'rgba(216,176,255,.35)'; g.lineWidth = 1.5; for (i = -5; i < 9; i++) { g.save(); r3RRg(g, 9, 9, 82, 124, 6); g.clip(); g.beginPath(); g.moveTo(i * 18, 0); g.lineTo(i * 18 + 148, 148); g.moveTo(i * 18 + 60, 0); g.lineTo(i * 18 - 88, 148); g.stroke(); g.restore(); }
+      g.fillStyle = '#1a0a40'; g.beginPath(); g.arc(50, 71, 26, 0, TAU); g.fill(); g.strokeStyle = '#ffd84a'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#ffd84a'; g.font = '900 40px ' + F3T; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 50, 73); return; }
+    g.fillStyle = '#f0eefc'; r3RRg(g, 2, 2, 96, 138, 11); g.fill(); g.strokeStyle = red ? '#ff5a78' : '#7a8ad8'; g.lineWidth = 3; g.stroke(); r3Suit(g, K.s, 50, 71, 32, col); r3Suit(g, K.s, 17, 22, 9, col); r3Suit(g, K.s, 83, 120, 9, col);
+  });
+}
+function r3RRg(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function rabCards(t) { // Karten schweben in der Tiefensortierung, Restzeit als Ring am Boden
+  var R = G.rab; if (!R || !R.cards) return;
+  R.cards.forEach(function (c, i) { var K = RAB_K[c.id], col = c.hid ? 'vi' : K.c; if (R3) { ctx.globalCompositeOperation = 'lighter'; r3Flat(glowSpr(col), c.x, c.y + 6, 34, 0, .5, .6); r3Flat(txRunes(col), c.x, c.y + 6, 22, t * .7, .6, .6); ctx.globalCompositeOperation = 'source-over'; r3Prog(c.x, c.y + 6, 19, 11.5, clamp(R.t / 9, 0, 1), col); }
+    r3Props.push({ prop: 1, x: c.x, y: c.y, c: c, i: i, t: t, fn: rabCard }); });
+}
+function rabCard(q) {
+  var R = G.rab, c = q.c, k = min(1, R.age / .45), y = c.y - 16 - 3 * sin(q.t * 2.6 + q.i * 2) - (1 - k) * 90, w = 23 * (abs(cos((1 - k) * 7)) * .9 + .1), h = 33;
+  ctx.globalAlpha = k; ctx.imageSmoothingEnabled = true; ctx.drawImage(rabTex(c.id, c.hid), c.x - w / 2, y - h / 2, w, h); ctx.globalAlpha = 1; worldLabel(c.hid ? '???' : RAB_K[c.id].n, c.x, y - 23, c.hid ? '#d8b0ff' : cstr(RAB_K[c.id].c, 1));
+}
+
+/* ---- Umgebung: Snackautomat und Rabenstatue ---- */
+PROP_K.bahn = 'snack'; PROP_K.raben = 'stat'; PROP_N.snack = 'Snackautomat'; PROP_N.stat = 'Rabenstatue';
+var PROP_X = {
+  snack: function (p, dt, touch) { // antippen: Riegel fallen heraus, manchmal heilt einer
+    if (!touch || p.cd > 0) return; p.cd = 38; sfx('coin'); wText(TX('KLONK!'), p.x, p.y - 26, '#ff8ad0', 1); burst(p.x, p.y - 8, 14, 'pk', 120, .5, 2);
+    P.hp = min(ST.maxHp, P.hp + ST.maxHp * .08); for (var i = 0; i < 9; i++) dropGem(p.x + rr(-30, 30), p.y + rr(4, 26), 3); if (rnd() < .2) items.push({ k: 'heal', x: p.x, y: p.y + 20, ph: 0 });
+  },
+  stat: function (p, dt, touch) { // antippen: Krähen stürzen sich auf die nächsten Gegner
+    if (p.spew > 0) { p.spew -= dt; p.sT -= dt; if (p.sT <= 0) { p.sT = .12; var b = null, bd = 190 * 190; query(p.x, p.y, 190, function (e, dx, dy) { var d2 = dx * dx + dy * dy; if (e.crK !== p.kid && d2 < bd) { bd = d2; b = e; } });
+      if (b) { b.crK = p.kid; feathers(b.x, b.y, 3, 70); propSrc(function () { roll(70 * hpMul(G.t), .15, 0); hitEnemy(b, rD, rC, atan2(b.y - p.y, b.x - p.x), 200, true); }); } } return; }
+    if (!touch || p.cd > 0) return; p.cd = 40; p.spew = 3; p.sT = 0; p.kid = eid++; sfx('raven'); wText('KRAH!', p.x, p.y - 34, '#c8a0ff', 1); feathers(p.x, p.y - 20, 16, 130);
+  }
+};
+
+/* ======================= Modi: Nightmare und Tagesflug ======================= */
+var NMK = { hp: 1.55, dmg: 1.25, spd: 1.08, bhp: 1.3, bdmg: 1.2, alp: .022 }; // Faktoren Gegner/Bosse, Anteil „Alptraum"-Gegner
+function nmUnlocked(id) { return !!(save.cleared && save.cleared[id]); }
+function runMode() { return G.rush ? 'rush' : G.endless ? 'endless' : G.nm ? 'nightmare' : G.dy ? 'daily' : 'classic'; }
+var MODE_N = { classic: 'Classic', endless: 'Endlos', rush: 'Boss-Rush', nightmare: 'Nightmare', daily: 'Tagesflug' };
+function entMode(e) { return MODE_N[e.mode] ? e.mode : 'classic'; }
+/* Tagesregeln: g = hilft dir, sonst macht sie es schwerer */
+var DAY_R = {
+  gold: { g: 1, n: 'Duty-Free', d: 'doppelte Credits' }, krit: { g: 1, n: 'Glückssitz', d: '+20 % Krit-Chance' }, ult: { g: 1, n: 'Rückenwind', d: 'Ulti lädt viel schneller' }, xp: { g: 1, n: 'Fensterplatz', d: '+30 % XP' },
+  fast: { n: 'Turbulenzen', d: 'Gegner +20 % Tempo' }, voll: { n: 'Überbucht', d: '+35 % Gegner' }, hart: { n: 'Übergepäck', d: 'Gegner +40 % HP' }, nacht: { n: 'Nachtflug', d: 'Der Nachtmahr fliegt mit' }, glas: { n: 'Leichtgepäck', d: '−30 % maximale HP' }
+};
+function dayKey(d) { return new Date(d == null ? Date.now() : d).toISOString().slice(0, 10); } // UTC, damit alle denselben Tagesflug haben
+function dailyDef(day) {
+  day = day || dayKey(); var h = 2166136261, i; for (i = 0; i < day.length; i++) h = Math.imul(h ^ day.charCodeAt(i), 16777619) >>> 0;
+  function nx(n) { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0; return h % n; }
+  var g = [], b = [], k; for (k in DAY_R) (DAY_R[k].g ? g : b).push(k);
+  return { day: day, map: MAP_ORDER[nx(MAP_ORDER.length)], ch: ['apu', 'urek', 'kyra'][nx(3)], a: g[nx(g.length)], b: b[nx(b.length)] };
+}
+function dyOn(id) { return !!(G && G.dy && (G.dy.a === id || G.dy.b === id)); }
+function dyST() { if (dyOn('krit')) ST.crit += .2; if (dyOn('xp')) ST.xp *= 1.3; if (dyOn('glas')) ST.maxHp = max(20, round(ST.maxHp * .7)); }
+function modeInit() { // aus initMapState: Gimmick-Zustand je Lauf
+  G.bahn = G.map === 'bahn' ? { ph: 0, nextT: 24, t: 0, y: 0, x: 0, dir: 1, id: 0, kills: 0, tot: 0 } : null;
+  G.rab = G.map === 'raben' ? { nextT: 38, cards: null, t: 0, age: 0, n: 0, mod: null, modT: 0, goldT: 0 } : null;
+  G.mahr = null; G.mahrT = 150;
+}
+function modeAlert(M) {
+  if (G.nm) { showAlert('NIGHTMARE', M.sub + TX(' · Überlebe bis zum Morgen'), 'rd', 2.8); sfx('siren'); }
+  else showAlert(TX('TAGESFLUG'), DAY_R[G.dy.a].n + ' + ' + DAY_R[G.dy.b].n + ' · ' + M.short, 'cy', 2.8);
+}
+function modeMob(e) { // Haken in spawnEnemy
+  if (G.nm) { e.hp = e.mhp = e.hp * NMK.hp; e.dmg *= NMK.dmg; e.spd *= NMK.spd;
+    if (!e.big && G.t > 45 && rnd() < NMK.alp) { e.nx = ri(1, 3); e.hp = e.mhp = e.hp * (e.nx === 2 ? 8 : 4); e.kbr = max(e.kbr, .6); e.r += 1; if (e.nx === 1) e.spd *= 1.45; } } // Alptraum: 1 schnell, 2 zäh, 3 explodiert
+  if (dyOn('fast')) e.spd *= 1.2; if (dyOn('hart')) e.hp = e.mhp = e.hp * 1.4;
+}
+function modeBoss(e) { // Haken nach setBossHP
+  e.nx = 0; var k = (G.nm ? NMK.bhp : 1) * (dyOn('hart') ? 1.2 : 1); if (k !== 1) { e.hp = e.mhp = round(e.mhp * k); e.hpBase = round(e.hpBase * k); } if (G.nm) e.dmg *= NMK.bdmg;
+  if (e.rb == null && !e.prime && (G.nm || e.type === 'vb4')) { e.ph2 = true; e.enr = false; }
+}
+/* ---- Der Nachtmahr: unverwundbarer Verfolger. Weglaufen, bis er verblasst, oder mit der Ulti verbannen ---- */
+var MAHR_D = 12;
+function mahrOn() { return !!(G.nm || dyOn('nacht')); }
+function mahrSpawn() {
+  var a = rnd() * TAU; G.mahr = { boss: true, mahr: true, type: 'nmahr', x: P.x + cos(a) * 190, y: P.y + sin(a) * 150, r: 13, sc: 1.8, bi: 0, col: 'rd', enr: true, hp: 1, mhp: 1, t: 0, dir: 0, tele: 0, step: null, ph: 0, fl: 0, lg: 2.4, lt: 0, u: G.ultUses, shield: 0 };
+  sfx('siren'); sfx('raven'); burst(G.mahr.x, G.mahr.y, 40, 'rd', 160, .8, 2); showAlert(TX('DER NACHTMAHR'), TX('Unverwundbar. Lauf, oder verbanne ihn mit der Ulti!'), 'rd', 2.6);
+}
+function mahrGone(s, col, cr) { var M = G.mahr; burst(M.x, M.y, 40, 'rd', 180, .8, 2); burst(M.x, M.y, 20, 'dr', 90, 1, 2); ring(M.x, M.y, 60, 'rd', .5); G.mahr = null; G.mahrT = G.t + rr(62, 80); if (cr) G.crBonus += cr; floatLabel(s, col); }
+function modeRun(dt) {
+  if (dyOn('ult')) G.ult = min(1, G.ult + .014 * dt);
+  if (!mahrOn() || G.rush) return; var M = G.mahr;
+  if (!M) { if (G.t >= G.mahrT && G.len - G.t > MAHR_D + 6 && !dbgNoSpawn) mahrSpawn(); return; }
+  if (G.ultUses > M.u) { prizeChest(M.x, M.y); mahrGone(TX('NACHTMAHR VERBANNT · +60 CR'), '#ffd84a', 60); sfx('checkpoint'); if (!G.cheat) achUnlock('bann'); return; }
+  M.t += dt; if (M.t >= MAHR_D) { mahrGone(TX('Nachtmahr abgeschüttelt · +20 CR'), '#ff9ab0', 20); return; }
+  var dx = P.x - M.x, dy = P.y - M.y, d = sqrt(dx * dx + dy * dy) || 1, v = ST.spd * (.74 + .16 * M.t / MAHR_D);
+  M.lg -= dt; if (M.lt > 0) { M.lt -= dt; M.x += cos(M.dir) * v * 2.3 * dt; M.y += sin(M.dir) * v * 2.3 * dt; }
+  else if (M.tele > 0) { M.tele -= dt; if (M.tele <= 0) { M.tele = 0; M.lt = .42; sfx1('slash'); } }
+  else { M.x += dx / d * v * dt; M.y += dy / d * v * dt; if (M.lg <= 0 && d < 130) { M.lg = rr(2.6, 3.4); M.tele = .5; M.dir = atan2(dy, dx); } }
+  if (rnd() < .5) part(M.x + rr(-9, 9), M.y + rr(-4, 10), rr(-8, 8), rr(-34, -12), rr(.4, .8), rnd() < .5 ? 'rd' : 'dr', 2, 0, 1);
+  if (d < M.r + P.r && M.t > .5 && !G.dead && !(P.inv > 0)) { hurtSrc = 'mahr'; hurt(26 * dmgMul(G.t)); if (!G.dead) mahrGone(TX('Der Nachtmahr hat dich erwischt'), '#ff5070', 0); }
+}
+var nmVeilC = null;
+function modeVeil() { // Nightmare: enges Sichtfeld, dunkelrot; mit Nachtmahr noch dichter
+  if (!G.nm && !G.mahr) return; if (!nmVeilC) { nmVeilC = mk(128, 128); var g = nmVeilC.getContext('2d'), q = g.createRadialGradient(64, 64, 22, 64, 64, 90); q.addColorStop(0, 'rgba(30,0,10,0)'); q.addColorStop(.55, 'rgba(26,0,10,.55)'); q.addColorStop(1, 'rgba(12,0,8,.96)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }
+  var k = G.mahr ? min(1, G.mahr.t * 2) : 0; G.veilK = lerp(G.veilK || 0, k, .06); var z = 60 - 50 * G.veilK, a = G.nm ? .78 + .2 * G.veilK : .9 * G.veilK; if (a <= .01) return;
+  ctx.globalAlpha = a; ctx.imageSmoothingEnabled = true; ctx.drawImage(nmVeilC, -60 - z, -60 - z, VW + 120 + z * 2, VH + 120 + z * 2); ctx.globalAlpha = 1;
+}
+function modeHUD(lx, ly) { // links unter den Waffen: Stand der Map-Regel bzw. des Nachtmahrs
+  var B = G.bahn, R = G.rab, y = ly;
+  if (B && !G.rush) {
+    if (B.ph) { txt(TX('ZUG FÄHRT EIN'), lx, y, 6, floor(realT * 6) % 2 ? '#ff5a5a' : '#ffffff', 'left'); if (B.ph === 1 && !fin && !G.dead) { var s = hsy(B.y); if (s < 20 || s > VH - 10) hudArrow(P.x, B.y, '#ff6a6a', TX('GLEIS')); } }
+    else txt(TX('Nächster Zug in ') + max(0, ceil(B.nextT - G.t)) + ' s', lx, y, 5, '#7ad8c0', 'left'); y += 12;
+  }
+  if (R && !G.rush) {
+    if (R.cards) { txt(TX('ZIEH EINE KARTE · ') + ceil(R.t) + ' s', lx, y, 6, floor(realT * 5) % 2 ? '#ffffff' : '#c8a0ff', 'left'); if (!fin && !G.dead) R.cards.forEach(function (c) { var x = hsx(c.x), s = hsy(c.y); if (x < 0 || x > VW || s < 0 || s > VH) hudArrow(c.x, c.y, '#c8a0ff', TX('KARTE')); }); }
+    else if (R.mod) { txt(RAB_K[R.mod].n, lx, y, 6, cstr(RAB_K[R.mod].c, 1), 'left'); txt(ceil(R.modT) + ' s · ' + RAB_K[R.mod].d, lx, y + 9, 5, '#e8f6ff', 'left'); y += 9; }
+    else txt(TX('Der Rabe gibt in ') + max(0, ceil(R.nextT - G.t)) + ' s', lx, y, 5, '#a890d8', 'left'); y += 12;
+  }
+  if (G.mahr) { if (y === ly && !G.rush && G.map !== 'airport') y += 24; txt(TX('NACHTMAHR ') + ceil(MAHR_D - G.mahr.t) + ' s', lx, y, 6, floor(realT * 6) % 2 ? '#ff3a50' : '#ffffff', 'left'); var mx = hsx(G.mahr.x), my = hsy(G.mahr.y); if (mx < 0 || mx > VW || my < 0 || my > VH) hudArrow(G.mahr.x, G.mahr.y, '#ff3a50', TX('NACHTMAHR')); }
+}
+/* ---- Menü ---- */
+function modeDesc() {
+  if (save.mode === 'nightmare') return TX('Nightmare: je Map nach dem Classic-Sieg. Stärkere Gegner, wenig Sicht, jeder BjörN wird bei halber HP zornig, und der Nachtmahr jagt dich. Doppelte Credits.');
+  return TX('Tagesflug: jeden Tag eine neue Map mit festem Charakter und zwei Sonderregeln, für alle gleich. Eigene Bestenliste, die um Mitternacht (UTC) neu beginnt.');
+}
+function renderDaily(box) { // eine große Karte statt der Map-Auswahl
+  var d = dailyDef(), M = MAPS[d.map], b = D.createElement('div'), pv = mapPreview(d.map), pc = mk(pv.width, pv.height), L = lbLocal(d.map, 'daily'); pc.getContext('2d').drawImage(pv, 0, 0);
+  b.className = 'mapcard sel daily'; b.style.setProperty('--mc', M.hx); b.appendChild(pc);
+  b.insertAdjacentHTML('beforeend', '<span class="mn">' + esc(M.name) + '</span><span class="mdur">' + lbDate(Date.now()) + ' · ' + lbCharN(d.ch) + TX(' · Dauer ') + fmtT(M.len) + '</span>' +
+    [d.a, d.b].map(function (k, i) { return '<span class="mg2 ' + (i ? 'dbad' : 'dgood') + '"><b>' + esc(DAY_R[k].n) + '</b> · ' + esc(DAY_R[k].d) + '</span>'; }).join('') +
+    '<span class="mg2">' + (L.length ? TX('Dein Bestwert heute: ') + fmtN(L[0].kills) + ' Kills · ' + fmtT(L[0].time) : TX('Heute noch nicht geflogen.')) + '</span>');
+  b.addEventListener('dblclick', function () { act('start'); }); box.appendChild(b);
+}
+
+/* ---- 3D-Look: Böden, Deko, Pfützen ---- */
+(function (o) { for (var k in o) R3BKX[k] = o[k]; })({ bahn: ['u_dodger', 'u_rat', 'u_pigeon', 'u_check', 'u_vend', 'u_sweep', 'b_tick', 'b_bottle', 'p_utrain', 'p_uwagon', 'p_uvend', 'p_drop'], raben: ['v_card', 'v_crow', 'v_lamp', 'v_doc', 'v_scare', 'v_garg', 'b_card', 'b_feath', 'b_flask', 'p_vstat', 'p_drop'] });
+(function (o) { for (var k in o) R3HOV[k] = o[k]; })({ u_pigeon: 1, v_crow: 1, v_lamp: 1 }); (function (o) { for (var k in o) R3ST[k] = o[k]; })({ u_rat: 20, u_vend: 24, u_sweep: 22, v_card: 18, v_scare: 16, v_garg: 20 });
+B3SH.tick = 'b_tick'; B3SH.feath = 'b_feath'; R3GP.snack = ['p_uvend', 1, '#ff8ad0']; R3GP.stat = ['p_vstat', 1.05, '#c8a0ff'];
+R3PKX.bahn = [['p_ubench', .9], ['p_upil', .95], ['p_usign', .9], ['p_utrash', .9], ['p_upil', .95], ['p_uclock', .95], ['p_ubench', .9], ['p_uvend', .9], ['p_upil', .95], ['p_utrash', .9]];
+R3PKX.raben = [['p_vlamp', 1], ['p_vgrave', .9], ['p_vtree', 1.05], ['p_vgrave', .9], ['p_vcart', .9], ['p_vlamp', 1], ['p_vtree', 1.05], ['p_vtable', .9], ['p_vgrave', .9], ['p_vlamp', 1]];
+R3LTX.bahn = { p_usign: 'bl', p_uclock: 'cy', p_uvend: 'pk', p_upil: 'te' }; R3LTX.raben = { p_vlamp: 'mg', p_vtable: 'vi', p_vtree: 'vi' };
+R3GLX.bahn = ['te', 'cy', 'or']; R3GLX.raben = ['vi', 'mg', 'bl'];
+var TILE3 = {
+  bahn: function (g, U, wrap, blot) { // kleine Bahnsteigfliesen, feucht glänzend
+    var T = 24, i, j, x, y, l; g.fillStyle = '#0c131d'; g.fillRect(0, 0, U, U);
+    for (i = 0; i < U / T; i++) for (j = 0; j < U / T; j++) { x = i * T; y = j * T; var h = r3Hash(i, j, 81), v = 34 + h * 15, band = j % 8 === 4; g.fillStyle = band ? rgba([22, 74 + h * 14, 78 + h * 12], 1) : rgba([v * .8, v * 1.08, v * 1.42], 1); g.fillRect(x + .7, y + .7, T - 1.4, T - 1.4);
+      l = g.createLinearGradient(x, y, x + T, y + T); l.addColorStop(0, 'rgba(210,240,255,.13)'); l.addColorStop(.45, 'rgba(210,240,255,0)'); l.addColorStop(1, 'rgba(0,0,0,.24)'); g.fillStyle = l; g.fillRect(x + .7, y + .7, T - 1.4, T - 1.4);
+      if (h > .93) { g.strokeStyle = 'rgba(4,8,14,.8)'; g.lineWidth = .8; g.beginPath(); g.moveTo(x + 2, y + 5); g.lineTo(x + 11, y + 12); g.lineTo(x + 9, y + 21); g.moveTo(x + 11, y + 12); g.lineTo(x + 21, y + 9); g.stroke(); } }
+    for (i = 0; i < 16; i++) wrap(sr() * U, sr() * U, 66, function () { blot(66, i % 3 ? 'rgba(2,6,12,.34)' : 'rgba(60,220,200,.09)'); });
+    for (i = 0; i < 40; i++) { x = sr() * U; y = sr() * U; g.fillStyle = 'rgba(6,10,16,.45)'; g.beginPath(); g.arc(x, y, .8 + sr() * 1.8, 0, TAU); g.fill(); }
+  },
+  raben: function (g, U, wrap, blot) { // Kopfsteinpflaster im Mondlicht, Moos in den Fugen
+    var i, j, x, y, l, RH = 16; g.fillStyle = '#0a0714'; g.fillRect(0, 0, U, U);
+    for (j = 0; j < U / RH; j++) for (i = 0; i < 16; i++) { var h = r3Hash(i, j, 91), h2 = r3Hash(i, j, 92), w = 24, ox = (j % 2) * 12; x = i * w + ox; y = j * RH; var v = 40 + h * 26, C = h2 < .12 ? [v * .72, v * 1.02, v * .84] : [v * .96, v * .88, v * 1.36];
+      for (var o = 0; o < 2; o++) { var X = x - o * U; if (X + w < 0 || X > U) continue; var a = 1 + h * 1.6, b = 1 + h2 * 1.2; g.fillStyle = 'rgba(0,0,0,.55)'; r3RRg(g, X + a, y + b + 1.4, w - a * 2, RH - b * 2, 5.5); g.fill(); l = g.createLinearGradient(0, y, 0, y + RH); l.addColorStop(0, rgba(mixC(C, [210, 200, 255], .24), 1)); l.addColorStop(.4, rgba(C, 1)); l.addColorStop(1, rgba(mixC(C, [0, 0, 0], .42), 1)); g.fillStyle = l; r3RRg(g, X + a, y + b, w - a * 2, RH - b * 2, 5.5); g.fill(); g.fillStyle = 'rgba(220,210,255,.12)'; g.beginPath(); g.ellipse(X + w * .42, y + 4.6, 6, 1.7, 0, 0, TAU); g.fill(); } }
+    for (i = 0; i < 26; i++) wrap(sr() * U, sr() * U, 26, function () { blot(8 + sr() * 14, 'rgba(50,130,70,.2)'); }); for (i = 0; i < 16; i++) wrap(sr() * U, sr() * U, 80, function () { blot(80, i % 3 ? 'rgba(4,0,14,.36)' : 'rgba(150,110,255,.1)'); });
+  }
+};
+function decoX(mp, v) { // Bodenbilder: Zettel, Pfeile, Kaugummi / Federn, Laub, Spielkarten
+  return tx3('dec' + mp + v, 120, 120, function (g) {
+    var i; g.translate(60, 60); SEEDR = 77 + v * 13;
+    if (mp === 'bahn') {
+      if (v === 0) for (i = 0; i < 9; i++) { g.save(); g.rotate(sr() * TAU); g.translate(sr() * 46, 0); g.rotate(sr() * TAU); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(-5, -2.4, 13, 7); g.fillStyle = ['#d8e4f0', '#e8d890', '#a8c8d8'][i % 3]; g.globalAlpha = .75; g.fillRect(-6, -3.6, 13, 7); g.fillStyle = '#2a4060'; g.fillRect(-4, -2, 7, 1); g.fillRect(-4, .4, 5, 1); g.restore(); }
+      else if (v === 1) { g.strokeStyle = 'rgba(255,214,60,.5)'; g.lineWidth = 6; g.lineJoin = 'round'; g.beginPath(); g.moveTo(-34, 0); g.lineTo(30, 0); g.moveTo(10, -20); g.lineTo(32, 0); g.lineTo(10, 20); g.stroke(); }
+      else { g.strokeStyle = 'rgba(255,60,190,.5)'; g.shadowColor = '#ff2bd6'; g.shadowBlur = 8; g.lineWidth = 4; g.font = '900 26px ' + F3T; g.textAlign = 'center'; g.rotate(-.18); g.fillStyle = 'rgba(60,240,220,.55)'; g.fillText('1024', 0, 8); g.lineWidth = 1.4; g.strokeText('1024', 1.5, 9.5); } return;
+    }
+    if (v === 0) for (i = 0; i < 7; i++) { g.save(); g.rotate(sr() * TAU); g.translate(8 + sr() * 38, 0); g.rotate(sr() * TAU); g.fillStyle = i % 2 ? '#1c1430' : '#342454'; g.beginPath(); g.moveTo(-13, 0); g.quadraticCurveTo(0, -5.4, 13, 0); g.quadraticCurveTo(0, 5.4, -13, 0); g.fill(); g.strokeStyle = 'rgba(200,170,255,.45)'; g.lineWidth = .8; g.beginPath(); g.moveTo(-17, 0); g.lineTo(12, 0); g.stroke(); g.restore(); }
+    else if (v === 1) for (i = -1; i < 2; i++) { g.save(); g.rotate(i * .6 + .2); g.translate(i * 17, i * i * 8 - 4); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(-11, -16, 27, 38); g.fillStyle = '#c4bcdc'; g.fillRect(-13, -19, 27, 38); r3Suit(g, i ? 1 : 3, 0, 0, 8, i ? '#a81834' : '#15122a'); g.restore(); }
+    else for (i = 0; i < 26; i++) { g.save(); g.rotate(sr() * TAU); g.translate(sr() * 50, 0); g.rotate(sr() * TAU); g.fillStyle = ['rgba(190,90,30,.6)', 'rgba(130,50,60,.6)', 'rgba(90,60,120,.6)'][i % 3]; g.beginPath(); g.ellipse(0, 0, 4.4, 2, 0, 0, TAU); g.fill(); g.restore(); }
+  });
+}
+function hazPud(h, t) { // nasse Spur (blau) und Giftpfütze (grün)
+  var f = min(1, h.t * 4) * min(1, (h.d - h.t) * 1.6), w = h.k === 'wet', im = tx3('pud' + h.k, 128, 128, function (g) { var i, C = w ? [90, 190, 255] : [120, 255, 60]; g.fillStyle = rgba(mixC(C, [0, 0, 0], .55), .7); for (i = 0; i < 9; i++) { g.beginPath(); g.arc(64 + cos(i * .7) * 26, 64 + sin(i * .7) * 26, 20 + 9 * r3Hash(i, 3, 5), 0, TAU); g.fill(); } g.globalCompositeOperation = 'source-atop'; for (i = 0; i < 9; i++) { g.fillStyle = rgba(mixC(C, [255, 255, 255], .4), .22); g.beginPath(); g.ellipse(24 + 80 * r3Hash(i, 1, 6), 24 + 80 * r3Hash(i, 2, 6), 14, 4, 0, 0, TAU); g.fill(); } });
+  ctx.imageSmoothingEnabled = true; r3Flat(im, h.x, h.y, h.r * 1.25, h.x, .8 * f, .62); if (!w && R3) { ctx.globalCompositeOperation = 'lighter'; r3Flat(txShock('tg'), h.x, h.y, h.r * 1.1, 0, .5 * f, .62); for (var i = 0; i < 3; i++) { var a = (t * .9 + i / 3 + h.x * .01) % 1; ctx.globalAlpha = .6 * f * sin(a * PI); ctx.drawImage(glowSpr('tg'), h.x + (i - 1) * h.r * .5 - 4, h.y - a * 14 - 4, 8, 8); } ctx.globalCompositeOperation = 'source-over'; } ctx.globalAlpha = 1;
+}
+function hazFlask(h) { // Flasche im Flug
+  if (h.done || h.x0 == null) return; var k = clamp(h.t / h.tele, 0, 1), x = lerp(h.x0, h.x, k), y = lerp(h.y0, h.y, k) - sin(k * PI) * 46; ctx.globalAlpha = 1; if (!R3 || !W.L3.draw(ctx, 'b_flask', x, y, 0, realT * 1.6, 0, 1.15)) { if (R3) W.L3.want('b_flask'); ctx.fillStyle = '#8aff4a'; ctx.beginPath(); ctx.arc(x, y, 3, 0, TAU); ctx.fill(); }
+}
+function mapLightX(cy, t) { // Lichtpass: Scheinwerfer des Zugs, Nebel in Rabenstadt
+  var B = G.bahn; if (B && B.ph === 2) { for (var i = 0; i < 3; i++) glowW(i ? 'ye' : 'wh', B.x + B.dir * (20 + i * 42), B.y - 2, 30 + i * 16, .6 - i * .14); }
+  if (B && B.ph === 1) glowW('rd', P.x, B.y, 90, .25 + .2 * abs(sin(t * 9)));
+}
+function rabFog(cx, cy, t) { if (QG < .5) return; for (var i = 0; i < 7; i++) { var z = 90 + 24 * (i % 3), x = cx - 120 + ((i * 97 + t * (7 + i) - cx * .35) % (VW + 240) + VW + 240) % (VW + 240), y = cy + ((i * 61 - cy * .35) % (VH + 100) + VH + 100) % (VH + 100) - 40; ctx.globalAlpha = .13; ctx.drawImage(txSmoke(i % 3), x - z, y - z * .5, z * 2, z); } ctx.globalAlpha = 1; }
+function mapFloor2D(cx, cy) { // alte Pixelgrafik: Gleise und Karten schlicht
+  if (G.map === 'bahn') { bahnFloor(cx, cy, realT); var B = G.bahn; if (B && B.ph === 2) { ctx.fillStyle = '#e0a812'; for (var i = 0; i < BAHN.n; i++) ctx.fillRect(B.x - B.dir * (i + .5) * BAHN.car - 41, B.y - 24, 82, 40); ctx.fillStyle = '#9af0ff'; for (i = 0; i < BAHN.n; i++) ctx.fillRect(B.x - B.dir * (i + .5) * BAHN.car - 34, B.y - 16, 68, 9); } }
+  else if (G.map === 'raben' && G.rab && G.rab.cards) { r3Props.length = 0; rabCards(realT); r3Props.forEach(rabCard); r3Props.length = 0; }
+}
+function mahr2D() { var M = G.mahr; if (M && !R3) { var s = sget('nmahr', floor(realT * 5), P.x < M.x, false), w = s.width * 2, h = s.height * 2; ctx.globalAlpha = .9; ctx.drawImage(s, round(M.x - w / 2), round(M.y - h / 2), w, h); ctx.globalAlpha = 1; } }
+R3MS.bahn = ['te', 'ub4', [['p_upil', 60, 110, 2.8], ['p_uclock', 424, 112, 2.8], ['p_uvend', 440, 244, 2.8], ['p_ubench', 92, 238, 2.8]], [['u_dodger', 158, 160], ['u_check', 340, 160], ['u_pigeon', 104, 176], ['u_rat', 176, 252], ['u_sweep', 340, 250]]];
+R3MS.raben = ['vi', 'vb4', [['p_vtree', 56, 122, 2.8], ['p_vlamp', 428, 116, 2.8], ['p_vgrave', 440, 240, 2.8], ['p_vtable', 84, 242, 2.6]], [['v_card', 152, 164], ['v_doc', 346, 164], ['v_crow', 120, 196], ['v_scare', 172, 254], ['v_garg', 352, 252]]];
+
 // Texttabellen für die Sprachumschaltung anmelden (Übersetzungen in js/i18n.js)
 I18.bind(W.SPR.skins, BOSS_NAMES, BIG_NAMES, RAR, WEAPONS, PASSIVES, SHOP, CHARS, CHAR_KITS, SKIN_SHOP, MAPS, MAP_BOSS, MAP_RBOSS, MAP_ANNOUNCE, LINES_MAP, LINES_UREK, LINES_KYRA, LINES, MOB_NAMES,
-  EV_INFO, RBOSS, ULT_TIERS, URK_TIERS, KYR_TIERS, BOSS_LINES, PRIME_ENR_LINES, FRIENDS, ANNOUNCE, STORY, ACH, SK_UP, SKILLS, ROU_MODS, BUFS, CROWD, ROU_LINES, MG_INFO, PROP_N, NUMS_LBL, ARCANA, ST3N);
+  EV_INFO, RBOSS, ULT_TIERS, URK_TIERS, KYR_TIERS, BOSS_LINES, PRIME_ENR_LINES, FRIENDS, ANNOUNCE, STORY, ACH, SK_UP, SKILLS, ROU_MODS, BUFS, CROWD, ROU_LINES, MG_INFO, PROP_N, NUMS_LBL, ARCANA, ST3N, RABE_ENR, RAB_K, DAY_R, MODE_N);
 function boot() {
   try { if (!R3OFF && W.L3 && W.L3.init) W.L3.init(!!(touchDev || touchSeen)); } catch (e) {}
   resize();
