@@ -1206,24 +1206,39 @@
       voice({ type: 'sine', f: 260 * r, f2: 80, g: 0.045, a: 0.001, d: 0.065, v: 0.5 * w, t: t, out: hSoft });
       if (!lowPower) voice({ type: 'sine', f: rnd(3800, 4600), a: 0.0006, d: 0.05, v: 0.018 * w, t: t + 0.002, out: hitBus });
     },
-    daggerStorm: function () { // grosse AoE: schneller Klingen-Wirbel (0-0.55 s) -> Wut-Ausbruch (+0.6 s)
-      if (!thr('dStorm', 900)) return; var t = ctx.currentTime, bT = t + 0.6, tk = t, gap = 0.075;
-      for (var k = 0; k < 10; k++) {
-        var v = 0.55 + 0.05 * k;
-        daggerSwish(tk, v, rnd(0.9, 1.15));
-        steel(tk + 0.004, rnd(3000, 4200), 0.012 * v, 0.25, 0.3);
-        bladeTick(tk, v * 0.8);
-        tk += gap; gap *= 0.9;
-      }
-      voice({ noise: 1, ft: 'bandpass', ff: 600, ff2: 5000, fg: 0.58, q: 2, a: 0.55, d: 0.04, v: 0.14, t: t, rv: 0.5 });
-      voice({ type: 'sawtooth', f: 60, f2: 160, g: 0.58, ft: 'lowpass', ff: 300, ff2: 2200, fg: 0.58, q: 6, a: 0.55, d: 0.04, v: 0.1, t: t, out: evil });
-      // Wut-Ausbruch
-      voice({ type: 'sine', f: 130, f2: 26, g: 0.6, a: 0.002, d: 0.9, v: 0.8, t: bT, out: soft });
-      voice({ noise: 1, ft: 'lowpass', ff: 3200, ff2: 140, fg: 0.6, a: 0.002, d: 0.7, v: 0.45, t: bT, out: crunch, rv: 0.4 });
-      growl(bT, 110, 46, 0.01, 0.15, 0.5, 0.07, 1400, 300);
-      voice({ noise: 1, ft: 'highpass', ff: 3500, a: 0.0005, d: 0.03, v: 0.35, t: bT, rv: 0.6, rb: gateRev });
-      steel(bT, rnd(2200, 2600), 0.04, 1.0, 0.6);
-      steel(bT + 0.01, rnd(3300, 3700), 0.025, 0.8, 0.6);
+    hateCross: function () { // Kreuzriss: zwei schwere Klingen reißen auf, trockener Tiefschlag
+      if (!thr('hCross', 120)) return; var t = ctx.currentTime, r = rnd(0.94, 1.06);
+      daggerSwish(t, 1.3, r * 0.8); daggerSwish(t + 0.035, 1.3, r * 0.92);
+      voice({ noise: 1, ft: 'highpass', ff: 2600, a: 0.0004, d: 0.03, v: 0.22, t: t + 0.03 });
+      voice({ type: 'sine', f: 150 * r, f2: 42, g: 0.12, a: 0.001, d: 0.24, v: 0.55, t: t + 0.03, out: soft });
+      voice({ noise: 1, ft: 'bandpass', ff: 1700 * r, ff2: 320, fg: 0.16, q: 1.4, a: 0.001, d: 0.17, v: 0.34, t: t + 0.03, out: crunch });
+      steel(t + 0.03, rnd(2500, 3000), 0.022, 0.4, 0.25);
+    },
+    shadowCast: function () { // Schatten lösen sich: rückwärts gesogene Luft, dunkles Flüstern
+      if (!thr('shCast', 250)) return; var t = ctx.currentTime;
+      suck(t, 0.14, 0.12);
+      voice({ noise: 1, ft: 'bandpass', ff: 900, ff2: 2600, fg: 0.16, q: 5, a: 0.1, d: 0.1, v: 0.14, t: t, rv: 0.35 });
+      voice({ type: 'sawtooth', f: 82, f2: 55, g: 0.25, ft: 'lowpass', ff: 700, ff2: 180, fg: 0.25, q: 4, a: 0.02, d: 0.26, v: 0.1, t: t + 0.05, out: evil });
+    },
+    shadowCut: function () { // Schatten-Schnitt: kurzer, harter Zisch mit Biss
+      if (!thr('shCut', 55)) return; var t = ctx.currentTime, r = rnd(0.85, 1.15);
+      daggerSwish(t, 0.75, r * 1.1); bladeTick(t + 0.02, 0.8);
+      voice({ noise: 1, ft: 'bandpass', ff: 2300 * r, ff2: 700, fg: 0.05, q: 2, a: 0.0008, d: 0.055, v: 0.24, t: t + 0.02, out: hCrunch });
+      if (!lowPower) voice({ type: 'sine', f: 190 * r, f2: 65, g: 0.05, a: 0.001, d: 0.08, v: 0.26, t: t + 0.02, out: hSoft });
+    },
+    hateRise: function (end) { // 0 = Hass-Rausch beginnt (Herzschlag + Grollen), 1 = Klingen gehen hoch vor dem Dolchwald
+      if (!thr('hRise', 400)) return; var t = ctx.currentTime;
+      if (end) { suck(t, 0.3, 0.2); voice({ type: 'sawtooth', f: 60, f2: 190, g: 0.3, ft: 'lowpass', ff: 300, ff2: 2000, fg: 0.3, q: 6, a: 0.28, d: 0.04, v: 0.1, t: t, out: evil }); steel(t + 0.02, rnd(3000, 3500), 0.03, 0.4, 0.4); return; }
+      for (var k = 0; k < 2; k++) voice({ type: 'sine', f: 78, f2: 34, g: 0.1, a: 0.002, d: 0.22, v: 0.75, t: t + k * 0.16, out: soft });
+      growl(t + 0.1, 70, 120, 0.05, 0.2, 0.5, 0.08, 400, 1600);
+      steel(t + 0.16, rnd(2700, 3100), 0.035, 0.7, 0.4); steel(t + 0.2, rnd(3800, 4300), 0.025, 0.6, 0.4);
+    },
+    bladeForest: function () { // Dolchwald: Bodenbruch, dann vier Wellen Stahl nach außen
+      if (!thr('bForest', 500)) return; var t = ctx.currentTime;
+      voice({ type: 'sine', f: 125, f2: 26, g: 0.5, a: 0.002, d: 0.8, v: 0.8, t: t, out: soft });
+      voice({ noise: 1, ft: 'lowpass', ff: 2800, ff2: 130, fg: 0.5, a: 0.002, d: 0.55, v: 0.42, t: t, out: crunch, rv: 0.3 });
+      growl(t, 105, 46, 0.01, 0.1, 0.4, 0.06, 1300, 300);
+      for (var k = 0; k < 4; k++) { var tk = t + k * 0.075; steel(tk, rnd(2100, 2500) + k * 420, 0.036 - k * 0.005, 0.55, 0.45); daggerSwish(tk, 0.9, 0.9 + k * 0.09); bladeTick(tk, 1); }
     },
     /* ---- Ulti-Verwandlung: 1 = Augen gluehen, 2 = Flammen-Aura ---- */
     powerUp: function (tier) {
@@ -1881,7 +1896,7 @@
   var SFX_P = {
     hit: { K: 0.67 }, daggerHit: { K: 0.67 }, punch: { K: 0.67, H: 1 }, jab: { K: 0.8 }, greatHit: { K: 1.5, H: 1 },
     light: { K: 1.8, H: 1 }, zap: { K: 1.4, H: 1 }, spellHit: { K: 1.1, H: 1 }, lightning: { K: 1.1, H: 1 },
-    greatSwing: { K: 0.8 }, burnTick: { K: 0.8 }, slash: {}, slashBig: {}, daggerSlash: {}, gem: {}, bookCast: {}, toxic: {}, rage: {}, voice: {}, bossVoice: {}
+    greatSwing: { K: 0.8 }, burnTick: { K: 0.8 }, slash: {}, slashBig: {}, daggerSlash: {}, shadowCut: { K: 0.85 }, shadowCast: { K: 0.8 }, gem: {}, bookCast: {}, toxic: {}, rage: {}, voice: {}, bossVoice: {}
   };
   var SFX_HI = { thunderStrike: { K: 0.8 } }; // nicht verwerfbar, nur leiser
   SFX_P.katCut = {}; // Runde 15: 1-2-3-Schnitte (verwerfbar wie slash)

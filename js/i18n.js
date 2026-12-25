@@ -133,7 +133,7 @@ var EN = {
   'Dean\'s Darmbakterien': 'Dean\'s Gut Bacteria',
   'Verfluchtes Zauberbuch (ersetzt alle Waffen): Giftkugeln, Seuchenwolken und Kettenplagen, alle 8 s die Seuchen-Nova.': 'Cursed spellbook (replaces all weapons): poison orbs, plague clouds and chain plagues, the plague nova every 8 s.',
   'Henk\'s Hass': 'Henk\'s Hate',
-  'Zwillingsdolche (ersetzt alle Waffen): rasende Sprung-Schnitte, Bumerang-Würfe, alle 8 s der Hass-Sturm.': 'Twin daggers (replace all weapons): frenzied leaping cuts, boomerang throws, the Hate Storm every 8 s.',
+  'Zwillingsdolche (ersetzt alle Waffen): Klingen-Kombo mit Kreuzriss, Schatten-Doppelgänger jagen markierte Gegner, Kills entfesseln den Hass-Rausch.': 'Twin daggers (replace all weapons): blade combo with a cross rift, shadow doubles hunt marked enemies, kills unleash the Hate Frenzy.',
   'Kraftkern': 'Power Core',
   '+15% Schaden': '+15% damage',
   'Zielsensor': 'Target Sensor',

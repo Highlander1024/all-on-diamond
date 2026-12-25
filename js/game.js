@@ -502,7 +502,7 @@ var WEAPONS = {
   darm: { name: "Dean's Darmbakterien", icon: 'darm', max: 1, rar: 3, from: 'fluch', desc: [
     'Verfluchtes Zauberbuch (ersetzt alle Waffen): Giftkugeln, Seuchenwolken und Kettenplagen, alle 8 s die Seuchen-Nova.'] },
   hass: { name: "Henk's Hass", icon: 'hass', max: 1, rar: 3, from: 'lanze', desc: [
-    'Zwillingsdolche (ersetzt alle Waffen): rasende Sprung-Schnitte, Bumerang-Würfe, alle 8 s der Hass-Sturm.'] }
+    'Zwillingsdolche (ersetzt alle Waffen): Klingen-Kombo mit Kreuzriss, Schatten-Doppelgänger jagen markierte Gegner, Kills entfesseln den Hass-Rausch.'] }
 };
 // Linien-Wurzel (Basiswaffe) jeder Waffe
 (function () { for (var k in WEAPONS) { var r = k, g = 0; while (WEAPONS[r].from && g++ < 5) r = WEAPONS[r].from; WEAPONS[k].line = r; } })();
@@ -1984,7 +1984,7 @@ function killEnemy(e, a) {
   if (e.gob) { gobDown(e); return; }
   if (e.type === 'bomb') { addHazard('bomb', e.x, e.y, 24, .9, 8 * dmgMul(G.t)); sfx('zap'); } // Duty-Free-Bombe: Explosion nach Vorwarnung
   if (e.selfDet) { burst(e.x, e.y, 10, 'ye', 90, .3); return; }
-  G.kills++; G.killWin++; if (G.kills % 25 === 0 && pl('kampf')) G.ult = min(1, G.ult + .01); // Runde 13: Kiai (Kampfgeist)
+  G.kills++; G.killWin++; if (G.wep.hass && G.shades) hassKill(e); if (G.kills % 25 === 0 && pl('kampf')) G.ult = min(1, G.ult + .01); // Runde 13: Kiai (Kampfgeist)
   G.ult = min(1, G.ult + (e.boss ? (e.rb != null ? ULT_RBOSS : ULT_BOSS) : ultFill() * (e.big ? 4 : e.type === 'mech' ? 2.5 : e.type === 'turret' || e.type === 'android' ? 2 : 1)));
   // Neon-Tod (Runde 10: bei Massen-Kills im selben Frame nur noch wenige Funken)
   if (R3) r3Kill(e, a);
@@ -2367,7 +2367,7 @@ function takeover(id) {
   hsw.length = 0; hsl.length = 0; hfis.length = 0; hbm.length = 0; hrings.length = 0;
   G.kan = null; G.gs = null; G.gsT = .7; G.gsN = 0; G.aura = null; G.auraT = 2.6;
   G.bk = null; G.bkT = .5; G.bkN = 0; G.novaT = 3; G.nova = null;
-  G.hd = null; G.hdT = .4; G.hdN = 0; G.hthT = 1; G.stormT = 3; G.storm = null;
+  hassReset();
   recalc();
   return lost;
 }
@@ -2801,7 +2801,7 @@ function updateWeapons(dt) {
   }
 }
 /* ======================= Playtest 4: rote Waffen – Schweben, Dean's Zauberbuch, Henk's Zwillingsdolche ======================= */
-function pLift() { // Apu schwebt während der großen AoE (Aura-Farm, Seuchen-Nova, Hass-Sturm) ein paar Pixel über dem Boden und wippt
+function pLift() { // Apu schwebt während der großen AoE (Aura-Farm, Seuchen-Nova, Dolchwald) ein paar Pixel über dem Boden und wippt
   if (!G || !P) return 0;
   if (ult && ult.urek) return urekLift();
   if (ult && ult.kyra) return kyraLift();
@@ -2910,80 +2910,146 @@ function novaSlam(K) {
   burst(P.x, P.y, 50, 'tg', 360, .9, 2); burst(P.x, P.y, 40, 'rd', 300, .8, 2);
   part(P.x, P.y, 0, 0, .45, 'tg', 150, 3);
 }
-/* ---- Henk's Hass: Zwillingsdolche ---- */
-var HD_CD = .9 / 1.15, STORM_CD = 8 / 1.15, STORM_UP = .95, STORM_END = 1.6;
-var ghosts = []; // Nachbilder beim Sprung-Schnitt
-function hassBase() { var hm = hpMul(G.t); return { dmg: 107 * hm * redK(), cd: HD_CD * ST.cd, rng: 64 * ST.area, cb: .15, cmb: .8 }; }
-function hassSlash(F, K) {
-  var tg = nearest(P.x, P.y, 140, null), a = tg ? atan2(tg.y - P.y, tg.x - P.x) : P.aim;
-  if (F.n % 2 === 0) { F.dash = .07; F.dx = cos(a) * 24 / .07; F.dy = sin(a) * 24 / .07; P.inv = max(P.inv, .16); } // kurzer Sprung (unverwundbar)
-  var dir = F.n % 2 ? -1 : 1, arc = 2.7, hit = 0, anyCrit = false;
-  F.a = a; F.dir = dir; F.st = realT;
-  slashes.push({ a: a, arc: arc, r: K.rng, dir: dir, t: 0, d: .08, w: false, c: 'hr', dk: true, hs: true });
-  query(P.x + cos(a) * 10, P.y + sin(a) * 10, K.rng, function (e, dx, dy) {
-    var d = sqrt(dx * dx + dy * dy) || 1, ea = atan2(dy, dx);
-    if (abs(wrapA(ea - a)) > arc / 2 + Math.asin(min(1, e.r / d)) && d > 18) return;
-    roll(K.dmg * (e.elite ? 2 : 1), K.cb, K.cmb); hitEnemy(e, rD, rC, ea, e.boss ? 60 : 190, true); hit++;
-    if (rC) anyCrit = true;
-  });
-  sfx(hasSfx('daggerSlash') ? 'daggerSlash' : 'slash');
-  if (hit) { if (anyCrit) doHitstop(.025, .2); addTrauma(.08); }
-  for (var i = 0; i < 4; i++) { var pa = a + rr(-1, 1), pv = rr(80, 200); part(P.x + cos(a) * 14, P.y + sin(a) * 14, cos(pa) * pv, sin(pa) * pv, .25, rnd() < .5 ? 'hr' : 'wh', 1, 1, 5); }
+/* ---- Henk's Hass: Zwillingsdolche + Hass-Schatten ----
+   Klingen-Kombo in Zielrichtung (Kreuzschnitt, Rückhand, Doppelwirbel, Stichhagel, Kreuzriss). Dolchtreffer setzen Blutmale (max. 3).
+   Schatten-Doppelgänger springen aus der Figur, jagen markierte Gegner und lassen deren Male platzen.
+   Kills laden den Hass-Rausch: schneller, weiter, mehr Schatten; am Ende bricht ein Wald aus Dolchen aus dem Boden. */
+var HD_STEP = .26, HD_FIN = .36, SH_CD = 3, SH_N = 3, SH_J = 4, SH_REACH = 150, RAGE_T = 4, RAGE_MAX = 6, WALD_UP = .32, WALD_END = 1.15;
+function hassBase() { var hm = hpMul(G.t), r = G.rage > 0; return { dmg: 72 * hm * redK(), cd: ST.cd / (r ? 1.7 : 1), rng: 100 * ST.area * (r ? 1.2 : 1), cb: .15, cmb: .8 }; }
+function hassReset() { G.hd = null; G.hdT = .3; G.hdN = 0; G.hq = []; G.shT = 1.2; G.shades = []; G.blades = []; G.storm = null; G.rage = 0; G.rageT = 0; G.hate = 0; G.hateQ = 0; }
+function hassMark(e, n) { e.hm = min(3, (e.hmT > G.t ? e.hm : 0) + n); e.hmT = G.t + 4; }
+function hassKill(e) { // Kills füttern den Hass; im Rausch verlängern sie ihn
+  if (G.rage > 0) { G.rage = min(G.rage + .03, max(0, RAGE_MAX - G.rageT)); return; }
+  G.hateQ = min(.2, G.hateQ + (e.boss ? .2 : e.elite || e.big ? .08 : .015));
 }
-function hassThrow(K) { // Bumerang-Dolche fliegen in einem Bogen hinaus und kehren zurück
-  for (var i = 0; i < 2; i++) {
-    var s = i ? 1 : -1, tg = randomEnemyNear(200), a = (tg ? atan2(tg.y - P.y, tg.x - P.x) : P.aim) + s * .55;
-    if (proj.length < PROJCAP) proj.push({ k: 'hthrow', x: P.x, y: P.y - 3, vx: cos(a) * 330, vy: sin(a) * 330, a: a, sp: 330, l: 1.6, m: 1.6, r: 9 * ST.area, cv: -s * 4.2, dmg: K.dmg * .62, src: 'hass', cb: K.cb, cmb: K.cmb, hit: {}, kb: 110, heavy: true });
+function hassHit(e, dmg, K, a, kb, mark) { roll(dmg * (e.elite ? 1.5 : 1), K.cb, K.cmb); if (mark) hassMark(e, mark); hitEnemy(e, rD, rC, a, e.boss ? min(kb, 60) : kb, true); return rC; }
+function hassCone(a, half, rng, dmg, K, kb, mark) {
+  var hit = 0;
+  query(P.x, P.y, rng, function (e, dx, dy) {
+    var d = sqrt(dx * dx + dy * dy) || 1, ea = atan2(dy, dx);
+    if (half < PI && d > 18 && abs(wrapA(ea - a)) > half + Math.asin(min(1, e.r / d))) return;
+    hassHit(e, dmg, K, ea, kb, mark); hit++;
+  });
+  return hit;
+}
+function hassSlashFx(a, arc, r, dir, t, d) { slashes.push({ a: a, arc: arc, r: r, dir: dir, t: -t, d: d, w: false, c: 'hr', dk: true, hs: true }); }
+function hassStep(K) { // ein Schlag der Kombo → Dauer bis zum nächsten
+  var k = G.hdN++ % 5, a = P.aim, dir = k & 1 ? -1 : 1, i;
+  G.hd = { k: k, a: a, dir: dir, st: realT, t: 0 };
+  sfx(hasSfx('daggerSlash') ? 'daggerSlash' : 'slash');
+  if (k < 2) { // Kreuzschnitt: beide Dolche kreuzen vor der Figur
+    hassSlashFx(a, 2.5, K.rng, dir, 0, .09); hassSlashFx(a, 2.5, K.rng * .9, -dir, .05, .09);
+    hassCone(a, 1.3, K.rng, K.dmg * 1.05, K, 150, 1);
+  } else if (k === 2) { // Doppelwirbel: beide Klingen rundum
+    hassSlashFx(a, TAU * .98, K.rng * .96, 1, 0, .17); hassSlashFx(a + PI, TAU * .98, K.rng * .72, 1, .02, .17);
+    hassCone(a, PI, K.rng * .96, K.dmg * 1.05, K, 190, 1);
+  } else if (k === 3) { // Stichhagel: sechs Stiche in schmalem Fächer, weit nach vorn
+    for (i = 0; i < 6; i++) G.hq.push({ k: 'stab', t: i * .028, a: a + (i % 2 ? 1 : -1) * (.06 + i * .05), L: K.rng * (1.45 + .12 * (i % 3)) });
+    hassCone(a, .5, K.rng * 1.6, K.dmg * 1.25, K, 90, 1);
+  } else { // Kreuzriss: Sprung-X vor der Figur, reißt einen Moment später auf
+    var cx = P.x + cos(a) * K.rng * .8, cy = P.y + sin(a) * K.rng * .8;
+    G.hq.push({ k: 'riss', t: .1, x: cx, y: cy, a: a, R: K.rng * .92 }); hassSlashFx(a, 1.5, K.rng * .8, dir, 0, .08);
   }
+  return (k === 4 ? HD_FIN : HD_STEP) * K.cd;
+}
+function hassRiss(q, K) {
+  var i, R = q.R, n = 0;
+  query(q.x, q.y, R, function (e, dx, dy) { hassHit(e, K.dmg * 2.3, K, atan2(dy, dx), 260, 2); n++; });
+  sfx(hasSfx('hateCross') ? 'hateCross' : 'slashBig'); if (n) doHitstop(.03, .3);
+  if (R3) {
+    for (i = -1; i < 2; i += 2) { var b = q.a + i * .72, c = cos(b) * R * 1.12, s = sin(b) * R * 1.12; r3Rift(q.x - c, q.y - s, q.x + c, q.y + s, 9, 'hr', 'rd', .42, i > 0 ? .035 : 0); r3CrackLine(q.x - c * .8, q.y - s * .8 + 4, q.x + c * .8, q.y + s * .8 + 4, 2, '#ff2848', 1.3); }
+    fx3('spike', q.x, q.y, q.a, 16, R * .6, .16, 'rd', .9, { must: 1 }); debris3Add(q.x, q.y, 7, 170, '#ff3050');
+  } else { for (i = -1; i < 2; i += 2) thrusts.push({ x1: q.x - cos(q.a + i * .72) * R, y1: q.y - sin(q.a + i * .72) * R, x2: q.x + cos(q.a + i * .72) * R, y2: q.y + sin(q.a + i * .72) * R, t: 0, d: .25, w: 5, c: 'hr' }); ring(q.x, q.y, R, 'hr', .3); }
+}
+/* Hass-Schatten: ph 0 Heraustreten, 1 Sprung, 2 Schnitt halten, 3 Zerfallen */
+function shadeCast(n, J) {
+  var used = {}, i;
+  for (i = 0; i < n && G.shades.length < 8; i++) {
+    var a = P.aim + (i - (n - 1) / 2) * min(1.1, TAU / n);
+    G.shades.push({ i: i, u: used, x: P.x, y: P.y, x0: P.x, y0: P.y, x1: P.x + cos(a) * 30, y1: P.y + sin(a) * 26, a: a, ph: 0, k: -i * .5, j: 0, J: J, d: .12, z: 0, sd: i & 1 ? 1 : -1 });
+  }
+  sfx(hasSfx('shadowCast') ? 'shadowCast' : 'dash');
+  ring(P.x, P.y + 3, 26, 'hr', .28); if (R3) fx3('smoke', P.x, P.y, 0, 10, 34, .4, 'wh', .7, { n: 1, v: 1 });
+}
+function shadeTarget(s) { // markierte Gegner zuerst, dann nahe; möglichst jeder Schatten andere; nie weiter weg als der sichtbare Bereich
+  var best = null, bs = 1e9, rx = PVW * .5, ry = PVH * .5;
+  query(s.x, s.y, SH_REACH, function (e, dx, dy) {
+    if (abs(e.x - P.x) > rx || abs(e.y - P.y) > ry) return;
+    var d = sqrt(dx * dx + dy * dy), v = d - (e.hmT > G.t ? 45 * e.hm : 0) - (e.boss ? 60 : e.elite || e.big ? 40 : 0) + (s.u[e.id] ? 240 * s.u[e.id] : 0) + (d < 20 ? 40 : 0);
+    if (v < bs) { bs = v; best = e; }
+  });
+  return best;
+}
+function shadeJump(s) {
+  var e = s.j < s.J ? shadeTarget(s) : null; if (!e) { s.ph = 3; s.k = 0; s.d = .26; return; }
+  s.u[e.id] = (s.u[e.id] || 0) + 1; var dx = e.x - s.x, dy = e.y - s.y, d = sqrt(dx * dx + dy * dy), a = d > 4 ? atan2(dy, dx) : s.a + 2.4, o = 20 + e.r;
+  s.x0 = s.x; s.y0 = s.y; s.x1 = e.x + cos(a) * o; s.y1 = e.y + sin(a) * o; s.tx = e.x; s.ty = e.y; s.f = s.u[e.id] > 1 ? (e.boss || e.elite ? .5 : .22) : 1; s.a = a; s.sd = -s.sd; s.ph = 1; s.k = 0; s.d = .06 + (d + o) / 2600; s.j++;
+}
+function shadeCut(s, K) { // Schnitt entlang des Sprungs, am Ziel platzen die Blutmale
+  var x0 = s.x0, y0 = s.y0, x1 = s.x1, y1 = s.y1, len = sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)), w = 13, m = 0;
+  SRC = 'hass';
+  query((x0 + x1) / 2, (y0 + y1) / 2, len / 2 + w, function (e) {
+    if (segDist2(e.x, e.y, x0, y0, x1, y1) > (w + e.r) * (w + e.r)) return;
+    var n = e.hmT > G.t ? e.hm : 0; if (n) { m += n; e.hm = 0; e.hmT = 0; if (R3) fx3('spike', e.x, e.y - 5, s.a, 6, 12 + 5 * n, .16, 'rd', .95); else ring(e.x, e.y, 12 + 4 * n, 'hr', .2); }
+    hassHit(e, K.dmg * (.8 + .35 * n) * s.f, K, s.a, 120, 0);
+  });
+  var R = 34 * ST.area; query(s.tx, s.ty, R, function (e, dx, dy) { hassHit(e, K.dmg * (.6 + .06 * min(m, 10)) * s.f, K, atan2(dy, dx), 130, 0); });
+  sfx(hasSfx('shadowCut') ? 'shadowCut' : 'daggerSlash');
+  if (R3) { r3Rift(x0, y0 - 5, x1, y1 - 5, 3.2, 'hr', 'rd', .3); fx3('cut', s.tx, s.ty - 5, s.a + s.sd * 1.1, 20, R * 1.05, .2, 'hr', 1, { must: 1 }); fx3('cut', s.tx, s.ty - 5, s.a - s.sd * 1.1, 20, R * 1.05, .2, 'rd', .9, { dl: .03 }); }
+  else if (thrusts.length < 24) thrusts.push({ x1: x0, y1: y0, x2: x1, y2: y1, t: 0, d: .16, w: 3, c: 'hr' });
+}
+function updateShades(dt, K) {
+  for (var i = G.shades.length - 1; i >= 0; i--) {
+    var s = G.shades[i], k; s.k += dt / s.d;
+    if (s.k < 0) { s.x1 += P.x - s.x0; s.y1 += P.y - s.y0; s.x = s.x0 = P.x; s.y = s.y0 = P.y; continue; }
+    if (s.ph < 2) {
+      k = min(1, s.k); s.x = lerp(s.x0, s.x1, s.ph ? k : easeOut(k)); s.y = lerp(s.y0, s.y1, s.ph ? k : easeOut(k)); s.z = s.ph ? sin(k * PI) * 11 : 0;
+      if (s.k >= 1) { if (s.ph) { shadeCut(s, K); s.ph = 2; s.k = 0; s.d = .085; } else shadeJump(s); }
+    } else if (s.k >= 1) { if (s.ph === 2) shadeJump(s); else { G.shades[i] = G.shades[G.shades.length - 1]; G.shades.pop(); } }
+  }
+}
+/* Dolchwald: Abschluss des Rauschs. Vier Ringe aus Riesendolchen brechen von innen nach außen aus dem Boden */
+function waldBurst(K) {
+  var S2 = G.storm, i, j; S2.slam = true; S2.ts = S2.t; S2.x = P.x; S2.y = P.y; S2.n = 0; S2.ring = 48 * (.6 + .4 * ST.area); S2.K = K; ebul.length = 0;
+  for (i = 0; i < 4; i++) for (j = 0; j < 6 + i * 5; j++) {
+    var a = (j + (i & 1) * .5) / (6 + i * 5) * TAU + rr(-.06, .06), r = S2.ring * (i + .75) + rr(-7, 7);
+    G.blades.push({ hb: 1, x: P.x + cos(a) * r, y: P.y + sin(a) * r * .8, t: -i * .075 - rnd() * .03, d: rr(.62, .8), sc: rr(2.5, 3) + i * .3, ln: cos(a) * .3 + rr(-.08, .08) });
+  }
+  sfx(hasSfx('bladeForest') ? 'bladeForest' : 'boom', true); doHitstop(.05, .3); 
+  groundCrack(P.x, P.y, S2.ring * 3.6, 16, '#ff1744'); if (!R3) shockRings(P.x, P.y, S2.ring * 4, 'hr', 'dr'); else { r3Shock(P.x, P.y, S2.ring * 4.3, 'hr', .5); debris3Add(P.x, P.y, 22, 260, '#ff3050'); }
+}
+function waldRing(S2) {
+  var i = S2.n++, r0 = i ? S2.ring * (i + .1) : 0, r1 = S2.ring * (i + 1.25), K = S2.K;
+  query(S2.x, S2.y, r1, function (e, dx, dy) { if (sqrt(dx * dx + dy * dy) + e.r < r0) return; hassHit(e, K.dmg * (e.boss ? 3 : 3.4), K, atan2(dy, dx), 330, 0); });
 }
 function updateDaggers(dt) {
-  SRC = 'hass';
-  var K = hassBase(), i;
-  for (i = ghosts.length - 1; i >= 0; i--) { ghosts[i].t += dt; if (ghosts[i].t > .25) { ghosts[i] = ghosts[ghosts.length - 1]; ghosts.pop(); } }
-  var S2 = G.storm;
+  SRC = 'hass'; if (!G.shades) hassReset();
+  var K = hassBase(), i, q, S2 = G.storm;
+  updateShades(dt, K); SRC = 'hass';
+  for (i = G.blades.length - 1; i >= 0; i--) { q = G.blades[i]; q.t += dt; if (q.t >= q.d) { G.blades[i] = G.blades[G.blades.length - 1]; G.blades.pop(); } }
+  for (i = G.hq.length - 1; i >= 0; i--) { // verzögerte Teile der Kombo
+    q = G.hq[i]; q.t -= dt; if (q.t > 0) continue; G.hq.splice(i, 1);
+    if (q.k === 'riss') hassRiss(q, K);
+    else if (R3) { var h = rr(8, 20), sx = P.x - sin(q.a) * rr(-7, 7), sy = P.y - 4 + cos(q.a) * rr(-7, 7); fx3('cut', sx + cos(q.a) * (q.L * .5 + h), sy + sin(q.a) * (q.L * .5 + h), q.a, q.L * .42, q.L * .5, .12, 'hr', 1, { must: 1, vx: cos(q.a) * 260, vy: sin(q.a) * 260 }); fx3('spike', sx + cos(q.a) * q.L, sy + sin(q.a) * q.L, q.a, 5, 13, .1, 'rd', .9); }
+    else if (thrusts.length < 24) thrusts.push({ x1: P.x, y1: P.y, x2: P.x + cos(q.a) * q.L, y2: P.y + sin(q.a) * q.L, t: 0, d: .1, w: 2, c: 'hr' });
+  }
+  if (G.hd) { G.hd.t += dt; if (G.hd.t > .3) G.hd = null; }
   if (S2) {
     S2.t += dt;
-    if (!S2.slam) {
-      if (!S2.snd && S2.t >= STORM_UP - .6) { S2.snd = true; if (hasSfx('daggerStorm')) sfx('daggerStorm'); else sfx('rage'); }
-      var R = lerp(14, 96 * ST.area, easeOut(min(1, S2.t / STORM_UP))); S2.R = R;
-      S2.tk -= dt;
-      if (S2.tk <= 0) { // die wachsende Klingen-Spirale schneidet alles, was sie überstreicht
-        S2.tk = .1;
-        query(P.x, P.y, R + 8, function (e, dx, dy) { var d = sqrt(dx * dx + dy * dy); if (d < R - 22) return; roll(K.dmg * .4, K.cb, K.cmb); hitEnemy(e, rD, rC, atan2(dy, dx), 110, true); });
-      }
-      if (S2.t >= STORM_UP) stormBurst(K);
-    } else if (S2.t >= STORM_END) { G.storm = null; G.stormT = STORM_CD * ST.cd * 1.2; G.hdT = .2; }
+    if (!S2.slam) { if (S2.t >= WALD_UP) waldBurst(K); }
+    else { while (S2.n < 4 && S2.t - S2.ts >= S2.n * .075) waldRing(S2); if (S2.t >= WALD_END) { G.storm = null; G.hdT = .1; } }
     return;
   }
-  var F = G.hd;
-  if (F) {
-    F.t += dt;
-    while (F.n < F.cnt && F.t >= F.n * F.gap) { hassSlash(F, K); F.n++; }
-    if (F.dash > 0) {
-      var st = min(F.dash, dt); F.dash -= st;
-      if (rnd() < .9) ghosts.push({ x: P.x, y: P.y, fl: P.fl, t: 0 });
-      P.x += F.dx * st; P.y += F.dy * st;
-    }
-    if (F.t > F.cnt * F.gap + .18) G.hd = null;
+  if (G.rage > 0) {
+    G.rage -= dt; G.rageT += dt;
+    if (R3 && (G.rgT = (G.rgT || 0) - dt) <= 0) { G.rgT = .07; if (P.mv) r3After(P.x, P.y - pLift(), .26, .6, 'hr'); if (rnd() < .6 * QG) fx3('fire', P.x + rr(-9, 9), P.y + rr(-2, 6), rnd() * TAU, 5, 13, .4, 'hr', .5, { v: floor(rnd() * 3), vy: -46 }); }
+    if (G.rage <= 0) { G.rage = 0; G.rageT = 0; G.hate = 0; G.hateQ = 0; G.storm = { t: 0, slam: false }; G.hd = null; G.hq.length = 0; sfx(hasSfx('hateRise') ? 'hateRise' : 'rage', 1); return; }
+  } else {
+    var add = min(G.hateQ, dt / 11); G.hateQ -= add; G.hate += add + dt / 24;
+    if (G.hate >= 1) { G.hate = 1; G.rage = RAGE_T; G.rageT = 0; G.shT = 0; sfx(hasSfx('hateRise') ? 'hateRise' : 'rage', 0); ring(P.x, P.y, 60, 'hr', .4); if (R3) { r3Focus(.35, 1); r3Shock(P.x, P.y, 80, 'hr', .4); fx3('ringfire', P.x, P.y, 0, 20, 74, .45, 'hr', .9, { must: 1, vr: 6 }); } }
   }
-  G.stormT -= dt; G.hdT -= dt; G.hthT -= dt;
-  if (G.stormT <= 0 && !G.hd) { G.storm = { t: 0, slam: false, snd: false, tk: 0, R: 14 }; return; }
-  if (G.hdT <= 0) { G.hdT = K.cd; G.hd = { t: 0, n: 0, cnt: 4, gap: .08, dash: 0, dx: 0, dy: 0, a: P.aim, dir: 1, st: realT }; }
-  if (G.hthT <= 0) { G.hthT = 1.25 / 1.15 * ST.cd; hassThrow(K); }
-}
-function stormBurst(K) {
-  var S2 = G.storm, R = max(PVW, PVH) * .5 * (.85 + .15 * ST.area);
-  S2.slam = true; S2.ts = S2.t; S2.BR = R; S2.x = P.x; S2.y = P.y; SRC = 'hass';
-  query(P.x, P.y, R, function (e, dx, dy) {
-    var dm = K.dmg * 6 * (e.boss ? .5 : e.elite ? 2 : 1);
-    roll(dm, K.cb, K.cmb); hitEnemy(e, rD, rC, atan2(dy, dx), e.boss ? 140 : 480, true);
-  });
-  ebul.length = 0;
-  flashC = max(flashC, .35); flashCK = 'hr'; flashW = max(flashW, .12); punch(.85, 1.2, .8, 0); addTrauma(.8); hitstop = max(hitstop, .06);
-  for (var i = 0; i < 5; i++) ring(P.x, P.y, R * (.3 + i * .18), i % 2 ? 'wh' : 'hr', .45 + i * .12);
-  shockRings(P.x, P.y, R * .7, 'hr', 'dr'); groundCrack(P.x, P.y, R * .55, 18, '#ff1744');
-  for (i = 0; i < 36; i++) { var a = i / 36 * TAU, v = rr(260, 420); part(P.x, P.y - 4, cos(a) * v, sin(a) * v, rr(.35, .6), i % 3 ? 'hr' : 'wh', 2, 1, 2); }
-  burst(P.x, P.y, 40, 'hr', 320, .8, 2); part(P.x, P.y, 0, 0, .45, 'hr', 150, 3);
+  G.hdT -= dt; if (G.hdT <= 0) G.hdT = hassStep(K);
+  G.shT -= dt; if (G.shT <= 0) { var rg = G.rage > 0; if (nearest(P.x, P.y, SH_REACH, null)) { G.shT = SH_CD * ST.cd * (rg ? .55 : 1); shadeCast(rg ? 4 : SH_N, SH_J); } else G.shT = .2; }
 }
 function randomEnemyNear(r) {
   var cand = null, n = 0;
@@ -3053,20 +3119,6 @@ function updateProj(dt) {
       var ohit = false;
       query(p.x, p.y, p.r, function () { ohit = true; return false; });
       if (ohit || p.l <= 0) { SRC = 'darm'; orbBurst(p.x, p.y, 32 * ST.area, p.dmg, p.K); kill = true; }
-    } else if (p.k === 'hthrow') { // Henk's Bumerang-Dolch: Bogen hinaus, dann zurück zu Apu
-      var hage = p.m - p.l;
-      if (hage < .38) { p.a += p.cv * dt; p.vx = cos(p.a) * p.sp * (1 - hage * 1.2); p.vy = sin(p.a) * p.sp * (1 - hage * 1.2); }
-      else {
-        var hx = P.x - p.x, hy = P.y - p.y, hd = sqrt(hx * hx + hy * hy) || 1;
-        p.vx += hx / hd * 1500 * dt; p.vy += hy / hd * 1500 * dt;
-        var hv = sqrt(p.vx * p.vx + p.vy * p.vy), hm2 = p.sp * 1.5; if (hv > hm2) { p.vx *= hm2 / hv; p.vy *= hm2 / hv; }
-        if (hd < 10) kill = true;
-      }
-      p.x += p.vx * dt; p.y += p.vy * dt; p.l -= dt; p.spin = (p.spin || 0) + dt * 26;
-      SRC = 'hass';
-      query(p.x, p.y, p.r, function (e) { if ((p.hit[e.id] || 0) > G.t) return; p.hit[e.id] = G.t + .22; roll(p.dmg, p.cb, p.cmb); hitEnemy(e, rD, rC, atan2(p.vy, p.vx), p.kb, true); });
-      if (rnd() < .5) part(p.x, p.y, 0, 0, .18, 'hr', 1, 0);
-      if (p.l <= 0) kill = true;
     } else { // dag / arrow / stone / knife
       if (p.k === 'arrow' && p.tg && !p.tg.dead) {
         var da = wrapA(atan2(p.tg.y - p.y, p.tg.x - p.x) - p.a); p.a += clamp(da, -7 * dt, 7 * dt);
@@ -4971,7 +5023,6 @@ function drawWorld(cx, cy) {
   // Projektile (Basis)
   for (i = 0; i < proj.length; i++) {
     var p = proj[i]; if (R3 && proj3Dark(p)) continue;
-    if (p.k === 'hthrow') { blit(sget('hdag', 0, false, false), p.x, p.y, p.spin || 0, false, hdInfo()); continue; }
     if (p.k === 'nade') {
       ctx.drawImage(shadowSpr, round(p.x - 4), round(p.y - 1), 8, 3);
       ctx.fillStyle = '#301606'; ctx.fillRect(round(p.x - 2), round(p.y - p.h - 2), 5, 5);
@@ -5028,7 +5079,6 @@ function drawWorld(cx, cy) {
     if (p.k === 'nade') glowAt('or', p.x, p.y - p.h, 9, .8);
     else if (R3 && p.k === 'orb') { r3Dir(txFire('gr', 0), p.x, p.y, realT * 9 + p.x, -11, -11, 22, 22, 1); r3Dir(txVortex('tg'), p.x, p.y, -realT * 12, -9, -9, 18, 18, 1); glowW('rd', p.x, p.y, 7, .8); glowW('wh', p.x, p.y, 4, 1); if (rnd() < .4) fx3('fire', p.x, p.y, rnd() * TAU, 5, 11, .28, 'gr', .8, { v: 1 }); }
     else if (p.k === 'orb') { glowW('tg', p.x, p.y, 11, .85); glowW('rd', p.x, p.y, 5, .7); ctx.globalAlpha = 1; ctx.fillStyle = '#eaffd0'; ctx.fillRect(round(p.x) - 1, round(p.y) - 1, 2, 2); }
-    else if (p.k === 'hthrow') { glowW('hr', p.x, p.y, 12, .6); }
     else if (p.k === 'wave') { if (p.fe) drawFeatherDart(p); else drawWave(p); }
     else drawShot(p);
   }
@@ -5310,13 +5360,10 @@ function drawBookFx() { if (R3) { book3(); return; } // Lichtpass: Buch-Glühen,
 /* ---- Zwillingsdolche ---- */
 function hdInfo() { var b = W.SPR && W.SPR.hdag; return b && b.px != null ? b : { px: 2, py: 2, len: 13 }; }
 function drawTwinDaggers() {
-  var S2 = G.storm, F = G.hd, t = realT, img = sget('hdag', 0, false, false), B = hdInfo(), ly = apuDrawY(), i;
-  if (S2 && !S2.slam) { // wachsender Ring aus roten Klingen
-    var n = 12, R = S2.R;
-    for (i = 0; i < n; i++) { var a = t * 10 + i / n * TAU; ctx.save(); ctx.translate(P.x + cos(a) * R, ly + 2 + sin(a) * R * .6); ctx.scale(1.6, 1.6); blit(img, 0, 0, a + PI / 2, false, B); ctx.restore(); }
-    return;
-  }
-  if (S2 && S2.slam && S2.t - S2.ts < .35) return; // Dolche sind gerade im Wut-Ausbruch unterwegs
+  var F = G.hd, t = realT, img = sget('hdag', 0, false, false), B = hdInfo(), ly = apuDrawY(), i, q;
+  if (!ult && G.shades) for (i = 0; i < G.shades.length; i++) { q = G.shades[i]; if (q.k < 0) continue; var im = apuTint('hr', cos(q.a) < 0); ctx.globalAlpha = q.ph === 3 ? .85 * (1 - min(1, q.k)) : .85; ctx.drawImage(im, round(q.x - im.width / 2), round(q.y - q.z - im.height / 2)); blit(img, q.x + cos(q.a) * 8, q.y - q.z, q.a, cos(q.a) < 0, B); }
+  ctx.globalAlpha = 1;
+  if (G.blades) for (i = 0; i < G.blades.length; i++) { q = G.blades[i]; if (q.t < 0) continue; ctx.save(); ctx.globalAlpha = min(1, (q.d - q.t) / .2); ctx.translate(q.x, q.y); ctx.scale(q.sc, q.sc); blit(img, 0, 0, -PI / 2 + q.ln, false, B); ctx.restore(); }
   for (var k = 0; k < 2; k++) {
     var s = k ? 1 : -1, an, ox, oy;
     if (F && realT - F.st < .09) { // Schnitt: Dolch fegt durch den Bogen
@@ -5332,32 +5379,12 @@ function apuTint(ck, fl) {
   x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = cstr(ck, 1); x.fillRect(0, 0, c.width, c.height);
   return (APUT[key] = c);
 }
-function drawDaggerFx() { if (R3) { dagger3(); return; } // Lichtpass: Nachbilder, Dolch-Glühen, Sturm-Ring, Wut-Ausbruch
-  var t = realT, S2 = G.storm, i, ly = apuDrawY();
-  for (i = 0; i < ghosts.length; i++) { var gh = ghosts[i]; ctx.globalAlpha = .75 * (1 - gh.t / .25); var im = apuTint('hr', gh.fl); ctx.drawImage(im, round(gh.x - im.width / 2), round(gh.y - im.height / 2)); }
-  if (!S2) { glowAt('hr', P.x - 8, ly + 1, 7, .5); glowAt('hr', P.x + 8, ly + 1, 7, .5); }
-  if (S2) {
-    if (!S2.slam) {
-      var k = min(1, S2.t / STORM_UP), R = S2.R;
-      ctx.save(); ctx.translate(P.x, ly + 2); ctx.scale(1, .6);
-      ctx.globalAlpha = .35 + .3 * k; ctx.strokeStyle = cstr('hr', 1); ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, R, t * 10, t * 10 + TAU * .8); ctx.stroke();
-      ctx.globalAlpha = .8; ctx.strokeStyle = '#ffe0e6'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, R, t * 10 + TAU * .3, t * 10 + TAU * .8); ctx.stroke();
-      ctx.restore();
-      glowAt('hr', P.x, ly, 30 + 30 * k, .6 * k);
-    } else {
-      var p = (S2.t - S2.ts) / .55;
-      if (p < 1) {
-        var r = S2.BR * easeOut(p), th = 22 * (1 - p) + 2;
-        ctx.globalAlpha = .55 * (1 - p); ctx.strokeStyle = cstr('hr', 1); ctx.lineWidth = th; ctx.beginPath(); ctx.arc(S2.x, S2.y, r, 0, TAU); ctx.stroke();
-        ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(S2.x, S2.y, r, 0, TAU); ctx.stroke();
-        for (i = 0; i < 16; i++) { // Klingensplitter fliegen hinaus
-          var ba = i / 16 * TAU + .1, br = r * (.82 + .1 * ((i * 7) % 3));
-          ctx.globalAlpha = .9 * (1 - p); ctx.strokeStyle = i & 1 ? '#ffffff' : cstr('hr', 1); ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.moveTo(S2.x + cos(ba) * (br - 10), S2.y + sin(ba) * (br - 10)); ctx.lineTo(S2.x + cos(ba) * br, S2.y + sin(ba) * br); ctx.stroke();
-        }
-      }
-    }
-  }
+function drawDaggerFx() { if (R3) { dagger3(); return; } // Lichtpass (alte Grafik): Dolch-Glühen, Male, Hass-Anzeige
+  var ly = apuDrawY(), i, e, r, h = G.rage > 0 ? min(1, G.rage / RAGE_T) : G.hate || 0;
+  glowAt('hr', P.x - 8, ly + 1, 7, .5); glowAt('hr', P.x + 8, ly + 1, 7, .5); if (G.rage > 0) glowAt('hr', P.x, ly, 32, .6);
+  ctx.strokeStyle = cstr('hr', 1); ctx.lineWidth = 1.5;
+  for (i = 0; i < en.length; i++) { e = en[i]; if (e.dead || !(e.hmT > G.t) || !e.hm) continue; r = 2 + e.hm; ctx.globalAlpha = .9; ctx.beginPath(); ctx.moveTo(e.x - r, e.y - r); ctx.lineTo(e.x + r, e.y + r); ctx.moveTo(e.x + r, e.y - r); ctx.lineTo(e.x - r, e.y + r); ctx.stroke(); }
+  if (h > .01) { ctx.globalAlpha = .8; ctx.beginPath(); ctx.ellipse(P.x, P.y + 9, 13, 6, 0, -PI / 2, -PI / 2 + TAU * h); ctx.stroke(); }
   ctx.globalAlpha = 1;
 }
 /* ---- Katana + Saya zeichnen (normaler Pass) ---- */
@@ -10115,7 +10142,9 @@ W.__dbg = {
   autoFb: function (id) { if (!G) return null; if (id !== undefined) setAutoFb(id); return G.autoFb; },
   xpTable: function () { var o = {}; for (var l = 1; l <= 70; l += 5) o[l] = xpNeed(l); return o; },
   nova: function () { if (!G || !G.wep.darm) return false; G.nova = null; G.novaT = 0; return true; },
-  storm: function () { if (!G || !G.wep.hass) return false; G.storm = null; G.hd = null; G.stormT = 0; return true; },
+  storm: function (end) { if (!G || !G.wep.hass) return false; if (!G.shades) hassReset(); G.storm = null; G.hate = 1; if (end) { G.rage = .001; } return true; }, // Hass-Rausch starten, end: direkt der Dolchwald
+  shadow: function () { if (!G || !G.wep.hass) return false; if (!G.shades) hassReset(); G.shT = 0; return true; },
+  hass: function () { return G && G.shades ? { hate: +G.hate.toFixed(2), rage: +G.rage.toFixed(2), shades: G.shades.length, blades: G.blades.length } : null; },
   redInfo: function () { return G ? { aura: G.aura ? +G.aura.t.toFixed(2) : null, nova: G.nova ? +G.nova.t.toFixed(2) : null, storm: G.storm ? +G.storm.t.toFixed(2) : null, lift: +pLift().toFixed(2), tier: ultTier() } : null; },
   chestAt: function (dx, dy) { if (!G) return false; items.push({ k: 'chest', x: P.x + (dx || 0), y: P.y + (dy || 0), ph: 0 }); return items.length; },
   hits: function () { return { frameHits: frameHits, hitCd: +hitCd.toFixed(3) }; },
@@ -10415,13 +10444,14 @@ function r3Actors(cx, cy, t) {
   drawList.push(P);
   // Live-Figuren in einem Durchgang rendern (Held + Bosse)
   r3L.length = 0; r3H = null;
-  if (!G.dead) r3HeroPrep(t);
+  if (!G.dead) r3HeroPrep(t); var hsOn = G.wep.hass && !G.dead && !ult; if (hsOn) shades3Prep(t);
   for (i = 0; i < drawList.length; i++) if (drawList[i].boss) r3BossPrep(drawList[i], t);
   if (fin && fin.prime && !fin.prime.dead && drawList.indexOf(fin.prime) < 0) r3BossPrep(fin.prime, t);
   L.live(r3L);
   r3Q.length = 0;
   for (i = 0; i < r3Props.length; i++) r3Q.push(r3Props[i]);
   for (i = 0; i < drawList.length; i++) r3Q.push(drawList[i]);
+  if (hsOn && G.shades) { for (i = 0; i < G.shades.length; i++) r3Q.push(G.shades[i]); for (i = 0; i < G.blades.length; i++) r3Q.push(G.blades[i]); }
   ice3Step();
   r3Q.sort(r3YSort);
   corpses3Draw(true);
@@ -10429,6 +10459,7 @@ function r3Actors(cx, cy, t) {
     e = r3Q[i];
     if (e === P) { after3Draw(); drawPlayer(); ctx.imageSmoothingEnabled = true; continue; }
     if (e.prop) { r3Prop(e); continue; }
+    if (e.hs3) { shade3(e); continue; } if (e.hb) { blade3(e); continue; }
     if (e.fl && e.v != null && e.l != null && e.h) { ice3One(e); ctx.imageSmoothingEnabled = true; continue; }
     if (e.boss) { r3Boss(e, t); continue; }
     r3Enemy(e, t);
@@ -10541,7 +10572,7 @@ function r3HeroPrep(t) { if (G.char !== 'apu') { r3PrepX(t); return; }
     if (G.gs && G.gs.spin && o.ph && o.ph < 5) { want = G.gs.a; s.ba = 0; s.e = o.ph === 4 ? 1 - o.f : 1; s.up = o.ph === 1 ? 1.15 * o.f : o.ph === 2 ? lerp(1.15, -.62, min(1, o.f * 2)) : o.ph === 3 ? -.62 : -.62 * (1 - o.f); s.slam = 1; }
   } else if (dag) {
     kind = 'dag'; s.dual = true; s.bare = true; var F = G.hd, fq = F && realT - F.st < .12 ? (realT - F.st) / .12 : 1; s.e = 1; want = P.aim;
-    if (G.storm && !G.storm.slam) { want = t * 22; s.ba = 0; } else s.ba = F && fq < 1 ? F.dir * (1.5 - 3 * easeOut(fq)) : .55 + .1 * sin(t * 3);
+    s.ba = F && fq < 1 ? F.dir * (1.5 - 3 * easeOut(fq)) : .55 + .1 * sin(t * 3); if (F && F.k === 2) want = F.a + min(1, F.t / .17) * TAU; if (G.storm && !G.storm.slam) s.up = min(1, G.storm.t / .15);
     fastY = 26;
   } else if (!bare) {
     kind = isKuro() ? 'kuro' : katTier() === 2 ? 'mond' : 'kat';
@@ -11231,9 +11262,9 @@ function orb3Draw(D, light) {
 }
 function proj3Dark(p) { // → true, wenn gezeichnet
   if (p.k === 'nade') { ctx.imageSmoothingEnabled = true; ctx.globalAlpha = .45; ctx.fillStyle = '#03020a'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 4.5, 2.2, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; if (!W.L3.draw(ctx, 'w_nade', p.x, p.y - p.h, 0, realT * 2.4 + p.x * .01, 0, 1)) W.L3.want('w_nade'); ctx.imageSmoothingEnabled = false; return true; }
-  if (p.k === 'hthrow') { dag3(p.x, p.y, p.spin || 0, 1.15, 1); return true; } return false;
+  return false;
 }
-function dag3(x, y, a, sc, al) { var im = r3Still('dag', 'blade_dag', 200, 200, { bw: 40, bh: 40, fy: .5, el: 1.5, noShadow: true, out: .3 }); if (!im) return; ctx.save(); ctx.imageSmoothingEnabled = true; ctx.translate(x, y); ctx.rotate(a); ctx.globalAlpha = al; ctx.drawImage(im, -26 * sc, -20 * sc, 40 * sc, 40 * sc); ctx.restore(); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false; }
+function dag3(x, y, a, sc, al) { var im = r3Still('dag', 'blade_dag', 200, 200, { bw: 40, bh: 40, fy: .5, el: .08, noShadow: true, out: .3 }); if (!im) return; ctx.save(); ctx.imageSmoothingEnabled = true; ctx.translate(x, y); ctx.rotate(a); ctx.globalAlpha = al; ctx.drawImage(im, -26 * sc, -20 * sc, 40 * sc, 40 * sc); ctx.restore(); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false; }
 var B3SH = { card: 'b_card', coin: 'b_coin', note: 'b_note', bottle: 'b_bottle' };
 function bul3(b) { var n = B3SH[b.sh]; if (!n) { r3Bul(b); return; } ctx.imageSmoothingEnabled = true; if (!W.L3.draw(ctx, n, b.x, b.y, 0, realT * 1.6 + b.x * .004, 0, 1)) { W.L3.want(n); r3Bul(b); } ctx.imageSmoothingEnabled = false; }
 function emp3(x, y, r, et) { // Energiefeld: Bannkreis am Boden, wandernde Entladungen, Kuppelrand
@@ -11273,13 +11304,54 @@ function book3() { // Dean's Darmbakterien: Seuchen-Magie
   if (!N.f4) { N.f4 = 1; r3Shock(N.x, N.y, N.R * 1.1, 'tg', .55); r3Shock(N.x, N.y, N.R * .8, 'rd', .65, .07); r3Shock(N.x, N.y, N.R * .5, 'wh', .3); fx3('ringfire', N.x, N.y, 0, N.R * .2, N.R * 1.05, .6, 'gr', 1, { must: 1, vr: 5 }); fx3('spike', N.x, N.y - 6, .3, 40, N.R * .7, .24, 'wh', .5, { must: 1 }); for (i = 0; i < 9; i++) { ra = i / 9 * TAU; fx3('fire', N.x + cos(ra) * N.R * .4, N.y + sin(ra) * N.R * .36, ra, 18, 52, .6, i % 3 ? 'gr' : 'rd', .9, { dl: .03 + i * .012, v: i % 3, vy: -22, must: 1 }); fx3('spray', N.x + cos(ra) * 30, N.y + sin(ra) * 24, ra, 30, N.R * .55, .36, i % 2 ? 'tg' : 'wh', .85, { must: 1 }); } fx3('scorch', N.x, N.y, 0, N.R * .6, N.R * .64, 4, 'wh', .9, { g: 1, n: 1, flat: .75, must: 1 }); debris3Add(N.x, N.y, 34, 300, '#7dff3a'); r3Shake(2.2, .3); r3Pillar(N.x, N.y, 60, 'tg', .5); }
   ctx.globalAlpha = 1;
 }
-function dagger3() { // Henk's Hass: Klingensturm und Wut-Ausbruch
-  var t = realT, S2 = G.storm, i, ly = apuDrawY(); for (i = 0; i < ghosts.length; i++) { var gh = ghosts[i]; if (!gh.f3) { gh.f3 = 1; r3After(gh.x, gh.y, .28, .8, 'hr'); } }
-  if (!S2) return;
-  if (!S2.slam) { var k = min(1, S2.t / STORM_UP), R = S2.R; if (!S2.f3) { S2.f3 = 1; r3Focus(.5, 1.3); } r3Flat(txVortex('hr'), P.x, ly + 4, R * 1.15, t * 12, .5 + .4 * k, .6); r3Flat(txSlash('hr', 3), P.x, ly + 2, R * 1.12, t * 11, .9, .6); r3Flat(txSlash('wh', 2), P.x, ly + 2, R * 1.02, t * 14 + 2, .6, .6); glowW('hr', P.x, ly, 34 + 34 * k, .5 * k); ctx.globalCompositeOperation = 'source-over'; for (i = 0; i < 10; i++) { var a = t * 10 + i / 10 * TAU; dag3(P.x + cos(a) * R, ly + 2 + sin(a) * R * .6, a + PI / 2, .85, 1); } ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; }
-  else if (!S2.f4) { S2.f4 = 1; r3Shock(S2.x, S2.y, S2.BR * 1.1, 'hr', .5); r3Shock(S2.x, S2.y, S2.BR * .75, 'wh', .34); fx3('ringfire', S2.x, S2.y, 0, S2.BR * .25, S2.BR * 1.1, .5, 'hr', 1, { must: 1, vr: 9 }); fx3('spike', S2.x, S2.y - 6, .2, 30, S2.BR * .75, .22, 'wh', .5, { must: 1 }); for (i = 0; i < 14; i++) { a = i / 14 * TAU + .1; fx3('cut', S2.x + cos(a) * 26, S2.y + sin(a) * 22, a, 22, 40, .42, i % 2 ? 'hr' : 'wh', 1, { must: 1, vx: cos(a) * S2.BR * 2, vy: sin(a) * S2.BR * 1.7 }); r3CrackLine(S2.x + cos(a) * 14, S2.y + sin(a) * 10, S2.x + cos(a) * S2.BR * .7, S2.y + sin(a) * S2.BR * .6, 2.4, '#ff3050', 2); } debris3Add(S2.x, S2.y, 30, 300, '#ff3050'); r3Shake(2.2, .3); }
+/* Henk's Hass: Schatten als eigene 3D-Figuren (gleiche Haltung wie der Held, blutrot), Riesendolche aus dem Boden */
+var SHE3 = [];
+function shades3Prep(t) {
+  var L = W.L3, A = G.shades, i, H = r3P, max3 = MOB || QG < .6 ? 2 : 4; if (!A || !r3H) return;
+  for (i = 0; i < A.length; i++) {
+    var s = A[i]; s.hs3 = 1; s.E = null; if (s.k < 0) continue; if (i >= max3) { s.E = SHE3[i % max3]; continue; }
+    var m = r3H.m, cut = s.ph === 2 ? easeOut(min(1, s.k * 1.6)) : 0, p = { q: .2, t: t + s.i, run: s.ph === 1 ? 1 : .3, vx: 1, vz: 0, dash: s.ph === 1 ? 1 : 0, sw: 0, dir: s.sd, act: 1 }, E = SHE3[i] || (SHE3[i] = {}), b;
+    if (G.char === 'apu') { p.dual = p.bare = true; p.e = 1; p.ba = s.sd * (s.ph === 2 ? lerp(1.5, -1.5, cut) : 1.5); b = L.apuBones(m, p); }
+    else if (G.char === 'kyra') { p.away = true; b = L.kyraBones(m, p); } else { p.pn = s.ph === 2 ? 1 : 0; p.side = s.sd; b = L.urekBones(m, p); }
+    var sc = pScale() * 1.16; E.m = m; E.b = b; E.yaw = s.a; E.px = S * min(1.3, sc); E.sc3 = sc; E.lift = 0; E.fc = [.35, 0, .04]; E.flash = .16; E.tint = [.5, .06, .12]; E.ra = [1.6, .1, .24]; E.rb = [1.6, .04, .16]; E.rect = null;
+    var ms = (m.sc || 1) * sc; E.hR = r3Pt(b.blade || b.haR, [1, 0, 0], s.a, ms); E.hL = r3Pt(b.blade2 || b.haL, [1, 0, 0], s.a, ms); E.sw = s.ph === 2 ? s.sd * lerp(1.5, -1.5, cut) : 0;
+    r3L.push(E); s.E = E;
+  }
+}
+function shade3(s) {
+  var E = s.E, al = s.ph === 3 ? 1 - min(1, s.k) : s.ph === 0 ? min(1, s.k * 2) : 1, y = s.y + 7 - s.z; if (!E || !E.rect) return;
+  ctx.globalAlpha = .4 * al; ctx.fillStyle = '#14000a'; ctx.beginPath(); ctx.ellipse(s.x, s.y + 6, 10, 4.4, 0, 0, TAU); ctx.fill();
+  ctx.globalCompositeOperation = 'lighter'; glowW('hr', s.x, y - 13, 32, .85 * al); ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = .95 * al; W.L3.put(ctx, E, s.x, y - (s.ph === 3 ? 10 * s.k : 0), E.sc3);
+  if (E.hR && s.ph < 3) { dag3(s.x + E.hR[0], y + E.hR[1], s.a + .35 + E.sw, 1.6, al); dag3(s.x + E.hL[0], y + E.hL[1], s.a - .35 + E.sw, 1.6, al); ctx.imageSmoothingEnabled = true; }
   ctx.globalAlpha = 1;
 }
+function blade3(q) { // Riesendolch: schießt hoch, steht, versinkt
+  if (q.t < 0) return; var im = r3Still('dagB', 'blade_dag', 420, 420, { bw: 40, bh: 40, fy: .5, el: .08, noShadow: true, out: .22 }); if (!im) return;
+  var u = q.t < .07 ? q.t / .07 : q.t > q.d - .2 ? max(0, (q.d - q.t) / .2) : 1, h = 14 * q.sc; u = u * u * (3 - 2 * u);
+  if (!q.f3) { q.f3 = 1; fx3('scorch', q.x, q.y + 1, 0, 12, 14, 1.2, 'wh', .8, { g: 1, n: 1, flat: .6 }); }
+  ctx.save(); ctx.beginPath(); ctx.rect(q.x - 90, q.y - 170, 180, 171); ctx.clip(); ctx.translate(q.x, q.y + 2 + h * (1 - u)); ctx.rotate(-PI / 2 + q.ln); ctx.globalAlpha = 1; ctx.drawImage(im, -20 * q.sc - 1.5 * q.sc, -20 * q.sc, 40 * q.sc, 40 * q.sc); ctx.restore();
+}
+function txMark() { // Blutmal: gekreuzte Schnitte
+  return tx3('hmk', 64, 64, function (g) { g.translate(32, 32); for (var i = 0; i < 2; i++) { g.save(); g.rotate(i ? -.8 : .8); [[7.5, '#1a0008', 1], [5, '#ff1e3c', 1], [1.8, '#ffd8dc', .95]].forEach(function (w) { g.globalAlpha = w[2]; g.fillStyle = w[1]; g.beginPath(); g.moveTo(-28, 0); g.quadraticCurveTo(0, -w[0], 28, 0); g.quadraticCurveTo(0, w[0], -28, 0); g.fill(); }); g.restore(); } });
+}
+function dagger3() { // Lichtpass: Klingen auf den Sicheln, Sprungspuren, Male, Hass-Ring, Dolchwald-Glut
+  var t = realT, i, s, S2 = G.storm, k, A = G.shades || [], n = 0, cap = round(36 * QG), ly = apuDrawY();
+  for (i = 0; i < slashes.length; i++) { s = slashes[i]; if (!s.hs || s.t < 0 || s.t > s.d + .04) continue; k = min(1, s.t / s.d); var e0 = 1 - (1 - k) * (1 - k) * (1 - k), ld = s.a - s.dir * s.arc / 2 + s.dir * s.arc * e0; dag3(P.x + cos(ld) * s.r * .72, P.y + 1 + sin(ld) * s.r * .72, ld + s.dir * .5, 1.9, .95); ctx.globalCompositeOperation = 'lighter'; }
+  ctx.imageSmoothingEnabled = true;
+  if (!ult) for (i = 0; i < A.length; i++) { s = A[i]; if (s.k < 0) continue; if (s.ph === 1) r3Line(s.x0, s.y0 - 5, s.x, s.y - 5 - s.z, 7, 'hr', .95); else if (s.ph === 2) r3Line(s.x0, s.y0 - 5, s.x1, s.y1 - 5, 4 * (1 - s.k), 'rd', 1 - s.k); }
+  ctx.globalCompositeOperation = 'source-over';
+  for (i = 0; i < en.length && n < cap; i++) { var e = en[i]; if (e.dead || !(e.hmT > G.t) || !e.hm || e.x < camX || e.x > camX + VW || e.y < camY || e.y > camY + VH) continue; n++; k = (3.2 + 1.5 * e.hm) * (e.boss ? 2 : e.big ? 1.4 : 1) * (1 + .1 * sin(t * 9 + e.id)); ctx.globalAlpha = min(1, (e.hmT - G.t) * 2) * (.5 + .16 * e.hm); ctx.drawImage(txMark(), e.x - k, e.y - 5 - (e.boss ? 14 : 0) - k, k * 2, k * 2); }
+  ctx.globalCompositeOperation = 'lighter';
+  var rg = G.rage > 0, h = rg ? min(1, G.rage / RAGE_T) : G.hate || 0, gy = P.y + 5, r0 = 14 * r3H_sc(); // Hass-Anzeige: Bogen um die Füße, füllt sich mit Kills
+  ctx.lineCap = 'round'; ctx.strokeStyle = cstr('hr', 1); ctx.globalAlpha = .22; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.ellipse(P.x, gy, r0, r0 * .64, 0, 0, TAU); ctx.stroke();
+  if (h > .01) { ctx.globalAlpha = rg ? .8 + .2 * sin(t * 18) : .85; ctx.lineWidth = rg ? 3.4 : 2.6; ctx.beginPath(); ctx.ellipse(P.x, gy, r0, r0 * .64, 0, -PI / 2, -PI / 2 + TAU * h); ctx.stroke(); ctx.globalAlpha = .8; ctx.strokeStyle = '#ffc8d0'; ctx.lineWidth = .8; ctx.stroke(); } ctx.lineCap = 'butt';
+  if (rg) { glowW('hr', P.x, ly - 6, 34 + 4 * sin(t * 14), .55); r3Flat(txVortex('hr'), P.x, gy, 30, t * 7, .5); }
+  if (S2 && !S2.slam) { k = min(1, S2.t / WALD_UP); r3Flat(txVortex('hr'), P.x, gy, 90 - 50 * k, -t * 12, .8 * k); glowW('hr', P.x, ly - 8, 20 + 34 * k, .8 * k); }
+  if (G.blades) for (i = 0; i < G.blades.length; i++) { s = G.blades[i]; if (s.t < 0) continue; k = min(1, (s.d - s.t) / .25); glowW('hr', s.x, s.y - 2, 9 * s.sc, .7 * k); }
+  ctx.globalAlpha = 1;
+}
+function r3H_sc() { return r3H ? r3H.sc3 : 1; }
 
 /* ---- Urek ---- */
 function r3Hands() { return r3P.hR && r3P.hL ? [r3P.hR, r3P.hL] : null; }
@@ -11476,7 +11548,7 @@ function r3PrepX(t) {
     if (fin && !fin.killed) s.up = clamp(fin.t * 1.4, 0, 1);
     var hk = 'blade_' + hamKind(); if (H.bm !== m || H.k !== hk) { H.bm = m; H.k = hk; m.hs = 1; m.geo.ham = L.model(hk).geo.ham; m.buf = null; }
   }
-  if (G.storm && !G.storm.slam) snap = t * 22;
+  if (G.hd && G.hd.k === 2 && G.hd.t < .17) snap = G.hd.a + G.hd.t / .17 * TAU;
   if (snap != null) H.yaw = snap; else H.yaw += wrapA(want - H.yaw) * min(1, dt * fy);
   if (!ky && s.pn) s.pa = wrapA(want - H.yaw);
   // Beine laufen immer in Bewegungsrichtung, der Oberkörper bleibt beim Ziel; über 105° laufen sie rückwärts
