@@ -920,7 +920,7 @@ function lateDmgK() {
   return (1 + (G.char === 'apu' ? .018 : .013) * clamp((G.level | 0) - 10, 0, 60)) * (1 + .1 * min(n, 5) + .2 * r);
 }
 function recalc() {
-  var oldMax = ST.maxHp || 0, C = charDef(), ov = (G && (G.cl ? min(G.ovN, CLK.ov) : G.ovN)) | 0;
+  var oldMax = ST.maxHp || 0, C = charDef(), ov = (G && (G.cl || G.nm ? min(G.ovN, CLK.ov) : G.ovN)) | 0;
   ST.dmg = (1 + .15 * pl('kraft')) * (1 + .05 * shopLv('str')) * DMG_OUT * C.dmg * (1 + .08 * ov) * (1 + .05 * pl('leucht') + .05 * pl('kampf')) * lateDmgK(); // Runde 8: Überlauf-Bonus nach „alles ausgebaut" · Runde 13: Perks
   ST.crit = C.crit + .04 * pl('ziel') + .02 * shopLv('pre') + .03 * pl('rabe');
   ST.critMul = 2 + .25 * pl('ueber') + .15 * ov + .1 * pl('rabe');
@@ -1088,7 +1088,7 @@ function doHitstop(d, cdv) { if (hitstopCd > 0) return; hitstop = max(hitstop, d
 var ECAP = 850; // Runde 8: +20 %
 var ECAP_OLD = 1104; // Playtest 2: +20% Gegner · Playtest 3: +15% · Playtest 4: +50 % (Ziel max. 828 + Schwärme)
 function spawnEnemy(type, x, y, hm) {
-  if (en.length >= (G.cl ? CLK.cap : ECAP)) return null;
+  if (en.length >= (G.cl || G.nm ? CLK.cap : ECAP)) return null;
   var T = ETYPES[type], hp = T.hp * (hm || hpMul(G.t)) * DIFF_HP * (G.rouMod === 'hp' ? 1.5 : 1) * endK(G.t) * arcK('ehp'); // Runde 15: Arcana-Fluch Gegner-HP
   var e = { id: eid++, type: type, x: x, y: y, hp: hp, mhp: hp, spd: T.spd * ESPD * spdCls(type) * rr(.9, 1.1), dmg: T.dmg * dmgMul(G.t) * arcK('edmg'), r: T.r, xp: T.xp, kbr: T.kb, big: !!T.big,
     col: T.col, kx: 0, ky: 0, fl: 0, slow: 0, cdD: 0, ph: rnd() * 10, q: 0, dead: false, boss: false, fire: rr(1.5, 3), mx: 0, my: 0, mt: 0 };
@@ -1114,7 +1114,7 @@ function updateSpawns(dt) {
   var t = G.t;
   wvUpdate(dt); evUpdate(dt); // Runde 11
   var bossK = 1; for (var i = 0; i < en.length; i++) if (en[i].boss && !en[i].dead) bossK = min(bossK, en[i].rb != null ? .7 : BOSS_MOB_K);
-  var tc = tS(t), target = (G.cl ? CLK.n : 1) * min(994 * MOB_K, (18 + tc * .7 * (G.map !== 'airport' ? .8 : 1)) * DIFF_N) * bossK * (bufOn('boo') ? 1.35 : 1) * (dyOn('voll') ? 1.35 : 1) * min(1.6, arcK('cnt')); // Runde 15: Arcana-Fluch +Gegner (gedeckelt, ECAP bleibt)
+  var tc = tS(t), target = (G.cl || G.nm ? CLK.n : 1) * min(994 * MOB_K, (18 + tc * .7 * (G.map !== 'airport' ? .8 : 1)) * DIFF_N) * bossK * (bufOn('boo') ? 1.35 : 1) * (dyOn('voll') ? 1.35 : 1) * min(1.6, arcK('cnt')); // Runde 15: Arcana-Fluch +Gegner (gedeckelt, ECAP bleibt)
   G.spawnT -= dt;
   if (G.spawnT <= 0) {
     G.spawnT = .1;
@@ -7071,7 +7071,7 @@ function skyBolts(x, y, n, col, small, thin) { // Blitz aus dem Himmel (vom ober
 function overflowLevel() {
   var n = max(1, G.pend); G.pend = 0; G.puK.length = 0; G.ovN += n; G.crBonus += 5 * n;
   recalc();
-  if (G.cl && G.ovN - n >= CLK.ov) floatLabel(TX('ÜBERLAUF MAX · +') + 5 * n + ' CREDITS', '#ffd84a'); // Runde 21: Deckel in Classic erreicht
+  if ((G.cl || G.nm) && G.ovN - n >= CLK.ov) floatLabel(TX('ÜBERLAUF MAX · +') + 5 * n + ' CREDITS', '#ffd84a'); // Runde 21: Deckel in Classic erreicht
   else floatLabel(TX('ÜBERLAUF +') + 8 * n + '% DMG · +' + 15 * n + TX('% KRIT-DMG') + (G.ovN <= 25 ? ' · +' + n + TX('% TEMPO') : ''), '#ffd84a');
   ring(P.x, P.y, 30, 'ye', .4); burst(P.x, P.y, 14, 'ye', 110, .45);
   sfx('upgrade', 1);
@@ -8147,7 +8147,7 @@ function updateKyraUlt(dt) {
     groundCrack(P.x, P.y, R0 * .9, 10 + ult.tier * 2, U.hx);
   }
   if (ult.boom && !ult.landed && t >= ult.tb + KY_HOLD) { // Landung: Bodenstoß
-    ult.landed = true; hamDust(P.x, P.y + 6, 16, 180); ring(P.x, P.y + 4, 26, 'sv', .3); addTrauma(.25); if (hasSfx('hammerHit')) sfx('hammerHit', 4, true);
+    ult.landed = true; hamDust(P.x, P.y + 6, 16, 180); ring(P.x, P.y + 4, 26, 'sv', .3); addTrauma(.25); sfx('ultLand');
   }
   if (ult.boom && t >= ult.tb + .45) { // Hammer kehrt zurück
     if (!ult.retS) { ult.retS = true; if (hasSfx('hammerThrow')) sfx('hammerThrow'); }
@@ -10983,6 +10983,7 @@ W.__dbg = {
   cpHere: function () { if (!G || !G.cp) return false; G.cp.nextT = 0; G.cp.cur = null; updateMapGimmick(0); if (G.cp.cur) { G.cp.cur.x = P.x + 60; G.cp.cur.y = P.y; } return !!G.cp.cur; },
   train: function (y) { if (!G || !G.bahn) return false; if (y != null) P.y = bahnNear(P.y) + y; G.bahn.ph = 0; return bahnCall() && { y: G.bahn.y, dir: G.bahn.dir }; }, // Runde 20: Zug rufen (y = Spieler relativ zum Gleis)
   rabe: function (id) { if (!G || !G.rab) return false; if (id) { rabPick(id); return G.rab.mod; } G.rab.mod = null; rabDeal(); return G.rab.cards.map(function (c) { return c.id; }); },
+  nmk: function (o) { for (var k in o || {}) NMK[k] = o[k]; return NMK; },
   clk: function (o) { for (var k in o || {}) CLK[k] = o[k]; return { on: !!(G && G.cl), hp: G && G.cl ? clHp() : 1, dmg: G ? clDmg() : 1, CLK: CLK }; }, // Runde 21: Classic-Faktoren lesen/setzen
   mahr: function () { if (!G) return false; if (!G.mahr) mahrSpawn(); return true; }, daily: function (d) { return dailyDef(d); },
   roulette: function (id) { if (!G || !G.rou) return false; G.rou.res = id && rouDef(id).id === id ? id : pick(ROU_MODS).id; G.rou.spin = .05; G.rouMod = null; return G.rou.res; },
@@ -11225,9 +11226,9 @@ function dropImg(k) {
 function dropsDraw(t) {
   for (var i = 0; i < items.length; i++) {
     var it = items[i], K = DROPS[it.k]; if (!K || !r3Seen(40, camX, camY, it)) continue;
-    var p = .5 + .5 * sin(t * 5 + it.ph), q = (t * .9 + it.ph) % 1, im = dropImg(it.k), y = it.y - 8 - 3 * p, z = 21;
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .55 + .2 * p; ctx.drawImage(glowSpr(K.c), it.x - 11, it.y - 96, 22, 124); ctx.globalAlpha = .6; ctx.drawImage(glowSpr(K.c), it.x - 34, it.y - 34, 68, 68);
-    ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = K.h; ctx.lineWidth = 2; ctx.globalAlpha = .9; ctx.beginPath(); ctx.ellipse(it.x, it.y + 7, 18, 11, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1 - q; ctx.beginPath(); ctx.ellipse(it.x, it.y + 7, 18 + 16 * q, 11 + 10 * q, 0, 0, TAU); ctx.stroke();
+    var p = .5 + .5 * sin(t * 5 + it.ph), q = (t * .9 + it.ph) % 1, im = dropImg(it.k), y = it.y - 6 - 2.5 * p, z = 15.5; // Runde 23 (Playtest): rund ein Viertel kleiner
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .55 + .2 * p; ctx.drawImage(glowSpr(K.c), it.x - 8, it.y - 72, 16, 94); ctx.globalAlpha = .55; ctx.drawImage(glowSpr(K.c), it.x - 25, it.y - 25, 50, 50);
+    ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = K.h; ctx.lineWidth = 1.6; ctx.globalAlpha = .9; ctx.beginPath(); ctx.ellipse(it.x, it.y + 5, 13.5, 8, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1 - q; ctx.beginPath(); ctx.ellipse(it.x, it.y + 5, 13.5 + 12 * q, 8 + 7 * q, 0, 0, TAU); ctx.stroke();
     ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true;
     if (im) { ctx.save(); ctx.translate(it.x, y); ctx.rotate(sin(t * 2.4 + it.ph) * .14); ctx.drawImage(im, -z, -z, z * 2, z * 2); ctx.restore(); } else dImg(sget(it.k, 0, false, false), it.x, y);
     worldLabel(K.n, it.x, y - z - 1, K.h);
@@ -12946,12 +12947,12 @@ var PROP_X = {
 };
 
 /* ======================= Modi: Nightmare und Tagesflug ======================= */
-var NMK = { hp: 1.55, dmg: 1.15, spd: 1.08, bhp: 1.3, bdmg: 1.15, up: .4, alp: .022 }; // Faktoren Gegner/Bosse, up = Schadens-Zuwachs bis 10:00, Anteil „Alptraum"-Gegner
+var NMK = { hp: 1.55, dmg: 1.15, spd: 1.08, bhp: 1.3, bdmg: 1.15, up: .4, alp: .022, hpR: { airport: [1.05, 1.5], def: [1.1, 1.8] }, dmgR: { airport: [1, 1.6], def: [1.05, 2.1] } }; // Runde 23: hpR/dmgR = zusätzlicher Anstieg über den Lauf [Start, Ende], gilt für jeden erlittenen Schaden · Faktoren Gegner/Bosse, up = Schadens-Zuwachs bis 10:00, Anteil „Alptraum"-Gegner
 /* Runde 21: Classic schwerer – stärkere statt mehr Gegner. Werte je Map: [Start, Ende des Laufs], dazwischen linear; Flughafen als Einstieg milder */
 var CLK = { hp: { airport: [1, 1.6], def: [1.1, 2.6] }, dmg: { airport: [1, 1.55], def: [1.05, 2.4] }, bhp: 1.1, ov: 15, cap: 700, n: .92 }; // ov = Deckel für den Überlauf-Bonus, cap/n = höchstens so viele Gegner bzw. Anteil der Dichte (bleibt flüssig, obwohl sie länger leben)
 function clRamp(o) { var a = o[G.map] || o.def; return lerp(a[0], a[1], min(1, G.t / G.len)); }
 function clHp() { return clRamp(CLK.hp); }
-function clDmg() { return G.cl && hurtSrc !== 'train' ? clRamp(CLK.dmg) : 1; }
+function clDmg() { return hurtSrc === 'train' ? 1 : G.cl ? clRamp(CLK.dmg) : G.nm ? clRamp(NMK.dmgR) : 1; }
 function nmUnlocked(id) { return !!(save.cleared && save.cleared[id]); }
 NEWS_X.push({ key: 'mode:nightmare', kind: 'map', name: function () { return 'Nightmare'; }, on: function () { return MAP_ORDER.some(nmUnlocked); } },
   { key: 'mode:daily', kind: 'map', name: function () { return TX('Tagesflug'); }, on: function () { return save.runs > 0; } });
@@ -12982,7 +12983,7 @@ function modeAlert(M) {
   else showAlert(TX('TAGESFLUG'), DAY_R[G.dy.a].n + ' + ' + DAY_R[G.dy.b].n + ' · ' + M.short, 'cy', 2.8);
 }
 function modeMob(e) { // Haken in spawnEnemy
-  if (G.nm) { e.hp = e.mhp = e.hp * NMK.hp; e.dmg *= NMK.dmg + NMK.up * min(1.5, G.t / 600); e.spd *= NMK.spd;
+  if (G.nm) { e.hp = e.mhp = e.hp * NMK.hp * clRamp(NMK.hpR); e.dmg *= NMK.dmg + NMK.up * min(1.5, G.t / 600); e.spd *= NMK.spd;
     if (!e.big && G.t > 45 && rnd() < NMK.alp) { e.nx = ri(1, 3); e.hp = e.mhp = e.hp * (e.nx === 2 ? 8 : 4); e.kbr = max(e.kbr, .6); e.r += 1; if (e.nx === 1) e.spd *= 1.45; } } // Alptraum: 1 schnell, 2 zäh, 3 explodiert
   if (G.cl) e.hp = e.mhp = e.hp * clHp();
   if (dyOn('fast')) e.spd *= 1.2; if (dyOn('hart')) e.hp = e.mhp = e.hp * 1.4;

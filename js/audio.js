@@ -2076,6 +2076,7 @@
     fireFistCharge: one('ffc', 600, { ch: 'chg', j: 0 }), fireFist: staged([['ff0', 500, null, 0.65, 0.3, 'chg'], ['ff1', 500, null, 0.45, 0.6]]),
     lighthouse: staged([['lh0', 700, { ch: 'chg', j: 0 }, 0.7, 0.8], ['lh1', 700, null, 0.4, 0.8, 'chg']]),
     kyraUlt: staged([['ky0', 600, { j: 0 }], ['ky1', 600, null, 0.6, 0.2], ['ky2', 600, { ch: 'chg', j: 0 }]]),
+    ultLand: one('kyland', 300, { big: 1 }),
     karateKick: function () { if (!thr('kKick', 400)) return; cut('chg'); slam('kick', { j: 0 }, 0.42, 0.5, 0.35); },
     iaido: staged([['iai0', 120], ['iai1', 120], ['iai2', 120, null, 0.58, 0.2]]),
     urekSkill: function (a) { var S = +a | 0; if (S === 0) SMP.uq0(); else if (S === 2) SMP.uq2(); else SMP.uq1(); },
@@ -2123,6 +2124,7 @@
   sfx.perfect = sfx.gem; sfx.coin = sfx.gem; sfx.heal = sfx.pickup;
   sfx.urekE = function (a) { var S = stg(a, 3); if (S === 1) sfx.jab(); else if (S === 3) sfx.urekSkill(0); else if (S === 2) sfx.quake(); else sfx.urekSkill(1); };
   sfx.urekQ2 = function (a) { var S = stg(a, 2); if (S === 0) sfx.eiszeit(2); else if (S === 1) sfx.urekSkill(0); else { sfx.urekSkill(1); sfx.quake(); } };
+  sfx.ultLand = function () { sfx.hammerHit(4, true); };
   sfx.kyraQ2 = function (a) { var S = stg(a, 2); if (S === 0) sfx.kyraSkill(0); else if (S === 1) sfx.eiszeit(0); else { sfx.eiszeit(1); sfx.boom(true); } };
   var AUD = { sfx: {} };
   Object.keys(sfx).forEach(function (k) {

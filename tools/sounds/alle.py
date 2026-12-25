@@ -107,6 +107,7 @@ def _(i):
 @S('hcrit', 2, -12.2)
 def _(i):
     m = Mix(.9); m.add(modes(480 * var(i), .32, 16, .8, .6), .001, .45); return strike(var(i) * .75, 1.1, 2.7, 0, end=.4, tail=.24, tau=.013, second=1, deb=.8, m=m)
+R['kyland'] = (R['hcrit'][0], 1, -12.2); W['kyland'] = W['hcrit']    # Kyras Ulti: Landung behaelt den vollen Bass
 @S('great', 4, -11.8)                        # Rojhat's Rache: Zweihaender schlaegt durch, Stahl + Bodendruck, zweiter Ruck
 def _(i):
     p = var(i); m = Mix(.8); m.add(modes(410 * p, .34, 16, .85, .55), .001, .4).add(grit2(.16, 4200, 180, 11), .004, .7).add(knock(900 * p, 85, .03, .12, 5), .055, .9).add(debris(.26, 12, 250, 2600), .06, .4)
@@ -415,12 +416,15 @@ def _(i):
 
 def to(x, L):
     x = pan(x); x = x * 10 ** ((L - loud(x)) / 20); p = np.abs(x).max(); return x if p < .96 else x * .96 / p
+# Runde 23 (Playtest): etwas weniger Bass bei allen Treffern ausser Q, E und Ulti. Name -> (Faktor auf die Bassstaerke, Pegelausgleich dB, damit die Kante gleich laut bleibt)
+LEICHT = {n: (.6, -1.) for n in 'light light1 great spell scut sbig hcross boom boomB nova holy tstrike forest divine'.split()}
+LEICHT.update({n: (.6, -1.9) for n in 'hit dhit crit dcrit punch pcrit ham hcrit'.split()})
 def render(name):
-    f, n, L = R[name]; out = []
+    f, n, L = R[name]; out = []; wk, dl = LEICHT.get(name, (1, 0)); L += dl
     for i in range(n):
         seed(abs(hash_(name)) % 99991 + 131 * i); x = pan(f(i)); x = hp(x, 32); x = x / np.abs(x).max()
         for t0, v, f0, f1, d, r in W.get(name, ()):         # Bass ausserhalb der Einschlag-Huellkurve (bleibt stehen), 5 ms spaeter (die Kante bleibt scharf)
-            q = int((t0 + .005) * SR); y = pan(wucht(d, f0 * var(i, .03), f1 * var(i, .03), rum=r)) / 1.41 * v * .62; x = np.concatenate([x, np.zeros((max(0, q + len(y) - len(x)), 2))]); x[q:q + len(y)] += y
+            q = int((t0 + .005) * SR); y = pan(wucht(d, f0 * var(i, .03), f1 * var(i, .03), rum=r)) / 1.41 * v * wk * .62; x = np.concatenate([x, np.zeros((max(0, q + len(y) - len(x)), 2))]); x[q:q + len(y)] += y
         if name in W: x = norm(sat(x / np.abs(x).max(), 1.5) + .25 * hp(x / np.abs(x).max(), 1500))   # weich zusammendruecken: dichter, ohne harte Verzerrung
         if L > -20.5 and len(x) > .6 * SR: x = norm(limit(x, 1.5, 1.))
         x = to(x, L); e = np.max(np.abs(x), 1); k = np.nonzero(e > .004 * e.max())[0]; x = x[:k[-1] + 1]; z = min(len(x), int(.02 * SR)); x[-z:] *= np.linspace(1, 0, z)[:, None]; out.append(x)
@@ -445,5 +449,5 @@ if __name__ == '__main__':
     with Pool(3) as p: res = dict(p.map(render, R, chunksize=2))
     print(len(res), 'Namen', sum(map(len, res.values())), 'Clips', round(sprite(res, out), 1), 's', os.path.getsize(out + '/sfx/sounds.mp3') // 1024, 'KB')
     for k, v in res.items():
-        d = loud(v[0]) - R[k][2]
+        d = loud(v[0]) - R[k][2] - LEICHT.get(k, (1, 0))[1]
         if abs(d) > .8: print('Pegel weicht ab', k, round(d, 1))
