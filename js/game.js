@@ -210,6 +210,7 @@ var save = { credits: 0, shop: {}, board: [], name: 'Spieler', vol: [70, 80], ru
         if (o.mode === 'classic' || o.mode === 'endless' || o.mode === 'rush') save.mode = o.mode;
         if (o.rush && typeof o.rush === 'object' && !Array.isArray(o.rush)) save.rush = o.rush; // Boss-Rush: Bestzeit je Map
         if (o.cleared && typeof o.cleared === 'object' && !Array.isArray(o.cleared)) save.cleared = o.cleared;
+        ['story', 'pax'].forEach(function (k) { if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) save[k] = o[k]; }); // Story: gezeigte Kapitel, eingecheckte Passagiere
         if (typeof o.dpsOn === 'boolean') save.dpsOn = o.dpsOn;
         // Mobil: Steuerung (auto | mouse | touch), Auto-Zielen
         if (o.ctrl === 'auto' || o.ctrl === 'mouse' || o.ctrl === 'touch') save.ctrl = o.ctrl;
@@ -955,7 +956,7 @@ function newRun() {
     kan: null, evoQ: [], evoN: 0, banner: null, chestIdx: 0, dmgBy: {}, found: [],
     regenAcc: 0, dead: false, deadT: 0, god: false,
     lsAcc: 0, lsBud: 0, lsShow: 0, lsShowT: 0, rerolls: REROLLS, lvStreak: [], killWin: 0, killStreakCd: 0,
-    eliteT: rr(60, 75), eliteUsed: {}, eliteKills: 0, annT: rr(20, 28), annN: 0, annUsed: {}, apuQ: null,
+    eliteT: rr(60, 75), eliteUsed: {}, eliteKills: 0, annT: rr(20, 28), annN: 0, annUsed: {}, stUsed: {}, apuQ: null,
     gemsN: 0, chests: 0, hurtN: 0, revUsed: false, primeKill: false, primeFin: false, achT: .5, achRun: [],
     hurtBy: {}, gs: null, gsT: .5, gsN: 0, aura: null, auraT: 4, autoFb: null, ultTierSeen: 0, ultBanner: null,
     rbT: rr(60, 75), rbN: 0, rbKills: 0, rbLast: -1
@@ -1004,7 +1005,7 @@ function setupMapTimes(M, endless) {
    damit Zeiten vergleichbar sind; G.t springt je Boss auf seinen Termin im Classic-Lauf, damit Gegnerschaden und Transzendenz passen.
    G.rush = { n: aktueller Boss, ph: 'build' | 'warn' | 'fight' | 'rest', t, time, split: [Kampfzeiten], ask: Karte noch offen } · Bestzeiten: save.rush[map] = { t, char, d } */
 var RUSH_START = 14, RUSH_PER = 5, RUSH_UP = 3, RUSH_HP = [8500, 28000, 80000, 180000, 330000], RUSH_ULT = .03;
-function fmtR(s) { s = max(0, s); var m = floor(s / 60), x = floor((s - m * 60) * 10) / 10; return m + ':' + (x < 10 ? '0' : '') + x.toFixed(1).replace('.', I18.lang() === 'en' ? '.' : ','); }
+function fmtR(s) { var n = floor(max(0, s) * 10 + .01), m = floor(n / 600), x = (n - m * 600) / 10; return m + ':' + (x < 10 ? '0' : '') + x.toFixed(1).replace('.', I18.lang() === 'en' ? '.' : ','); }
 function rushBest(map) { var r = save.rush && save.rush[map]; return r && r.t > 0 ? r : null; }
 function rushLv(n) { G.level += n; G.pend += n; G.xp = 0; G.need = xpNeed(G.level); recalc(); checkUltTier(); checkAuraStage(); }
 function rushInit() {
@@ -1054,7 +1055,7 @@ function rushUpdate(dt) {
 }
 function rushEnd(won) { // Bestzeit speichern
   var R = G.rush, b = rushBest(G.map); if (!won || G.cheat || (b && b.t <= R.time)) return false;
-  save.rush = save.rush || {}; save.rush[G.map] = { t: round(R.time * 10) / 10, char: G.char, d: Date.now() }; return true;
+  save.rush = save.rush || {}; save.rush[G.map] = { t: floor(R.time * 10) / 10, char: G.char, d: Date.now() }; return true;
 }
 function xpBase(lv) { // Playtest 2: ab Lv 18 zunehmend steiler (Ziel ≈ Lv 30 bei 5:00, ≈ Lv 55 bei 10:00)
   var b = 5 + (lv - 1) * 4.3 + Math.pow(lv - 1, 1.82) * .58, a = max(0, lv - 18);
@@ -1175,7 +1176,7 @@ function spawnBoss(n) {
   if (i === 4) { ring(e.x, e.y, 110, 'ye', .7); burst(e.x, e.y, 40, 'ye', 220, .9, 2); flashC = max(flashC, .35); flashCK = air ? 'cy' : e.col; punch(.6, .8, .5, .6); }
   showAlert(i === 4 && air ? 'BjörN PRIME' : e.bname.split(' · ')[0].toUpperCase(), i === 4 ? (air ? TX('Der Tower-Kontrolleur erscheint!') : (nm.split(' · ')[1] || TX('Der Finalboss erscheint!'))) : TX('Boss erscheint!'), 'rd', 2.4);
   addTrauma(.5);
-  e.talkT = rr(9, 13); entTalk(e, lines[0], true);
+  e.talkT = rr(9, 13); entTalk(e, save.cleared && save.cleared.casino && !cyc && !G.rush ? STORY.bjorn[i] : lines[0], true);
   G.apuQ = { k: 'boss', t: 3.1 };
 }
 function bossPattern(e) {
@@ -4487,7 +4488,7 @@ function updateElites(dt) {
 }
 function eliteDown(e) {
   G.eliteKills++;
-  items.push({ k: 'chest', x: e.x, y: e.y, ph: 0, fr: e.elite });
+  items.push({ k: 'chest', x: e.x, y: e.y, ph: 0, fr: e.elite }); paxCheck(e.elite);
   for (var i = 0; i < 4; i++) dropGem(e.x + rr(-10, 10), e.y + rr(-10, 10), 5);
   ring(e.x, e.y, 50, 'ye', .5); burst(e.x, e.y, 30, 'ye', 200, .7, 2);
   showAlert(TX('GAST-ELITE BESIEGT'), e.elite + TX(' lässt eine Diamant-Truhe da!'), 'ye', 2.2); sfx('chest');
@@ -4520,6 +4521,65 @@ function friendBoost(fr) { // Gast-Truhe ohne mögliche Evolution: bringt die Li
   return true;
 }
 
+/* ======================= Story „Boarding verweigert" (25.12.) =======================
+   Ohne Dialoge und Pausen: ein Kapitel im Endscreen beim ersten Classic-Sieg je Map (save.story), Durchsagen je Fortschritt, andere BjörN-Sprüche nach dem
+   Casino und die Passagierliste (Hauptmenü): 17 Freunde checken ein, sobald ihr Gast-Elite besiegt ist (save.pax), dazu Apu, Urek und Kyra.
+   Nächster Schritt später: Rabenstadt (5. Map, der Rabe gibt die Karten). */
+var STORY = {
+  ch: {
+    airport: { t: 'Kapitel 1 · Flug gestrichen', s: 'Zwanzig Tickets nach Rabenstadt, Flug AOD-1024. Dann streicht BjörN den Flug. Am leeren Schalter liegt nur ein Gutschein: „Einmal Karaoke, gültig bis zur letzten Runde“.' },
+    karaoke: { t: 'Kapitel 2 · Kleingedrucktes', s: 'Der Gutschein gilt nur hier und nur für noch mehr Karaoke. Kyra zerlegt die Anlage. Der Wirt sagt, die nächste Maschine geht bei Sonnenaufgang, und zeigt auf die Disco.' },
+    disco: { t: 'Kapitel 3 · Kein Sonnenaufgang', s: 'Die Disco hat keine Fenster, hier wird es nie Morgen. Am Ausgang steht wieder ein BjörN. Es ist nicht derselbe: zwanzig BjörN, jeder eine Schicht. Und jeder schickt euch ins Casino.' },
+    casino: { t: 'Kapitel 4 · All on Diamond', s: 'Du setzt dein Ticket und gewinnst. Der letzte BjörN seufzt: „Ich wollte euch nur aufhalten. In Rabenstadt steht ein Tisch mit zwanzig Stühlen, und der Rabe gibt immer noch eine Runde.“ Gate 10/24 ist jetzt geöffnet.' }
+  },
+  // Durchsagen: ab [so vielen geschafften Maps], nur auf der genannten Map ('' = überall)
+  ann: [
+    [0, 'airport', 'Flug AOD-1024 nach Rabenstadt wurde gestrichen. Grund: BjörN.', 1], [0, 'airport', 'Zwanzig Tickets, null Flugzeuge. Wir arbeiten daran.'],
+    [0, 'airport', 'Gutscheine für gestrichene Flüge gibt es am Schalter. Der Schalter ist gestrichen.'],
+    [1, '', 'Zwanzig Passagiere nach Rabenstadt werden weiterhin vermisst.'], [1, 'karaoke', 'Fluggutscheine gelten nur an der Bar und nur für Karaoke.'],
+    [1, 'karaoke', 'Gerücht an Tisch 10: Der BjörN von eben war gar nicht der BjörN von vorhin.'], [1, 'airport', 'BjörN hat Feierabend. BjörN übernimmt.'],
+    [2, '', 'Schichtwechsel bei BjörN. Bitte zwanzig Mal Hallo sagen.'], [2, 'disco', 'Die nächste Maschine geht bei Sonnenaufgang. Dieser Raum hat keine Fenster.'],
+    [2, 'disco', 'Wer hat dem Raben einen Platz auf der Gästeliste gegeben?'], [2, 'karaoke', 'Am Fenster sitzt ein Rabe. Er mischt Karten.'],
+    [3, '', 'Ein Rabe wurde in der Abflughalle gesehen. Er hatte ein Ass im Flügel.'], [3, 'casino', 'Tickets nach Rabenstadt werden als Einsatz akzeptiert.'],
+    [3, 'casino', 'Der Rabe lässt ausrichten: zwanzig Stühle, ein Tisch, kein Ende.'], [3, 'casino', 'Die 10 auf dem Abzeichen ist Kreuz. Wer hat behauptet, es sei alles Karo?'],
+    [4, '', 'Gate 10/24 ist geöffnet. Bitte noch nicht einsteigen.'], [4, '', 'BjörN bittet ein letztes Mal: Bleibt hier. Bitte.'],
+    [4, 'airport', 'Rabenstadt meldet: Der Tisch ist gedeckt.'], [4, 'casino', 'Die Bank hat verloren. Der Rabe lächelt trotzdem.']
+  ],
+  bjorn: [ // Auftritt je Boss-Nummer nach dem Casino
+    'Schon wieder ihr. Ich meine es doch nur gut.', 'Ihr wisst nicht, was in Rabenstadt wartet.', 'Zwanzig Schichten, und keiner hört auf mich.', 'Bleibt. Hier endet wenigstens irgendwann die Runde.', 'Letzte Schicht. Danach kann euch keiner mehr aufhalten.'
+  ]
+};
+function storyN() { var n = 0; MAP_ORDER.forEach(function (id) { if (STORY.ch[id] && save.cleared && save.cleared[id]) n++; }); return n; }
+function storyAnn() { // passende, in diesem Lauf noch nicht gehörte Story-Durchsage oder ''
+  var n = storyN(), pool = [], i, a;
+  for (i = 0; i < STORY.ann.length; i++) { a = STORY.ann[i]; if (a[0] <= n && (a[1] ? a[1] === G.map : a[0] >= n - 1) && !G.stUsed[i]) { if (a[3] && !n) { pool = [i]; break; } pool.push(i); } }
+  if (!pool.length) return '';
+  i = pick(pool); G.stUsed[i] = 1; return STORY.ann[i][2];
+}
+function paxIn(name) { return name === 'Apu' || (name === 'Urek' ? urekUnlocked() : name === 'Kyra' ? kyraUnlocked() : !!(save.pax && save.pax[name])); }
+function paxList() { return ['Apu', 'Urek', 'Kyra'].concat(FRIEND_NAMES); }
+function paxCount() { return paxList().filter(paxIn).length; }
+function paxCheck(name) { // Gast-Elite besiegt: Passagier eingecheckt
+  if (G.cheat || !FRIENDS[name] || paxIn(name)) return;
+  save.pax = save.pax || {}; save.pax[name] = Date.now(); persist();
+  floatLabel(name + TX(' eingecheckt · ') + paxCount() + '/20', '#7ff6ff');
+}
+function storyHTML(id) { var c = STORY.ch[id]; return '<b>' + esc(c.t) + '</b><p>' + esc(c.s) + '</p>'; }
+function renderPax() {
+  var box = D.getElementById('paxlist'); if (!box) return;
+  var n = paxCount(), h = '<div class="ccount">' + TX('Flug AOD-1024 · Rabenstadt · Eingecheckt: ') + n + ' / 20</div><div class="paxg">';
+  paxList().forEach(function (nm, i) {
+    var on = paxIn(nm);
+    h += '<div class="pax' + (on ? ' on' : '') + '"><i>' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</i><span>' + esc(nm) + '</span><em>' + (on ? TX('EINGECHECKT') : i < 3 ? TX('GESPERRT') : TX('VERMISST')) + '</em></div>';
+  });
+  h += '</div><div class="paxh">' + (n >= 20 ? TX('Alle zwanzig sind da. Der Flug wartet auf Rabenstadt.') : TX('Besiege Gast-Elites, damit deine Freunde einchecken.')) + '</div>';
+  MAP_ORDER.forEach(function (id, i) {
+    if (!STORY.ch[id]) return; var ok = save.cleared && save.cleared[id];
+    h += '<div class="stch' + (ok ? '' : ' off') + '">' + (ok ? storyHTML(id) : '<b>' + TX('Kapitel ') + (i + 1) + '</b><p>' + TX('Schaffe ') + esc(MAPS[id].short) + TX(' im Classic-Modus.') + '</p>') + '</div>';
+  });
+  box.innerHTML = h;
+}
+
 /* ---- Flughafen-Durchsagen (Laufschrift) ---- */
 var ANNOUNCE = [
   'Passagier Heiko, bitte umgehend zu Gate 10/24.',
@@ -4550,6 +4610,7 @@ var ANNOUNCE = [
 var tick = null, hudB = 0, ledPat = null, ledS = 0, hudGy = 60, hudBB = 0;
 function announce(s) {
   if (!G || fin) return null;
+  if (s === undefined && (G.annN === 0 || rnd() < .35)) s = storyAnn() || undefined; // Story: erste Durchsage und danach etwa jede dritte
   if (typeof s !== 'string') {
     var AL = MAP_ANNOUNCE[G.map] || ANNOUNCE; // Runde 8: Durchsagen je Map
     var pool = []; for (var i = 0; i < AL.length; i++) if (!G.annUsed[i]) pool.push(i);
@@ -6271,7 +6332,7 @@ function endRun(won, sub) {
     MAP_ORDER.forEach(function (id) { if (MAPS[id].unlock === G.map) unl.push(TX('Neue Map: ') + MAPS[id].name); });
   }
   lastEntryId = Date.now();
-  var entry = { id: lastEntryId, name: save.name || 'Spieler', score: score, time: RU ? round(RU.time * 10) / 10 : floor(G.t), kills: G.kills, lvl: G.level, won: !!won, map: G.map, mode: RU ? 'rush' : G.endless ? 'endless' : 'classic', char: G.char };
+  var entry = { id: lastEntryId, name: save.name || 'Spieler', score: score, time: RU ? floor(RU.time * 10) / 10 : floor(G.t), kills: G.kills, lvl: G.level, won: !!won, map: G.map, mode: RU ? 'rush' : G.endless ? 'endless' : 'classic', char: G.char };
   if (!RU || won) save.board.push(entry); // Boss-Rush: nur geschaffte Läufe
   save.board.sort(function (a, b) { return (b.kills | 0) - (a.kills | 0) || b.score - a.score; });
   var brd = save.board.filter(function (e) { return e.mode === 'rush'; }).sort(function (a, b) { return a.time - b.time; }).slice(0, 60);
@@ -6299,6 +6360,12 @@ function endRun(won, sub) {
     if (G.achRun.length) { var acr = 0; G.achRun.forEach(function (id) { acr += ACH_BY[id].cr; }); rows.push([TX('Neue Erfolge'), G.achRun.length + ' (+' + fmtN(acr) + ' CR)']); }
     unl.forEach(function (u) { rows.push([TX('FREIGESCHALTET'), u]); });
     stEl.innerHTML = rows.map(function (r, j) { return '<div>' + esc(r[0]) + '</div><div' + (j >= 7 ? ' class="hl"' : '') + '>' + esc(r[1]) + '</div>'; }).join('');
+  }
+  var cEl = D.getElementById('endstory'); // Story: Kapitel beim ersten Classic-Sieg je Map
+  if (cEl) {
+    var chap = won && !G.endless && !RU && !G.cheat && STORY.ch[G.map] && !(save.story && save.story[G.map]);
+    cEl.hidden = !chap; cEl.innerHTML = chap ? storyHTML(G.map) : '';
+    if (chap) { save.story = save.story || {}; save.story[G.map] = Date.now(); persist(); }
   }
   var gEl = D.getElementById('endgear');
   if (gEl) {
@@ -6467,6 +6534,7 @@ function act(a) {
     case 'popts': if (paused && mode === 'play') { renderOpts(); renderDpsBtns(); showScreen('scr-opts'); } break; // Optionen aus dem Pausenmenü
     case 'optback': if (mode === 'play' && paused && G && !ended) backToPause(); else toMain(); break;
     case 'codex': renderCodex(); showScreen('scr-codex'); break;
+    case 'pax': renderPax(); showScreen('scr-pax'); break;
     case 'ach': renderAch(); showScreen('scr-ach'); break;
     case 'main': toMain(); break;
     case 'start': case 'again': if (!mapUnlocked(save.map)) save.map = 'airport'; newRun(); break;
@@ -12113,7 +12181,7 @@ function r3MapThumb(id) {
 /*__R3Z__*/
 // Texttabellen für die Sprachumschaltung anmelden (Übersetzungen in js/i18n.js)
 I18.bind(W.SPR.skins, BOSS_NAMES, BIG_NAMES, RAR, WEAPONS, PASSIVES, SHOP, CHARS, CHAR_KITS, SKIN_SHOP, MAPS, MAP_BOSS, MAP_RBOSS, MAP_ANNOUNCE, LINES_MAP, LINES_UREK, LINES_KYRA, LINES, MOB_NAMES,
-  EV_INFO, RBOSS, ULT_TIERS, URK_TIERS, KYR_TIERS, BOSS_LINES, PRIME_ENR_LINES, FRIENDS, ANNOUNCE, ACH, SK_UP, SKILLS, ROU_MODS, BUFS, CROWD, ROU_LINES, MG_INFO, PROP_N, NUMS_LBL, ARCANA, ST3N);
+  EV_INFO, RBOSS, ULT_TIERS, URK_TIERS, KYR_TIERS, BOSS_LINES, PRIME_ENR_LINES, FRIENDS, ANNOUNCE, STORY, ACH, SK_UP, SKILLS, ROU_MODS, BUFS, CROWD, ROU_LINES, MG_INFO, PROP_N, NUMS_LBL, ARCANA, ST3N);
 function boot() {
   try { if (!R3OFF && W.L3 && W.L3.init) W.L3.init(!!(touchDev || touchSeen)); } catch (e) {}
   resize();

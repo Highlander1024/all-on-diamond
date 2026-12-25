@@ -197,6 +197,16 @@ tr.me td{color:var(--ye)}
 .gear .g.r1{border-color:var(--r1)}.gear .g.r1 .gn{color:#8fb8ff}
 .gear .g.r2{border-color:var(--r2)}.gear .g.r2 .gn{color:var(--r2)}
 .gear .g.r3{border-color:var(--r3);box-shadow:0 0 12px rgba(255,38,80,.6)}.gear .g.r3 .gn{color:#fff;text-shadow:0 0 6px #ff2650}
+/* Story: Kapitel und Passagierliste */
+.stch{max-width:640px;margin:10px auto;padding:12px 16px;border-left:3px solid var(--ye);background:rgba(30,18,60,.72);text-align:left}
+.stch b{font-family:"NX";font-size:12px;font-weight:400;color:#ffe680;letter-spacing:1px}
+.stch p{margin:6px 0 0;font-size:15px;line-height:1.5;color:#e6ecff}
+.stch.off{border-color:#456;opacity:.6}
+.paxg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin:10px 0}
+.pax{display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgba(10,6,28,.7);border-left:3px solid #456;font-size:14px;color:#9ab;text-align:left}
+.pax i{font-style:normal;font-size:11px;color:#678}.pax span{flex:1}.pax em{font-style:normal;font-size:10px;letter-spacing:1px;color:#ff8aa0}
+.pax.on{border-color:var(--cy);color:#fff}.pax.on em{color:#7dffb0}
+.paxh{font-size:13px;color:#cde;margin:4px 0 14px}
 .newfound{font-size:13px;color:#cde;text-align:center;margin-top:8px}
 .newfound b{font-family:"NX";font-size:9px;font-weight:400}
 .newfound b.r0{color:var(--cy)}.newfound b.r1{color:#8fb8ff}.newfound b.r2{color:var(--r2)}.newfound b.r3{color:#ff5070}
@@ -653,6 +663,7 @@ button:disabled{background:rgba(60,60,90,.18);color:#8a92ac;border-color:rgba(13
   #scr-main .menu button:hover{transform:translateX(10px)}
 }
 #scr-main .menu button.primary{font-size:22px}
+@media (min-width:900px) and (max-height:840px){#scr-main .menu{gap:7px}#scr-main .menu button{padding:9px 24px;margin:0;font-size:16px}#scr-main .menu button.primary{font-size:19px}#scr-main .title img{width:84px;height:84px}}
 .title h1{color:#fff;text-shadow:0 0 18px rgba(255,43,214,.85),0 0 46px rgba(255,43,214,.5),0 3px 0 rgba(120,0,110,.9);font-size:clamp(24px,3.7vw,54px);line-height:1.08;letter-spacing:2px}
 .title h1 span{color:#7ff6ff;font-size:clamp(17px,2.5vw,36px);margin-top:8px;text-shadow:0 0 16px rgba(0,240,255,.8),0 0 40px rgba(0,240,255,.4),0 2px 0 rgba(0,70,110,.9)}
 .title .sub{letter-spacing:7px;font-size:15px}
@@ -734,6 +745,7 @@ th{border-bottom-width:1px}
       <button class="primary" data-act="chars">Spielen</button>
       <button data-act="shop">Upgrades</button>
       <button data-act="codex">Waffenarchiv</button>
+      <button data-act="pax">Passagierliste</button>
       <button data-act="ach">Erfolge</button>
       <button data-act="board">Bestenliste</button>
       <button data-act="opts">Optionen</button>
@@ -787,6 +799,12 @@ th{border-bottom-width:1px}
   <section id="scr-codex" class="screen dim">
     <h2 class="glow-y">WAFFENARCHIV</h2>
     <div class="panel codex"><div id="codexlist"></div></div>
+    <button data-act="main">Zurück</button>
+  </section>
+
+  <section id="scr-pax" class="screen dim">
+    <h2 class="glow-y">PASSAGIERLISTE</h2>
+    <div class="panel codex"><div id="paxlist"></div></div>
     <button data-act="main">Zurück</button>
   </section>
 
@@ -877,6 +895,7 @@ th{border-bottom-width:1px}
   <section id="scr-end" class="screen dim">
     <div id="endtitle" class="big"></div>
     <div id="endsub" class="px small"></div>
+    <div id="endstory" class="stch" hidden></div>
     <div class="panel"><div class="stats" id="endstats"></div></div>
     <div id="endgear"></div>
     <div id="lbsubmit" class="lbsub" hidden></div>
