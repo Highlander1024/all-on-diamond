@@ -6,6 +6,6 @@
             NIEMALS den secret / service_role Key hier eintragen!
    Anleitung: docs/LEADERBOARD_SETUP.md */
 window.LB_CONFIG = {
-  url: '',
-  anonKey: ''
+  url: 'https://dlaqyphyzzcqrllgkzoo.supabase.co',
+  anonKey: 'sb_publishable_TWmaaxNPbz3TwhYZYK4lpQ_vHxhoSQe'
 };
