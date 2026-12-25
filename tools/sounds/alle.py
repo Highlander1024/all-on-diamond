@@ -416,9 +416,10 @@ def _(i):
 
 def to(x, L):
     x = pan(x); x = x * 10 ** ((L - loud(x)) / 20); p = np.abs(x).max(); return x if p < .96 else x * .96 / p
-# Runde 23 (Playtest): etwas weniger Bass bei allen Treffern ausser Q, E und Ulti. Name -> (Faktor auf die Bassstaerke, Pegelausgleich dB, damit die Kante gleich laut bleibt)
-LEICHT = {n: (.6, -1.) for n in 'light light1 great spell scut sbig hcross boom boomB nova holy tstrike forest divine'.split()}
-LEICHT.update({n: (.6, -1.9) for n in 'hit dhit crit dcrit punch pcrit ham hcrit'.split()})
+# Runde 23/24 (Playtest): weniger Bass bei allen Treffern ausser Q, E und Ulti. Name -> (Faktor auf die Bassstaerke, Pegelausgleich dB, damit die Kante gleich laut bleibt)
+LEICHT = {n: (.6, -1.) for n in 'boomB nova holy tstrike forest divine'.split()}                 # seltene, grosse Einschlaege
+LEICHT.update({n: (.3, -2.) for n in 'light light1 great spell scut sbig hcross boom'.split()})   # normale Treffer: noch leichter
+LEICHT.update({n: (.3, -3.2) for n in 'hit dhit crit dcrit punch pcrit ham hcrit'.split()})
 def render(name):
     f, n, L = R[name]; out = []; wk, dl = LEICHT.get(name, (1, 0)); L += dl
     for i in range(n):

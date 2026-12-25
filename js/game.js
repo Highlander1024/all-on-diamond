@@ -2384,7 +2384,7 @@ function drawFeatherDart(p) { // Neon-Feder-Projektil
 /* ---- Katana-Animation: Scheide → Iaijutsu-Ziehen → Schwung → zurück in die Scheide (≈0,22 s) ----
    Reine Optik: der Treffer passiert sofort beim Angriff, die Animation bremst nie das Angriffstempo.
    Kommt der nächste Hieb vor dem Wegstecken, wird direkt aus der aktuellen Pose weitergeschwungen. */
-var KAN_DRAW = .04, KAN_CHAIN = .022, KAN_SLASH = .085, KAN_WHIRL = .13, KAN_HOLD = .03, KAN_SHEATHE = .075, kanClick = 0;
+var KAN_DRAW = .04, KAN_CHAIN = .022, KAN_SLASH = .085, KAN_WHIRL = .13, KAN_HOLD = .03, KAN_SHEATHE = .075;
 function sayaAng() { return P.fl ? .32 : PI - .32; }
 function kanTotal(k) { return k.dD + k.sD + KAN_HOLD + KAN_SHEATHE; }
 function katPose(k) { // → {a, e (0 = in der Scheide, 1 = gezogen), ph (0 Scheide,1 Ziehen,2 Schwung,3 Halten,4 Wegstecken), f, dir}
@@ -2421,7 +2421,7 @@ function updateKatana(dt) {
   updateKuro(dt); katComboUpd(dt);
   if (G.kan) {
     G.kan.t += dt;
-    if (G.kan.t >= kanTotal(G.kan)) { G.kan = null; if (realT - kanClick > .28) { kanClick = realT; sfx('click'); } }
+    if (G.kan.t >= kanTotal(G.kan)) G.kan = null; // Runde 24: Einstecken bleibt stumm (klang wie ein Menü-Klick, rund zweimal pro Sekunde)
   }
   if (!katLv()) return;
   if (katTier() === 3) { updateGreat(dt); return; }
@@ -9766,7 +9766,7 @@ function updateMinigames(dt) {
       var rx = c.cx + (n.ln - 1) * 40, dxr = P.x - rx, dyr = (P.y - c.cy) / .7, dr = sqrt(dxr * dxr + dyr * dyr);
       if (dr < 9) { n.j = 3; c.score += 2; c.perf++; c.hit++; c.cmb++; wText(TX('PERFEKT!'), rx, c.cy - 16, '#ffe680'); sfx('perfect'); ring(rx, c.cy, 18, 'ye', .3); }
       else if (dr < 20) { n.j = 2; c.score += 1; c.hit++; c.cmb++; wText(TX('GUT'), rx, c.cy - 16, '#7ff6ff'); sfx('perfect'); ring(rx, c.cy, 16, 'cy', .25); }
-      else { n.j = 1; c.cmb = 0; wText(TX('DANEBEN'), rx, c.cy - 16, '#ff6b6b'); sfx('click'); }
+      else { n.j = 1; c.cmb = 0; wText(TX('DANEBEN'), rx, c.cy - 16, '#ff6b6b'); sfx('jab'); }
       if (c.cmb && c.cmb % 5 === 0) wText(c.cmb + TX('ER KOMBO!'), c.cx, c.cy - 30, '#ff6be0', 1.1);
     }
     if (bt >= c.endB || left <= -1) {
@@ -9783,7 +9783,7 @@ function updateMinigames(dt) {
         s.j = 2; c.hits++; c.cmb++; c.best = max(c.best, c.cmb); c.flash[s.tile] = .35; sfx('perfect');
         wText(c.cmb >= 3 ? TX('KOMBO ×') + c.cmb : TX('TREFFER!'), tx, ty2 - 14, c.cmb >= 5 ? '#ff6be0' : '#7ff6ff');
         for (var q = 0; q < 6; q++) part(tx + rr(-10, 10), ty2 + rr(-6, 6), 0, rr(-60, -20), .45, pick(['mg', 'cy', 'ye']), 1, 0, 1);
-      } else { s.j = 1; c.cmb = 0; wText(TX('FEHLTRITT'), tx, ty2 - 14, '#ff6b6b'); sfx('click'); }
+      } else { s.j = 1; c.cmb = 0; wText(TX('FEHLTRITT'), tx, ty2 - 14, '#ff6b6b'); sfx('jab'); }
     }
     for (k in c.flash) { c.flash[k] -= dt; if (c.flash[k] <= 0) delete c.flash[k]; }
     if (bt >= c.endB || left <= -1) {
@@ -10295,7 +10295,7 @@ function tcDown(e) {
   var ski = skTouchHit(x, y); if (ski >= 0) { skCast(ski); return; } // Runde 13/14: Fähigkeiten-Knöpfe (Slot-Index)
   var ux = x - L.ux, uy = y - L.uy;
   if (ux * ux + uy * uy < (L.uR + 14) * (L.uR + 14)) {
-    if (G.ult >= 1 && !ult && !fin) { TC.ultF = .25; tryUlt(); } else { TC.noUltF = .35; sfx('click'); }
+    if (G.ult >= 1 && !ult && !fin) { TC.ultF = .25; tryUlt(); } else { TC.noUltF = .35; sfx('jab'); }
     return;
   }
   var p = { id: e.pointerId, x0: x, y0: y, x: x, y: y };
