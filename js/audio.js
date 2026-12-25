@@ -34,7 +34,7 @@
   var ctx = null, noiseBuf = null;
   var comp, master, musIn, musVol, musRev, musRevVol, sfxIn, sfxVol, sfxRev, sfxRevVol;
   var crunch, soft, evil, hCrunch, hSoft, hitBus, hitRev, cathRev, gateRev, duck, dlyIn, dly, synOut, synRv, bDist, mDist;
-  var musDuck = null, smpVol = null, smpBg = null;
+  var musDuck = null, smpVol = null, smpBg = null, smpLo = null;
   var volM = 0.6, volS = 0.8, mode = 'off', timer = null;
   var SFX_TRIM = 0.86; // SFX-Bus gesamt etwas unter die Musik
   var last = {};
@@ -237,9 +237,10 @@
     smpVol = ctx.createGain();
     var lim = ctx.createDynamicsCompressor(), lg = ctx.createGain();
     lim.threshold.value = -2; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.09;
-    lg.gain.value = 0.87; // gleicht die automatische Aufholverstärkung des Begrenzers aus
+    lg.gain.value = 0.81; // gleicht die automatische Aufholverstärkung des Begrenzers aus
     smpVol.connect(lim); lim.connect(lg); lg.connect(ctx.destination);
-    smpBg = ctx.createBiquadFilter(); smpBg.type = 'lowpass'; smpBg.frequency.value = 3200; smpBg.Q.value = 0.5; smpBg.connect(smpVol);
+    smpBg = ctx.createBiquadFilter(); smpBg.type = 'lowpass'; smpBg.frequency.value = 3200; smpBg.Q.value = 0.5;
+    smpLo = ctx.createGain(); smpLo.connect(smpVol); smpBg.connect(smpLo); // normale Treffer: weichen Q, E und Ulti kurz aus (slam)
     applyLP();
     applyVol();
   }
@@ -2011,7 +2012,7 @@
     s.buffer = sBuf; s.playbackRate.value = rate; g.gain.value = (o.v == null ? 1 : o.v) * (BGM || 1);
     s.connect(g);
     if (o.p && ctx.createStereoPanner) { out = ctx.createStereoPanner(); out.pan.value = pc(o.p); g.connect(out); nodes.push(out); }
-    out.connect(BGM ? smpBg : smpVol);
+    out.connect(BGM ? smpBg : o.big ? smpVol : smpLo);
     s.start(t, Math.max(0, L[k][0] + sOff), L[k][1] + 0.01);
     if (o.ch) sCh[o.ch] = { g: g, s: s };
     if (ev) { ev.n++; srcN++; ev.end = Math.max(ev.end, t + L[k][1] / rate); }
@@ -2032,24 +2033,34 @@
     duckT = t + h;
     try { g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(d, t + 0.012); g.setValueAtTime(d, t + 0.012 + h); g.linearRampToValueAtTime(1, t + 0.05 + h * 2); } catch (e) {}
   }
+  // Großer Einschlag: Musik und normale Treffer machen kurz Platz, damit der Bass allein steht
+  var loT = 0;
+  function slam(clip, o, d, h, lo) {
+    var g = smpLo.gain, t = ctx.currentTime, w = Math.min(0.32, h); dip(d, h);
+    if (!BGM && (t >= loT || lo < g.value)) { // Hintergrund-Waffen verdrängen nichts
+      loT = t + w;
+      try { g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(lo, t + 0.008); g.setValueAtTime(lo, t + 0.008 + w); g.linearRampToValueAtTime(1, t + 0.1 + w * 1.6); } catch (e) {}
+    }
+    o = o || {}; o.big = 1; smp(clip, o);
+  }
   function many(n) { return Math.min(1.15, 0.94 + 0.08 * Math.log(Math.max(1, +n || 1))); }
   function stg(a, m) { return Math.max(0, Math.min(m, (+a) | 0)); }
-  // Treffer-Familie: normal / kritisch mit eigener Drossel (ms)
+  // Treffer-Familie: normal / kritisch mit eigener Drossel (ms). Ein neuer Treffer löst den alten ab, sonst stapelt sich der Bass zu Matsch
   function strike(id, cr, n, crit, gap) {
-    if (crit && thr(id + '!', 165)) { last[id] = ms(); dip(0.72, 0.05); smp(cr, { v: many(n), p: rnd(-0.12, 0.12) }); }
-    else if (thr(id, gap)) smp(id, { v: many(n), p: rnd(-0.2, 0.2) });
+    if (crit && thr(id + '!', 165)) { last[id] = ms(); dip(0.72, 0.05); cut('hit'); cut('crit'); smp(cr, { v: many(n), p: rnd(-0.12, 0.12), ch: 'crit' }); }
+    else if (thr(id, gap)) { cut('hit'); smp(id, { v: many(n), p: rnd(-0.2, 0.2), ch: 'hit' }); }
   }
   // einfacher Klang: Drossel, Clip, Optionen, Musik-Ausweichen
-  function one(clip, gap, o, d, h) { return function () { if (!thr('s:' + clip, gap)) return; if (d) dip(d, h); smp(clip, o); }; }
+  function one(clip, gap, o, d, h) { return function () { if (!thr('s:' + clip, gap)) return; if (d) slam(clip, o, d, h, 0.55); else smp(clip, o); }; }
   // Klang mit Stufen: [Clip, Drossel, Optionen, Ausweichpegel, Haltezeit] je Stufe
-  function staged(L) { return function (a) { var e = L[stg(a, L.length - 1)]; if (!thr('s:' + e[0], e[1])) return; if (e[5]) cut(e[5]); if (e[3]) dip(e[3], e[4]); smp(e[0], e[2]); }; }
+  function staged(L) { return function (a) { var e = L[stg(a, L.length - 1)]; if (!thr('s:' + e[0], e[1])) return; if (e[5]) cut(e[5]); if (e[3]) slam(e[0], e[2], e[3], e[4], e[3] < 0.55 ? 0.35 : 0.5); else smp(e[0], e[2]); }; }
   var SMP = {
     hit: function (n, c) { strike('hit', 'crit', n, c, 75); },
     daggerHit: function (n, c) { strike('dhit', 'dcrit', n, c, 65); },
     punch: function (n, c) { strike('punch', 'pcrit', n, c, 85); },
     hammerHit: function (n, c) { strike('ham', 'hcrit', n, c, 100); },
-    greatHit: function (n) { if (!thr('gHit', 130)) return; dip(0.62, 0.08); smp('great', { v: many(n) }); },
-    spellHit: function (n) { if (thr('spellHit', 110)) smp('spell', { v: many(n), p: rnd(-0.2, 0.2) }); },
+    greatHit: function (n) { if (!thr('gHit', 130)) return; dip(0.62, 0.08); cut('crit'); smp('great', { v: many(n), ch: 'crit' }); },
+    spellHit: function (n) { if (!thr('spellHit', 110)) return; cut('hit'); smp('spell', { v: many(n), p: rnd(-0.2, 0.2), ch: 'hit' }); },
     light: one('light', 77, { j: 0.08 }), zap: one('zap', 133, { j: 0.12 }), lightning: function () { if (thr('lightning', 112)) smp('light1', { p: rnd(-0.4, 0.4) }); },
     burnTick: one('burn', 260, { j: 0.1 }),
     slash: one('slash', 50, { j: 0.06 }), slashBig: one('sbig', 70), shing: one('shing', 40, { j: 0.08 }), jab: one('jab', 90, { j: 0.08 }),
@@ -2065,18 +2076,21 @@
     fireFistCharge: one('ffc', 600, { ch: 'chg', j: 0 }), fireFist: staged([['ff0', 500, null, 0.65, 0.3, 'chg'], ['ff1', 500, null, 0.45, 0.6]]),
     lighthouse: staged([['lh0', 700, { ch: 'chg', j: 0 }, 0.7, 0.8], ['lh1', 700, null, 0.4, 0.8, 'chg']]),
     kyraUlt: staged([['ky0', 600, { j: 0 }], ['ky1', 600, null, 0.6, 0.2], ['ky2', 600, { ch: 'chg', j: 0 }]]),
-    karateKick: function () { if (!thr('kKick', 400)) return; cut('chg'); dip(0.45, 0.5); smp('kick', { j: 0 }); },
-    iaido: staged([['iai0', 120], ['iai1', 120], ['iai2', 120, null, 0.7, 0.1]]),
+    karateKick: function () { if (!thr('kKick', 400)) return; cut('chg'); slam('kick', { j: 0 }, 0.42, 0.5, 0.35); },
+    iaido: staged([['iai0', 120], ['iai1', 120], ['iai2', 120, null, 0.58, 0.2]]),
     urekSkill: function (a) { var S = +a | 0; if (S === 0) SMP.uq0(); else if (S === 2) SMP.uq2(); else SMP.uq1(); },
-    kyraSkill: staged([['kq0', 150], ['kq1', 150, null, 0.65, 0.15]]),
-    sturm: staged([['st0', 90], ['st1', 90], ['st2', 90, { ch: 'sturm' }], ['st3', 90], ['st4', 90, null, 0.65, 0.15, 'sturm']]),
-    eiszeit: staged([['ez0', 150], ['ez1', 150], ['ez2', 150]]),
-    gepaeck: staged([['gp0', 140], ['gp1', 90], ['gp2', 140], ['gp3', 140, null, 0.6, 0.15], ['gp4', 140, null, 0.65, 0.12]]),
-    tausch: staged([['rt0', 120], ['rt1', 120], ['rt2', 120, null, 0.7, 0.12]]),
-    eiswall: staged([['ew0', 140], ['ew1', 70, { j: 0.1 }], ['ew2', 140, null, 0.7, 0.12]]),
+    kyraSkill: staged([['kq0', 150], ['kq1', 150, null, 0.55, 0.25]]),
+    sturm: staged([['st0', 90], ['st1', 90], ['st2', 90, { ch: 'sturm' }], ['st3', 90], ['st4', 90, null, 0.55, 0.25, 'sturm']]),
+    eiszeit: staged([['ez0', 150, null, 0.6, 0.22], ['ez1', 110, { j: 0.06 }], ['ez2', 150]]),
+    urekE: staged([['ue0', 200, null, 0.55, 0.25], ['ue1', 200, { j: 0.04 }], ['ue2', 200, { j: 0 }, 0.42, 0.45, 'chg'], ['ue3', 200, { ch: 'chg', j: 0 }]]),
+    urekQ2: staged([['tq0', 200, { j: 0 }], ['tq1', 200, { ch: 'chg', j: 0 }], ['tq2', 200, { j: 0 }, 0.42, 0.55, 'chg']]),
+    kyraQ2: staged([['fq0', 200, { ch: 'chg', j: 0 }], ['fq1', 200, null, 0.55, 0.25, 'chg'], ['fq2', 200, { j: 0 }, 0.45, 0.4]]),
+    gepaeck: staged([['gp0', 140], ['gp1', 90], ['gp2', 140], ['gp3', 140, null, 0.55, 0.25], ['gp4', 140, null, 0.6, 0.18]]),
+    tausch: staged([['rt0', 120], ['rt1', 120], ['rt2', 120, null, 0.55, 0.25]]),
+    eiswall: staged([['ew0', 140, null, 0.65, 0.3], ['ew1', 70, { j: 0.1 }], ['ew2', 140, null, 0.55, 0.22]]),
     ultCharge: function (a) { if (!thr('uc', 300)) return; var T = stg(a, 2); dip(0.6, 0.9); smp('uc', { ch: 'chg', j: 0 }); if (T) smp('uc' + T, { ch: 'chg2', j: 0 }); },
-    ultBoom: function (a) { if (!thr('ub', 300)) return; var T = stg(a, 2); cut('chg'); cut('chg2'); dip(0.4, 0.8); smp('ub', { j: 0 }); if (T) smp('ub' + T, { j: 0 }); },
-    ultImpact: function (k) { if (!thr('uImp', 250)) return; dip(0.5, 0.25); smp('uimp', { v: 0.8 + 0.15 * Math.max(0, Math.min(1.6, +k || 1) - 1) }); },
+    ultBoom: function (a) { if (!thr('ub', 300)) return; var T = stg(a, 2); cut('chg'); cut('chg2'); slam('ub', { j: 0 }, 0.38, 0.8, 0.3); if (T) smp('ub' + T, { j: 0, big: 1 }); },
+    ultImpact: function (k) { if (!thr('uImp', 250)) return; slam('uimp', { v: 0.85 + 0.15 * Math.max(0, Math.min(1.6, +k || 1) - 1) }, 0.48, 0.3, 0.4); },
     ultTier: one('utier', 1200, { j: 0 }, 0.45, 1.6), powerUp: function (a) { if (!thr('powerUp', 1000)) return; dip(0.5, +a > 1 ? 1.4 : 0.8); smp(+a > 1 ? 'pow2' : 'pow1', { j: 0 }); },
     auraUp: function (l) { if (!thr('auraUp', 900)) return; dip(0.6, 1); smp(+l >= 60 ? 'aura2' : +l >= 50 ? 'aura1' : 'aura0', { j: 0 }); },
     finisher: function () { if (!thr('fin', 1000)) return; dip(0.5, 1.7); smp('fin', { ch: 'chg', j: 0 }); },
@@ -2091,7 +2105,7 @@
     death: one('death', 1000, { j: 0 }, 0.35, 1.5), chime: one('chime', 1500, { j: 0 }), radar: one('radar', 300, { j: 0 }), runway: one('runway', 250, { j: 0 }),
     spotlight: one('spot', 500, { j: 0 }), roulette: one('roul', 1500, { j: 0 }), disco: one('disco', 1200, { j: 0 }, 0.6, 1)
   };
-  SMP.uq0 = one('uq0', 150); SMP.uq1 = one('uq1', 150, null, 0.65, 0.15); SMP.uq2 = one('uq2', 150);
+  SMP.uq0 = one('uq0', 150); SMP.uq1 = staged([['uq1', 150, null, 0.55, 0.25]]); SMP.uq2 = one('uq2', 150);
 
   /* ---------------- Öffentliche API ---------------- */
   /* Treffer-/Dauerfeuer-SFX: niedrige Prioritaet (werden ueber Budget verworfen), Pegel (VK) und Umleitung auf den Treffer-Bus.
@@ -2107,6 +2121,9 @@
   SFX_P.perfect = {}; SFX_P.coin = {};
   // Synth-Ersatz für Klänge, die es früher nicht als eigenen Eintrag gab
   sfx.perfect = sfx.gem; sfx.coin = sfx.gem; sfx.heal = sfx.pickup;
+  sfx.urekE = function (a) { var S = stg(a, 3); if (S === 1) sfx.jab(); else if (S === 3) sfx.urekSkill(0); else if (S === 2) sfx.quake(); else sfx.urekSkill(1); };
+  sfx.urekQ2 = function (a) { var S = stg(a, 2); if (S === 0) sfx.eiszeit(2); else if (S === 1) sfx.urekSkill(0); else { sfx.urekSkill(1); sfx.quake(); } };
+  sfx.kyraQ2 = function (a) { var S = stg(a, 2); if (S === 0) sfx.kyraSkill(0); else if (S === 1) sfx.eiszeit(0); else { sfx.eiszeit(1); sfx.boom(true); } };
   var AUD = { sfx: {} };
   Object.keys(sfx).forEach(function (k) {
     var lo = SFX_P[k], pp = lo || SFX_HI[k] || null;

@@ -1,4 +1,4 @@
-"""Alle Spielsounds (Stil C: scharf, trocken, Klinge vorn). python3 tools/sounds/alle.py . -> sfx/sounds.mp3 + js/sfxmap.js (braucht numpy, scipy, soundfile, ffmpeg)."""
+"""Alle Spielsounds (scharfe Kante vorn, darunter schwerer Bass, wenig Hall). python3 tools/sounds/alle.py . -> sfx/sounds.mp3 + js/sfxmap.js (braucht numpy, scipy, soundfile, ffmpeg)."""
 import json, os, sys, subprocess, tempfile, numpy as np
 from dsp import *
 from hits2 import snap, knock, body, grit, grit2, finish
@@ -60,34 +60,62 @@ def caw(p=1.):
     d = .2; t = T(d); f = (820 - 300 * (t / d) ** 1.5) * p * (1 + .05 * np.sin(2 * np.pi * 63 * t)); s = sat(osc(f, kind='saw') + .7 * noise(d) * (.6 + .4 * np.sin(2 * np.pi * 63 * t)), 3)
     return norm((bp(s, 1000, 1900) + .6 * bp(s, 2500, 3800)) * adsr(d, .012, .05, 3))
 
+def wucht(d=.4, f0=190, f1=48, g=.05, k=2.4, rum=0., ex=.9):
+    """Bassschlag: Tonhoehe stuerzt von f0 auf f1, dann steht der Druck. ex = Obertoene (Handy), rum = Grollen."""
+    t = T(d); s = osc(sweep(f0, f1, d, g), ph=0); u = np.maximum(0, t - min(.07, d * .07)); e = .52 * np.exp(-u / (d * .14)) + .48 * np.exp(-u / (d * .34)); e *= np.clip((d - t) / (d * .25), 0, 1)
+    y = sat(s, k) * e + ex * bp(np.tanh(4 * s + 1.2), 170, 800) * np.exp(-t / (d * .12))
+    if rum: y += rum * norm(lp(noise(d), 85, 3)) * np.minimum(1, t / .02) * np.clip(1 - t / d, 0, 1) ** 1.6
+    return norm(y)
+# Bass je Klang: (Zeitpunkt, Staerke relativ zur Spitze, Start-Hz, Ziel-Hz, Dauer, Grollen). Vorbild: Bass 8-11 dB ueber den Mitten.
+W = {}
+def bass(names, *hits):
+    for n in names.split(): W[n] = hits
+bass('hit dhit', (0, 1.6, 190, 58, .24, 0)); bass('crit dcrit', (0, 2.1, 200, 50, .42, .15)); bass('light', (0, 1., 200, 72, .1, 0))
+bass('punch', (0, 1.7, 175, 52, .28, 0)); bass('pcrit', (0, 2.2, 190, 44, .5, .2)); bass('ham', (0, 1.8, 165, 47, .34, .1)); bass('hcrit', (0, 2.3, 180, 41, .58, .25))
+bass('light1', (0, .8, 200, 60, .2, 0)); bass('scut', (.02, .7, 190, 62, .16, 0)); bass('rt1', (0, 1.1, 190, 56, .26, 0)); bass('sbig', (.06, 1.1, 190, 52, .36, .1)); bass('shing iai1 st3', (.025, 1.0, 200, 54, .36, .1))
+bass('hcross', (.03, .8, 200, 60, .2, 0), (.068, 1.5, 200, 44, .5, .2)); bass('iai2', (.03, 2., 220, 40, .75, .3)); bass('st1', (.07, .8, 190, 58, .2, 0), (.14, .9, 200, 54, .3, 0)); bass('st4', (0, 2.1, 210, 40, .9, .3))
+bass('uq1', (0, 2.4, 200, 36, 1.05, .4)); bass('kq1', (0, 2.2, 200, 38, .95, .35)); bass('gp0', (0, .9, 180, 56, .24, 0)); bass('gp3', (0, 2.3, 190, 36, 1., .4)); bass('gp4', (0, 2., 190, 42, .6, .2))
+bass('rt2', (.05, 1.5, 200, 50, .3, 0), (.12, 2., 210, 40, .8, .3)); bass('ew0', (.2, 1.7, 180, 44, .6, .25)); bass('ew2', (0, 1.9, 200, 41, .85, .3)); bass('ez0', (0, 2.6, 190, 42, .8, .3))
+bass('uimp', (0, 2.2, 210, 36, .9, .35)); bass('ub', (0, 2.6, 220, 31, 2., .5)); bass('uc', (0, 1.4, 150, 40, .9, .2)); bass('ff0', (0, 2., 200, 38, .9, .3)); bass('ff1', (0, 2.6, 220, 31, 1.8, .5))
+bass('lh1', (0, 2.6, 220, 30, 2.1, .5)); bass('ky1', (0, 2.2, 200, 37, 1., .4)); bass('ky2', (0, 1.3, 160, 44, .5, .1)); bass('kick', (.1, 2.6, 230, 32, 1.5, .45)); bass('utier', (.9, 2.1, 200, 34, 1.5, .4))
+bass('boom', (0, 1.3, 170, 48, .42, .25)); bass('boomB', (0, 1.9, 190, 38, 1.1, .4)); bass('quake', (0, 2., 160, 35, 1.2, .5)); bass('thunder', (.003, 1.7, 180, 38, 1.1, .4)); bass('tstrike', (.042, 1.9, 190, 36, 1.3, .4)); bass('gcrush', (.11, 1.9, 190, 38, .9, .4))
+bass('forest', (0, 2., 200, 36, 1.2, .4)); bass('nova', (.45, 2.1, 200, 35, 1.4, .4)); bass('holy', (.32, 2.1, 200, 35, 1.5, .4)); bass('divine', (1., 2.2, 210, 32, 1.9, .4)); bass('rage', (0, 1.1, 170, 46, .5, .2)); bass('hurt', (0, 1., 160, 54, .26, 0)); bass('fin', (0, .9, 140, 44, .5, 0))
+bass('aura0 aura1 aura2', (.7, 1.6, 190, 38, 1., .3)); bass('pow2', (1.05, 1.7, 200, 36, 1.1, .3)); bass('evo2', (1., 1.3, 190, 40, 1., .2)); bass('evo3', (1., 2.1, 210, 33, 1.8, .4))
+bass('great', (0, 2., 230, 41, .5, .25), (.055, .9, 120, 46, .3, 0)); bass('spell', (0, 1.5, 260, 50, .36, .1))
+bass('ue0', (0, 2., 190, 40, .9, .4)); bass('ue1', (0, 1., 105, 44, .32, 0)); bass('ue2', (0, 2.6, 220, 31, 1.6, .5)); bass('tq0', (0, 1.2, 150, 48, .4, 0))
+bass('tq2', (0, 2., 210, 40, .5, .2), (.12, 2.2, 200, 36, .6, .2), (.24, 2.7, 220, 30, 1.6, .5)); bass('ez1', (0, 1.4, 190, 47, .42, .15)); bass('fq1', (0, 2.1, 210, 40, .8, .3)); bass('fq2', (0, 2.6, 220, 31, 1.5, .5))
 # ---------------- Treffer ----------------
-@S('hit', 5, -19)
+@S('hit', 5, -16.3)
 def _(i): return strike(var(i))
-@S('crit', 3, -14.5)
+@S('crit', 3, -12.6)
 def _(i): return strike(var(i), 1, 1.5, .4, 2700, .3, .26, .012, 1)
 @S('light', 3, -29)
 def _(i): return strike(var(i) * 1.25, 1, .7, .15, 3900, .08, .25)
-@S('dhit', 4, -19.5)
+@S('dhit', 4, -17)
 def _(i): return strike(var(i) * 1.15, 1.2, .8, .4, 3900, .13)
-@S('dcrit', 2, -15)
+@S('dcrit', 2, -13)
 def _(i): return strike(var(i) * 1.1, 1.2, 1.25, .5, 3100, .26, .26, .011, 1)
-@S('punch', 4, -18.5)
+@S('punch', 4, -15.8)
 def _(i):
     seed(1000 + i); m = Mix(.6); m.add(bp(noise(.012), 1000, 4200) * adsr(.012, .0003), .007, .8); return strike(var(i) * .9, 1.05, 1.5, 0, end=.18, tail=.3, m=m)
-@S('pcrit', 2, -14.5)
+@S('pcrit', 2, -12.4)
 def _(i):
     m = Mix(.8); m.add(bp(noise(.014), 900, 4200) * adsr(.014, .0003), .008, .9); return strike(var(i) * .85, 1.1, 2.2, 0, end=.3, tail=.26, tau=.013, second=.9, deb=.5, m=m)
-@S('ham', 3, -17)
+@S('ham', 3, -14.8)
 def _(i):
     m = Mix(.6); m.add(modes(620 * var(i), .2, 14, .8, .6), .001, .35); return strike(var(i) * .8, 1, 2., 0, end=.24, tail=.26, deb=.4, m=m)
-@S('hcrit', 2, -15)
+@S('hcrit', 2, -12.2)
 def _(i):
     m = Mix(.9); m.add(modes(480 * var(i), .32, 16, .8, .6), .001, .45); return strike(var(i) * .75, 1.1, 2.7, 0, end=.4, tail=.24, tau=.013, second=1, deb=.8, m=m)
-@S('great', 3, -13)
-def _(i): return strike(var(i) * .85, 1.15, 2.6, .5, 1900, .46, .24, .013, 1, .7)
-@S('spell', 3, -20)
+@S('great', 4, -11.8)                        # Rojhat's Rache: Zweihaender schlaegt durch, Stahl + Bodendruck, zweiter Ruck
 def _(i):
-    m = Mix(.5); m.add(shard(.08, 5, 1400, 4200), .004, .3); return strike(var(i) * .95, .9, 1.2, 0, end=.18, tail=.3, m=m)
+    p = var(i); m = Mix(.8); m.add(modes(410 * p, .34, 16, .85, .55), .001, .4).add(grit2(.16, 4200, 180, 11), .004, .7).add(knock(900 * p, 85, .03, .12, 5), .055, .9).add(debris(.26, 12, 250, 2600), .06, .4)
+    return strike(p * .72, 1.15, 3., .35, 1500, .42, .3, .015, .8, m=m)
+@S('spell', 4, -15.5)                        # Dean's Darmbakterien: dunkler Zauber platzt auf, blubbert kurz nach
+def _(i):
+    p = var(i); m = Mix(.6); m.add(sat(osc(glide([(0, 900 * p), (.05, 170), (.16, 95)], .16), kind='saw') * adsr(.16, .001, 0, 4), 3), 0, .55).add(shard(.06, 4, 1200, 3600), .004, .25)
+    for k in range(3): L = .045; m.add(osc(glide([(0, rnd(190, 280)), (L, rnd(520, 800))], L)) * adsr(L, .004, 0, 3), .05 + .04 * k, .6 - .13 * k, rnd(-.5, .5))
+    return strike(p * .85, .9, 1.7, 0, end=.24, tail=.42, m=m)
 @S('light1', 3, -19)
 def _(i):
     m = Mix(.5); m.add(spark(.11, 14), .002, .7); return strike(var(i) * 1.1, 1.2, 1.1, 0, end=.2, tail=.34, m=m)
@@ -170,41 +198,41 @@ def _(i): d = .9; t = T(d); m = Mix(1.); m.add(move(noise(d), glide([(0, 5200), 
 def _(i): m = Mix(1.1); m.add(suck(.11, 400, 5000), 0, .4).add(big(.9, 1.1, 1.1, wet=.08, deb=1.4, ro=.15), .11, 1.); return m.b
 @S('ffc', 1, -19)
 def _(i): m = Mix(.85); m.add(suck(.72, 200, 6000), 0, .4).add(flames(.75) * np.linspace(.1, 1, int(.75 * SR))[:, None] ** 1.5, 0, .7).add(choir([50, 57, 62], .72, .5, 'o', 4, .04, 'a'), 0, .25); return m.b
-@S('ff0', 1, -14)
+@S('ff0', 1, -10.5)
 def _(i): m = Mix(1.2); m.add(strike(.8, 1.1, 2.4, 0, end=.4, tail=.3), 0, .8).add(flames(1.1), .01, .75).add(wind(.5, 400, 4200, 700, .2), 0, .35); return m.b
-@S('ff1', 1, -11.5)
+@S('ff1', 1, -8.5)
 def _(i): m = Mix(2.); m.add(big(1.8, 1.2, 1.2, .5, metal=.2, wet=.18), 0, 1.).add(brass([26, 38, 45], 1.2, .02, 2.5, 2400), 0, .22); return m.b
 @S('lh0', 1, -16)
 def _(i):
     d = 1.6; m = Mix(1.7); m.add(suck(d, 150, 8500), 0, .35).add(choir([57, 62, 69, 74], d, 1.2, 'o', 5, .02, 'a'), 0, .42).add(sparkle(d, 34, fall=.5, scale=DM), 0, .18); t, g = .25, .3
     while t < d: m.add(glass(mf(88), .3), t, .22, rnd(-.5, .5)).add(taiko(70, .3, .4), t, .15 + .2 * t / d); t += g; g = max(.06, g * .75)
     return m.add(spark(1.4, 40) * np.linspace(.1, 1, int(1.45 * SR))[:, None], .15, .22).b
-@S('lh1', 1, -11.5)
+@S('lh1', 1, -8.5)
 def _(i): m = Mix(3.2); m.add(bolt(1.4), 0, .8).add(big(2.2, 1.2, 1.3, metal=.4, wet=.2), 0, 1.).add(brass([33, 40, 45], 1.7, .05, 2.6, 1800), .02, .3).add(choir([57, 62, 65, 69, 74], 2.4, .04, 'a', 6, .8), .02, .4).add(sparkle(1.6, 26, scale=DM), .1, .12); return m.b
 @S('ky0', 1, -20)
 def _(i): m = Mix(.6); m.add(suck(.45, 250, 6500), 0, .5).add(spark(.4, 16) * np.linspace(.2, 1, int(.45 * SR))[:, None], .03, .35).add(wind(.2, 300, 3800, 800, .5), .38, .5); return m.b
-@S('ky1', 1, -13)
+@S('ky1', 1, -9.5)
 def _(i): m = Mix(1.1); m.add(bolt(.8), 0, .8).add(big(.9, 1.1, 1., metal=.3, wet=.08), 0, .9); return m.b
-@S('ky2', 1, -15)
+@S('ky2', 1, -14)
 def _(i): m = Mix(.7); m.add(taiko(64, .6, .7), 0, .9).add(snap(), 0, .6).add(choir([69, 76], .26, .015, 'e', 5, .5, 'a'), 0, .5).add(suck(.5, 400, 8000), .03, .4); return m.b
-@S('kick', 1, -11.5)
+@S('kick', 1, -8.5)
 def _(i): m = Mix(1.7); m.add(wind(.11, 900, 9000, 6000, .85), 0, .5, pw(-.6, 0, .11)).add(big(1.4, 1.3, 1.2, metal=.25, wet=.12, deb=1.3), .1, 1.).add(bolt(.6), .12, .3); return m.b
 # ---------------- Faehigkeiten Q / E ----------------
 @S('iai0', 1, -29)
 def _(i): m = Mix(.3); m.add(crack(.01, 1800, 8000), 0, .8).add(blade(2400, .2), .008, .3).add(suck(.15, 600, 4000), .02, .15); return m.b
 @S('iai1', 1, -19)
 def _(i): return R['shing'][0](1)
-@S('iai2', 1, -14)
+@S('iai2', 1, -10.5)
 def _(i): m = Mix(.8); m.add(wind(.07, 1200, 9000, 4000, .7), 0, .4).add(strike(.9, 1.2, 2.2, .8, 2100, .55, .26, .013, 1), .03, 1.); return m.b
-@S('uq0', 1, -25)
+@S('uq0', 1, -23)
 def _(i): m = Mix(.3); m.add(suck(.2, 140, 2600), 0, .7); return m.b
-@S('uq1', 1, -13)
+@S('uq1', 1, -9)
 def _(i): m = Mix(1.1); m.add(big(1., 1.15, 1.2, wet=.06, deb=1.2, ro=.12), 0, 1.); return m.b
 @S('uq2', 1, -22)
 def _(i): m = Mix(.8); m.add(wind(.55, 1600, 700, 160, .05, .8, .2), 0, .6).add(choir([50, 57], .6, .02, 'o', 4, .85), 0, .4).add(gl([74, 81], .04, .4), 0, .12); return m.b
 @S('kq0', 1, -25)
 def _(i): return wind(.3, 220, 2200, 500, .5, .8, .25)
-@S('kq1', 1, -13)
+@S('kq1', 1, -9)
 def _(i): m = Mix(1.); m.add(big(.9, 1.1, 1.1, metal=.3, wet=.08), 0, 1.).add(spark(.25, 20), .01, .4); return m.b
 @S('st0', 1, -20)
 def _(i): m = Mix(.45); m.add(wind(.14, 900, 9000, 2400, .3), 0, .7, pw(-.7, .7, .14)).add(blade(3200, .35), .03, .4).add(grit2(.05, 10000, 2500), .02, .3); return m.b
@@ -217,12 +245,12 @@ def _(i):
     return m.b
 @S('st3', 2, -18)
 def _(i): return R['shing'][0](2 + i)
-@S('st4', 1, -13)
+@S('st4', 1, -10)
 def _(i): m = Mix(1.); m.add(big(.8, 1.2, .9, metal=.5, wet=.1, deb=.7), 0, 1.).add(wind(.3, 6000, 5000, 900, .08), 0, .4); return m.b
-@S('ez0', 1, -18)
+@S('ez0', 1, -12)
 def _(i): m = Mix(1.3); m.add(snap(), 0, .7).add(shard(.55, 26), 0, .7).add(wind(1.1, 250, 1500, 300, .3, .7, .2), 0, .5).add(gl([81, 86, 93], .05, .9), .02, .16); return hall(m.b, 1., .9, .01, .12)
-@S('ez1', 1, -16)
-def _(i): m = Mix(1.4); m.add(strike(.7, .9, 2.4, 0, end=.4, tail=.3), 0, .6).add(flames(1.3), 0, .8).add(sub(60, 32, 1., .8), 0, .5); return m.b
+@S('ez1', 1, -15)                          # kleiner Glut-Knall sprengt die Kristalle
+def _(i): m = Mix(.8); m.add(strike(.95, 1., 1.6, 0, end=.24, tail=.34), 0, .9).add(flames(.4), .01, .45).add(shard(.3, 14), .005, .35); return m.b
 @S('ez2', 1, -26)
 def _(i): m = Mix(.9); m.add(gl([86, 93], .07, .7), 0, .6).add(flames(.25), .05, .2); return m.b
 @S('gp0', 1, -20)
@@ -231,7 +259,7 @@ def _(i): m = Mix(.3); m.add(crack(.03, 900, 6000), 0, 1.4).add(grit2(.06, 5000,
 def _(i): return pan(wind(.24, 200, 1700 * var(i), 350, .45, .8, .2), pw(-.6, .6, .24) * (-1) ** i)
 @S('gp2', 1, -20)
 def _(i): m = Mix(.4); m.add(wind(.24, 300, 4200, 700, .25), 0, .7).add(thud(180, 55, .2), 0, .6).add(crack(.015, 1500, 6000), 0, .5); return m.b
-@S('gp3', 1, -13)
+@S('gp3', 1, -11.5)
 def _(i): return big(1., 1.1, 1.15, wet=.07, deb=1.5, ro=.1)
 @S('gp4', 1, -15)
 def _(i): m = Mix(.8); m.add(modes(640, .5, 12, .8, .5), .002, .4); return strike(.8, 1.2, 2.4, 0, end=.5, tail=.26, second=.8, m=m)
@@ -239,14 +267,39 @@ def _(i): m = Mix(.8); m.add(modes(640, .5, 12, .8, .5), .002, .4); return strik
 def _(i): m = Mix(.5); m.add(caw(), 0, .7); [m.add(wind(.07, 350, 1700, 500, .4, .8, .15), .03 + .075 * k, .5, (-1) ** k * .5) for k in range(4)]; return m.b
 @S('rt1', 1, -21)
 def _(i): return strike(1.15, 1, .9, .5, 3300, .16)
-@S('rt2', 1, -14)
+@S('rt2', 1, -10.5)
 def _(i): m = Mix(.9); m.add(suck(.06, 900, 9000), 0, .4); [m.add(strike(1. + .1 * k, 1.1, 1.7, .7, 2600, .4, .28), .05 + .07 * k, .9, (-.6, .6)[k]) for k in (0, 1)]; m.add(spark(.2, 16), .05, .35).add(caw(.95), .2, .25); return m.b
-@S('ew0', 1, -17)
+@S('ew0', 1, -13)
 def _(i): m = Mix(.8); m.add(wind(.24, 300, 3000, 1500, .8), 0, .35); [m.add(shard(.05, 4, 1800 + 250 * k, 4500 + 400 * k), .03 * k, .35 + .05 * k, -.7 + .2 * k) for k in range(8)]; m.add(strike(.9, .9, 1.6, .4, 2600, .3), .2, .7); return m.b
 @S('ew1', 3, -28)
 def _(i): m = Mix(.25); m.add(modes(2700 * var(i, .15), .18, 8, .9, .8), 0, .6).add(snap(), 0, .4); return m.b
-@S('ew2', 1, -14)
+@S('ew2', 1, -10.5)
 def _(i): m = Mix(1.1); m.add(big(.7, 1.2, .8, wet=.06, deb=.3, ro=.08), 0, .8).add(shard(.6, 36), .003, .75); return hall(m.b, .8, .9, .01, .1)
+# Urek E "Koenigsaura": 0 Ausbruch, 1 Druckpuls (alle 0,45 s), 2 Entladung, 3 Zusammenziehen (0,2 s)
+@S('ue0', 1, -11.5)
+def _(i): m = Mix(1.3); m.add(big(1., 1.1, 1.1, .2, wet=.08, deb=.8), 0, 1.).add(roar(1., 62) * np.exp(-T(1.) * 3.2)[:, None], .01, .45).add(wind(.6, 260, 2600, 500, .2, .8, .2), 0, .45).add(choir([38, 45, 50], .9, .03, 'o', 4, .85), .01, .22); return m.b
+@S('ue1', 3, -23)
+def _(i): m = Mix(.36); m.add(thump(120 * var(i), 46, .3, .06, 1.8), 0, .8).add(wind(.26, 160, 620, 200, .25, .8, 0), 0, .3); return lp(m.b, 1500)
+@S('ue2', 1, -8.5)
+def _(i): m = Mix(2.); m.add(big(1.7, 1.3, 1.25, .25, metal=.2, wet=.12, deb=1.4), 0, 1.).add(bolt(.8), .005, .35).add(roar(1.2, 58) * np.exp(-T(1.2) * 2.6)[:, None], .01, .35).add(brass([26, 33, 38], 1.1, .02, 2.8, 1900), 0, .28); return m.b
+@S('ue3', 1, -21)
+def _(i): m = Mix(.21); m.add(suck(.185, 120, 5200), 0, .8).add(osc(glide([(0, 38), (.185, 120)], .185), kind='saw') * (T(.185) / .185) ** 2, 0, .35); return m.b   # 15 ms Luft vor dem Schlag
+# Urek geladene Q "Titanenbruch": 0 Ladung voll, 1 Ausholen (0,34 s), 2 drei Druckwellen bei 0 / 0,12 / 0,24 s
+@S('tq0', 1, -18)
+def _(i): m = Mix(.9); m.add(taiko(62, .5, .5), 0, .8).add(spark(.25, 16), .01, .35).add(gl([74, 81], .05, .5), .02, .22).add(choir([50, 57], .6, .03, 'o', 4, .85), 0, .3); return m.b
+@S('tq1', 1, -18)
+def _(i): d = .32; m = Mix(.34); m.add(suck(d, 110, 4600), 0, .8).add(osc(glide([(0, 34), (d, 130)], d), kind='saw') * (T(d) / d) ** 1.6, 0, .4).add(spark(.28, 14) * np.linspace(.1, 1, int(.33 * SR))[:, None], .01, .3); return m.b
+@S('tq2', 1, -8)
+def _(i):
+    m = Mix(2.2); [m.add(strike(.8 - .06 * k, 1.2, 2.6 + .2 * k, 0, end=.3, tail=.28, deb=.6), .12 * k, .75 + .1 * k, (-.3, .3)[k]) for k in (0, 1)]
+    return m.add(big(1.7, 1.35, 1.3, .1, metal=.25, wet=.1, deb=1.5), .24, 1.1).add(bolt(.7), .245, .3).b
+# Kyra geladene Q "Glut & Frost": 0 Ausholen (0,2 s), 1 Eis-Einschlag, 2 Feuer sprengt das Eis
+@S('fq0', 1, -21)
+def _(i): m = Mix(.2); m.add(wind(.185, 240, 3200, 2200, .85, .7, .25), 0, .7).add(suck(.185, 200, 6000), 0, .35); return m.b
+@S('fq1', 1, -10.5)
+def _(i): m = Mix(1.1); m.add(strike(.8, 1.2, 2.6, .3, 2300, .4, .28), 0, 1.).add(shard(.55, 34, 1500, 7000), .003, .6).add(modes(740, .5, 16, .8, .6), .002, .25); return m.b
+@S('fq2', 1, -8.5)
+def _(i): m = Mix(1.9); m.add(big(1.6, 1.3, 1.25, .75, wet=.1, deb=1.2), 0, 1.).add(shard(.5, 30, 1600, 7500), .004, .4).add(roar(1., 64) * np.exp(-T(1.) * 3)[:, None], .01, .3); return m.b
 # ---------------- Ulti ----------------
 @S('uc', 1, -15)
 def _(i):
@@ -255,13 +308,13 @@ def _(i):
 def _(i): m = Mix(1.9); m.add(bell(mf(50), 1.8), .3, .5).add(choir([62, 69, 74, 77], 1.4, .4, 'a', 6, .5), 0, .5).add(strings([50, 57, 62], 1.3, .6, .4), 0, .15); return hall(m.b, 1.4, .7, .02, .15)
 @S('uc2', 1, -18)
 def _(i): m = Mix(2.); m.add(brass([26, 38, 45], 1.5, .5, 2.4, 2200), 0, .4).add(choir([69, 74, 77, 81], 1.6, .4, 'e', 6, .5, 'a'), 0, .45); [m.add(taiko(48, .9, .6), x, .6) for x in (0, .25, .5)]; return hall(m.b, 1.4, .7, .02, .15)
-@S('ub', 1, -10)
+@S('ub', 1, -7.5)
 def _(i): m = Mix(3.2); m.add(big(2.2, 1.35, 1.1, metal=.55, wet=.18), 0, 1.).add(choir([50, 57, 62, 65, 69, 74], 2.5, .03, 'a', 6, .8), .01, .38).add(brass([26, 38, 45, 50], 1.5, .02, 2.2, 2600), 0, .28).add(roar(1.3, 73) * np.interp(T(1.3), (0, .03, .6, 1.3), (0, 1, .5, 0))[:, None], .02, .16).add(sparkle(1.8, 36, scale=DM), .12, .13); return m.b
 @S('ub1', 1, -16)
 def _(i): m = Mix(2.8); m.add(bell(mf(50), 2.6), 0, .5).add(choir([62, 69, 74, 77, 81], 2.4, .04, 'a', 6, .8), 0, .5).add(sparkle(1.6, 24, scale=DM), .1, .15); return hall(m.b, 1.6, .7, .02, .15)
 @S('ub2', 1, -14)
 def _(i): m = Mix(3.4); [m.add(bell(mf(n), 2.4), x, .4) for n, x in ((45, .0), (50, .45), (38, .9))]; m.add(brass([26, 33, 38, 45], 2., .04, 2.8, 2600), 0, .4).add(choir([74, 77, 81, 86], 2.8, .15, 'e', 6, .75, 'a'), .02, .4).add(bolt(1.4), .05, .25); [m.add(taiko(48, 1., .6), x, .55) for x in (.45, .68, .9)]; return hall(m.b, 1.8, .7, .02, .16)
-@S('uimp', 1, -14)
+@S('uimp', 1, -9.2)
 def _(i): return strike(.8, 1.4, 3., .5, 1700, .7, .24, .014, 1, .8)
 @S('utier', 1, -13)
 def _(i): m = Mix(3.2); m.add(suck(.9, 160, 8000), 0, .3).add(choir([50, 57, 62, 66], .92, .7, 'o', 6, .03, 'a'), 0, .4).add(big(1.6, 1.1, 1., metal=.5, wet=.18), .9, 1.).add(choir([62, 66, 69, 74, 78], 2.1, .04, 'a', 6, .8), .91, .45).add(gl([74, 78, 81, 86, 90, 93], .08, 1.), 1., .22).add(bell(mf(50), 2.1), .9, .3); return m.b
@@ -366,6 +419,9 @@ def render(name):
     f, n, L = R[name]; out = []
     for i in range(n):
         seed(abs(hash_(name)) % 99991 + 131 * i); x = pan(f(i)); x = hp(x, 32); x = x / np.abs(x).max()
+        for t0, v, f0, f1, d, r in W.get(name, ()):         # Bass ausserhalb der Einschlag-Huellkurve (bleibt stehen), 5 ms spaeter (die Kante bleibt scharf)
+            q = int((t0 + .005) * SR); y = pan(wucht(d, f0 * var(i, .03), f1 * var(i, .03), rum=r)) / 1.41 * v * .62; x = np.concatenate([x, np.zeros((max(0, q + len(y) - len(x)), 2))]); x[q:q + len(y)] += y
+        if name in W: x = norm(sat(x / np.abs(x).max(), 1.5) + .25 * hp(x / np.abs(x).max(), 1500))   # weich zusammendruecken: dichter, ohne harte Verzerrung
         if L > -20.5 and len(x) > .6 * SR: x = norm(limit(x, 1.5, 1.))
         x = to(x, L); e = np.max(np.abs(x), 1); k = np.nonzero(e > .004 * e.max())[0]; x = x[:k[-1] + 1]; z = min(len(x), int(.02 * SR)); x[-z:] *= np.linspace(1, 0, z)[:, None]; out.append(x)
     return name, out
