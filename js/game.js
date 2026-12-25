@@ -4996,7 +4996,7 @@ function tutExit() { G = null; talks.length = 0; ult = null; toMain(); }
 var FLOC = {};
 function floImg(w, h, pose) { // 3D-Porträt; ohne 3D die Pixel-Ersatzfigur
   var k = w + 'x' + h + pose; if (FLOC[k]) return FLOC[k];
-  var c = null, o = pose === 'head' ? { yaw: 1.3, el: .12, bw: 16, fy: 2.44 } : { yaw: 1.25, el: .12, bw: 21, fy: 2.28 };
+  var c = null, o = pose === 'head' ? { yaw: 1.2, el: .12, bw: 14.5, fy: 2.83 } : { yaw: 1.25, el: .12, bw: 21, fy: 2.28 };
   if (r3Can() && W.L3.defs.florian) { try { var m = W.L3.model('florian'); c = W.L3.shot('florian', w, h, { b: m.bones({ q: 0, t: .6, move: 0, wind: pose === 'smug' ? .5 : 0, slam: 0 }), yaw: o.yaw, el: o.el, bw: o.bw, bh: o.bw * h / w, fy: o.fy, out: .15, noShadow: true, ra: [.75, .3, 1], rb: [1, .75, .1] }); } catch (e) { c = null; } }
   if (!c) return canvasFrom(sget('florian', 0, false, false), w, h);
   return (FLOC[k] = c);
