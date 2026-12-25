@@ -3420,7 +3420,7 @@
   }
 
   /* ---------- Urek: Faustkämpfer (14x20), Porträt, Rücken mit Neon-Leuchtturm-Tattoo ---------- */
-  var U_SK = '#c4885a', U_SKS = '#8e5a36', U_SKH = '#e8b088', U_CAP = '#1c1c2a', U_CAPH = '#3a3a52', U_GOLD = '#f5c21a', U_GOLDD = '#a07808', U_GOLDH = '#fff0a0', U_PANT = '#1a1a24', U_PANTH = '#30304a', U_WRAP = '#ece6d6', U_WRAPS = '#b8b0a0';
+  var U_SK = '#c4885a', U_SKS = '#8e5a36', U_SKH = '#e8b088', U_CAP = '#1c1c2a', U_CAPH = '#3a3a52', U_GOLD = '#f5c21a', U_GOLDD = '#a07808', U_GOLDH = '#fff0a0', U_PANT = '#1a1a24', U_PANTH = '#30304a';
   function urekF(f) {
     var c = mk(14, 20), p = painter(gx(c)), R = p.R, P = p.P, b = f ? 1 : 0;
     // Beine
@@ -3440,11 +3440,11 @@
     P(8, 4 + b, '#120a08'); P(9, 4 + b, U_SK); P(10, 5 + b, U_SK); P(5, 4 + b, U_SKS); P(8, 3 + b, '#3a2418');
     R(5, 1 + b, 5, 2, U_CAP); R(6, 0 + b, 3, 1, U_CAP); R(6, 1 + b, 2, 1, U_CAPH);
     R(2, 2 + b, 3, 1, U_CAP); R(2, 3 + b, 3, 1, '#0c0c14'); P(9, 2 + b, CY);     // Schirm hinten, Neon-Knopf
-    // Arme + nackte Fäuste (nur weiße Bandagen am Handgelenk, Deckung)
+    // Arme + nackte Fäuste (Deckung)
     var fy = f ? 10 : 9, by = f ? 10 : 11;
-    R(1, 9 + b, 2, by - 8 - b, U_SK); R(1, by - 1, 2, 1, U_WRAP);
+    R(1, 9 + b, 2, by - 8 - b, U_SK); R(1, by - 1, 2, 1, U_SK);
     R(0, by, 3, 2, U_SK); P(0, by, U_SKH); P(1, by, U_SKH); P(2, by + 1, U_SKS); R(0, by + 2, 2, 1, U_SKS);   // Knöchel oben, Finger eingerollt
-    R(10, 8 + b, 2, 2, U_SK); P(10, fy + 1, U_WRAP); P(10, fy + 2, U_WRAP);
+    R(10, 8 + b, 2, 2, U_SK); P(10, fy + 1, U_SK); P(10, fy + 2, U_SK);
     R(11, fy, 2, 3, U_SK); P(13, fy + 1, U_SK); P(12, fy, U_SKH); P(13, fy, U_SKH); P(11, fy + 2, U_SKS); P(12, fy + 2, U_SKS);
     return outline(c);
   }
@@ -3484,12 +3484,12 @@
     E(26, 12, 5, 2, U_CAPH); R(23, 16, 3, 2, U_SKS); P(24, 16, CY); P(23, 17, '#3a2418');   // Verschluss vorne, Haare
     R(7, 12, 9, 3, U_CAP); R(7, 14, 9, 1, '#0c0c14'); R(8, 12, 7, 1, U_CAPH);    // Schirm hinten
     P(33, 13, CY); P(31, 10, CY);
-    // Unterarme hoch, nackte Fäuste (Bandagen nur über Handgelenk/Mittelhand) in Deckung am Kinn
+    // Unterarme hoch, nackte Fäuste in Deckung am Kinn
     // linker Unterarm (tief, vor der Brust), rechter Unterarm hoch zum Kinn
     for (i = 0; i < 8; i++) L(5 + i, 64, 10 + i, 55, i === 0 || i === 7 ? '#6a3a1e' : (i > 4 ? U_SKH : U_SK));
     for (i = 0; i < 8; i++) L(33 + i, 44, 38 + i, 64, i === 0 || i === 7 ? '#6a3a1e' : (i < 3 ? U_SKS : U_SK));
-    function fist(x0, y0) { // Faust von vorn: vier eingerollte Finger, Daumen quer davor, Bandage am Handgelenk
-      R(x0 - 5, y0 + 3, 10, 4, U_WRAP); L(x0 - 5, y0 + 4, x0 + 4, y0 + 5, U_WRAPS); L(x0 - 5, y0 + 6, x0 + 4, y0 + 6, U_WRAPS);   // Handgelenk-Bandage
+    function fist(x0, y0) { // Faust von vorn: vier eingerollte Finger, Daumen quer davor
+      R(x0 - 5, y0 + 3, 10, 4, U_SK); L(x0 - 5, y0 + 4, x0 + 4, y0 + 5, U_SKS); L(x0 - 5, y0 + 6, x0 + 4, y0 + 6, U_SKS);   // Handgelenk
       R(x0 - 5, y0 - 4, 11, 8, U_SK); R(x0 - 4, y0 - 5, 9, 1, U_SK);              // Fingerblock (eckig, keine Polsterung)
       for (var k = 0; k < 4; k++) { var fx = x0 - 5 + k * 3;
         R(fx, y0 - 5 + (k === 0 || k === 3 ? 1 : 0), 2, 2, U_SKH);              // Knöchel-Lichter
@@ -3518,11 +3518,11 @@
     L(12, 50, 18, 54, U_SKS); L(36, 50, 30, 54, U_SKS);
     L(9, 56, 14, 62, U_SKS); L(39, 56, 34, 62, U_SKS);
     R(23, 44, 2, 18, U_SKS);
-    // Hose + Handschuhe unten
+    // Hose + Fäuste unten
     R(5, 61, 38, 3, U_PANT); R(5, 61, 38, 1, '#c81e3a');
     R(0, 58, 6, 6, U_SK); R(0, 58, 6, 1, U_SKH); P(2, 60, U_SKS); P(4, 60, U_SKS); R(0, 62, 6, 1, U_SKS);   // nackte Fäuste (Rückseite)
     R(42, 58, 6, 6, U_SK); R(42, 58, 6, 1, U_SKH); P(43, 60, U_SKS); P(45, 60, U_SKS); R(42, 62, 6, 1, U_SKS);
-    R(0, 56, 7, 2, U_WRAP); R(41, 56, 7, 2, U_WRAP); R(0, 57, 7, 1, U_WRAPS); R(41, 57, 7, 1, U_WRAPS);
+    R(0, 56, 7, 2, U_SK); R(41, 56, 7, 2, U_SK); R(0, 57, 7, 1, U_SKS); R(41, 57, 7, 1, U_SKS);
     // Nacken + Kopf von hinten (kurz rasiert)
     R(18, 28, 12, 13, U_SKS); R(20, 28, 8, 11, U_SK); L(19, 30, 19, 40, '#7a4a2a'); L(28, 30, 28, 40, '#7a4a2a');
     R(14, 19, 2, 5, U_SKS); R(32, 19, 2, 5, U_SKS); P(14, 20, U_SK); P(33, 20, U_SK);
@@ -3573,7 +3573,7 @@
   function urekIcon(id) {
     var c = mk(16, 16), g = gx(c), p = painter(g), R = p.R, P = p.P, L = p.L, E = p.E, O = p.O, i;
     if (id === 'fist') {
-      R(5, 12, 6, 3, U_WRAP); R(5, 13, 6, 1, U_WRAPS);                            // Handgelenk-Bandage
+      R(5, 12, 6, 3, U_SK); R(5, 13, 6, 1, U_SKS);                            // Handgelenk
       R(3, 4, 10, 8, '#6a3a1e'); R(4, 5, 8, 6, U_SK);                                // nackte Faust (Kontur + Haut)
       for (i = 0; i < 4; i++) { R(4 + i * 2, 5, 2, 1, U_SKH); if (i) P(4 + i * 2, 6, U_SKS); if (i) P(4 + i * 2, 7, U_SKS); }   // Knöchel + Fingerfugen
       R(4, 8, 8, 1, '#a46a42'); R(5, 9, 6, 2, U_SKH); R(5, 10, 6, 1, U_SKS);        // Gelenkfalte, Daumen quer
