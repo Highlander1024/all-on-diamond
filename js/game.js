@@ -190,7 +190,7 @@ function segDist2(px, py, ax, ay, bx, by) {
 
 /* ======================= Speicher ======================= */
 var SKEY = 'ns1024_save_v1';
-var save = { credits: 0, shop: {}, board: [], name: 'Spieler', vol: [70, 80], runs: 0, codex: {}, ach: {}, char: 'apu', map: 'airport', mode: 'classic', cleared: {}, dpsOn: false, ctrl: 'auto', autoAim: true, skins: {}, skin: 'default', skinBy: {}, nums: 0, lang: 'de', numSz: 0, seen: {}, tut: 0, mig: 0 }; // nums (Runde 10): Schadenszahlen 0 An · 1 Nur Krits · 2 Aus
+var save = { credits: 0, shop: {}, board: [], name: 'Spieler', vol: [70, 80], runs: 0, codex: {}, ach: {}, char: 'apu', map: 'airport', mode: 'classic', cleared: {}, reach: {}, dpsOn: false, ctrl: 'auto', autoAim: true, skins: {}, skin: 'default', skinBy: {}, nums: 0, lang: 'de', numSz: 0, seen: {}, tut: 0, mig: 0 }; // nums (Runde 10): Schadenszahlen 0 An · 1 Nur Krits · 2 Aus
 (function load() {
   try {
     var s = W.localStorage.getItem(SKEY);
@@ -211,6 +211,7 @@ var save = { credits: 0, shop: {}, board: [], name: 'Spieler', vol: [70, 80], ru
         if (['classic', 'endless', 'rush', 'nightmare', 'daily'].indexOf(o.mode) >= 0) save.mode = o.mode;
         if (o.rush && typeof o.rush === 'object' && !Array.isArray(o.rush)) save.rush = o.rush; // Boss-Rush: Bestzeit je Map
         if (o.cleared && typeof o.cleared === 'object' && !Array.isArray(o.cleared)) save.cleared = o.cleared;
+        if (o.reach && typeof o.reach === 'object' && !Array.isArray(o.reach)) save.reach = o.reach; // Maps mit 5 überlebten Minuten
         ['story', 'pax', 'nm'].forEach(function (k) { if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) save[k] = o[k]; }); // Story: gezeigte Kapitel, eingecheckte Passagiere
         if (typeof o.dpsOn === 'boolean') save.dpsOn = o.dpsOn;
         // Mobil: Steuerung (auto | mouse | touch), Auto-Zielen
@@ -555,7 +556,8 @@ function shopCost(it) { var l = shopLv(it.id); return round(it.base * SHOP_K * 1
 
 /* ======================= Runde 8: Charaktere · Maps · Modi ======================= */
 var CHARS = {
-  apu: { id: 'apu', name: 'APU', spr: 'apu', wep: 'katana', hp: 175, spd: 122, crit: .12, dmg: 1.45, armor: 2, ult: 'Neon-Iaido', wname: 'Katana',
+  // dr = Faktor auf erlittenen Schaden (Runde 25: Apu hält mehr aus, seine Boss-Kämpfe werden durch mehr Schaden nicht kürzer, weil Boss-HP mitwächst)
+  apu: { id: 'apu', name: 'APU', spr: 'apu', wep: 'katana', hp: 200, spd: 122, crit: .12, dmg: 1.65, armor: 3, dr: .78, ult: 'Neon-Iaido', wname: 'Katana',
     por: 'portrait', back: 'back', desc: 'Iaijutsu-Klinge, Neon-Iaido-Ulti.' },
   urek: { id: 'urek', name: 'UREK', spr: 'urek', wep: 'fist', hp: 160, spd: 124, crit: .12, dmg: 1.3, armor: 1, ult: 'Leuchtturm-Sturz', wname: 'Fäuste',
     por: 'portraitUrek', back: 'backUrek', desc: 'Aura-Kämpfer mit Leuchtturm-Tattoo. Hyper-DPS mit dickem Fell: schlägt Löcher in die Realität.' },
@@ -613,19 +615,19 @@ var MAPS = {
     bossT: [100, 200, 300, 390, 460], swarms: [40, 76, 128, 172, 224, 264, 320, 360, 416, 448], chests: [144, 240, 336, 432],
     tick: 'DURCHSAGE', stamp: 'ZOLL', sub: 'Flughafen · Terminal 10/24', finSub: 'DAS TERMINAL GEHÖRT DIR', win: 'Das Terminal ist gesäubert.' },
   karaoke: { id: 'karaoke', name: 'Karaoke-Bar „Falscher Ton"', short: 'Karaoke-Bar', len: 600, tk: TK15, ts: 1.5, col: 'mg', hx: '#ff2bd6',
-    gim: 'Wandernder Spotlight-Kreis: darin +50 % Schaden. Alle ~60 s Ohrwurm-Refrain mit Schallwellen. Mini-Spiel: Karaoke-Duell.', unlock: 'airport', hint: 'Schaffe Flughafen · Classic',
+    gim: 'Wandernder Spotlight-Kreis: darin +50 % Schaden. Alle ~60 s Ohrwurm-Refrain mit Schallwellen. Mini-Spiel: Karaoke-Duell.', unlock: 'airport', hint: 'Überlebe 5 Minuten: Flughafen',
     bossT: [120, 240, 360, 480, 570], swarms: [40, 87, 147, 200, 260, 313, 373, 427, 487, 540, 568], chests: [120, 220, 320, 420, 520],
     tick: 'MC-ANSAGE', stamp: 'BIER', sub: 'Karaoke-Bar „Falscher Ton"', finSub: 'DIE BÜHNE GEHÖRT DIR', win: 'Die Bühne ist frei. Endlich Ruhe.',
     elite: ['k_groupie', 'k_stool', 'k_bouncer'], summon: ['k_drunk', 'k_groupie'],
     pools: [['k_drunk', 'k_drunk', 'k_shot'], ['k_drunk', 'k_shot', 'k_groupie', 'k_mic'], ['k_groupie', 'k_stool', 'k_drunk', 'k_mic', 'k_shot']] },
   disco: { id: 'disco', name: 'Disco „Inferno 1024"', short: 'Disco', len: 600, tk: TK15, ts: 1.5, xpK: 1.35, col: 'bl', hx: '#4d8dff',
-    gim: 'Erreiche nacheinander 5 Plattenteller und halte sie kurz – alle 5 nötig für den Sieg, bevor die Zeit abläuft. Mini-Spiel: Dance-Off.', unlock: 'karaoke', hint: 'Schaffe Karaoke-Bar · Classic',
+    gim: 'Erreiche nacheinander 5 Plattenteller und halte sie kurz – alle 5 nötig für den Sieg, bevor die Zeit abläuft. Mini-Spiel: Dance-Off.', unlock: 'karaoke', hint: 'Überlebe 5 Minuten: Karaoke-Bar',
     bossT: [120, 240, 360, 480, 570], swarms: [40, 87, 147, 200, 260, 313, 373, 427, 487, 540, 568], chests: [120, 220, 320, 420, 520],
     tick: 'DJ-PULT', stamp: 'DROP', sub: 'Disco „Inferno 1024"', finSub: 'DER DANCEFLOOR GEHÖRT DIR', win: 'Letzter Song gespielt. Licht an.',
     elite: ['d_roller', 'd_influ', 'd_bouncer'], summon: ['d_zombie', 'd_roller'],
     pools: [['d_zombie', 'd_zombie', 'd_roller'], ['d_zombie', 'd_roller', 'd_ball', 'd_influ'], ['d_roller', 'd_influ', 'd_zombie', 'd_ball', 'd_fog']] },
   casino: { id: 'casino', name: 'Diamond Casino', short: 'Casino', len: 600, tk: TK15, ts: 1.5, col: 'ye', hx: '#ffc21a',
-    gim: 'Roulette alle ~90 s: zufälliger Modifikator für 30 s – doppelte XP, Turbo-Gegner, Gold-Regen, Krit-Fieber … Mini-Spiele: High Roller, Jackpot-Jagd.', unlock: 'disco', hint: 'Schaffe Disco · Classic',
+    gim: 'Roulette alle ~90 s: zufälliger Modifikator für 30 s – doppelte XP, Turbo-Gegner, Gold-Regen, Krit-Fieber … Mini-Spiele: High Roller, Jackpot-Jagd.', unlock: 'disco', hint: 'Überlebe 5 Minuten: Disco',
     bossT: [120, 240, 360, 480, 570], swarms: [40, 87, 147, 200, 260, 313, 373, 427, 487, 540, 568], chests: [120, 220, 320, 420, 520],
     tick: 'CROUPIER', stamp: '$$$', sub: 'Diamond Casino', finSub: 'DIE BANK GEHÖRT DIR', win: 'Die Bank ist gesprengt.',
     elite: ['c_dice', 'c_slot', 'c_vault'], summon: ['c_chip', 'c_shark'],
@@ -633,7 +635,15 @@ var MAPS = {
 };
 var MAP_ORDER = ['airport', 'karaoke', 'disco', 'casino'];
 function mapDef() { return MAPS[(G && G.map) || 'airport'] || MAPS.airport; }
-function mapUnlocked(id) { var M = MAPS[id]; return !!M && (!M.unlock || !!(save.cleared && save.cleared[M.unlock])); }
+var REACH_T = 300; // Runde 25: 5 überlebte Minuten (Classic oder Endlos) öffnen die nächste Map; Charaktere und Nightmare brauchen weiter den Classic-Sieg
+function mapReached(id) { return !!((save.cleared && save.cleared[id]) || (save.reach && save.reach[id])); }
+function mapUnlocked(id) { var M = MAPS[id]; return !!M && (!M.unlock || mapReached(M.unlock)); }
+function reachCheck() { // alle 0,5 s im Lauf; bleibt auch nach Abbruch oder Tod gespeichert
+  if (G.reachN) { if (alertT <= 0) { showAlert(TX('NEUE MAP FREI'), MAPS[G.reachN].name, 'ye', 2.6); sfx('achieve'); G.reachN = null; } return; }
+  if (G.t < REACH_T || G.dead || G.cheat || G.rush || G.tut || G.dy || mapReached(G.map)) return;
+  if (!save.reach) save.reach = {}; save.reach[G.map] = Date.now(); persist();
+  MAP_ORDER.forEach(function (id) { if (MAPS[id].unlock === G.map) G.newMap = G.reachN = id; });
+}
 function runLen() { return G ? (G.endless ? 1e9 : G.len) : RUN_LEN; }
 /* Map-Bosse (BjörN-Familie), Namen + Sprüche (erste Zeile = Auftritt) */
 var MAP_BOSS = {
@@ -1187,6 +1197,7 @@ function spawnBoss(n) {
   if (!air) e.mb = G.map;
   if (i === 4 && air) { e.prime = true; e.enr = false; e.radar = null; e.sq = null; e.chase = 1.4; }
   setBossHP(e, (air ? BOSS_HP[i] : MAP_BOSS_HP[i]) * Math.pow(1.45, cyc), BOSS_EST_S); modeBoss(e); if (MB && MB.sh) e.bsh = MB.sh[i];
+  if (G.map === 'raben' && i < 2 && !cyc && !G.rush) { e.wk = i ? .72 : .85; e.dmg *= e.wk; e.hp = e.mhp = round(e.mhp * (i ? .85 : .92)); e.hpBase = round(e.hpBase * (i ? .85 : .92)); } // Runde 25: die ersten beiden BjörN in Rabenstadt leichter (früheste Todesstelle)
   G.bossObj = e; music('boss');
   burst(e.x, e.y, 40, e.col, 160, .8, 2); ring(e.x, e.y, 60, e.col, .5);
   if (i === 4) { ring(e.x, e.y, 110, 'ye', .7); burst(e.x, e.y, 40, 'ye', 220, .9, 2); flashC = max(flashC, .35); flashCK = air ? 'cy' : e.col; punch(.6, .8, .5, .6); }
@@ -1212,7 +1223,7 @@ function bossPattern(e) {
 }
 function bossBullet(e, a, sp) {
   if (ebul.length > 500) return;
-  ebul.push({ x: e.x + cos(a) * e.r * .6, y: e.y + sin(a) * e.r * .6, vx: cos(a) * sp, vy: sin(a) * sp, l: 6, r: 3, dmg: e.prime ? 11 : e.rb != null ? 6.5 + e.bi * 1.5 : 8.5 + e.bi * 1.7, c: e.col, sh: e.bsh || null });
+  ebul.push({ x: e.x + cos(a) * e.r * .6, y: e.y + sin(a) * e.r * .6, vx: cos(a) * sp, vy: sin(a) * sp, l: 6, r: 3, dmg: (e.prime ? 11 : e.rb != null ? 6.5 + e.bi * 1.5 : 8.5 + e.bi * 1.7) * (e.wk || 1), c: e.col, sh: e.bsh || null });
 }
 function updateBoss(e, dt, dx, dy, d) {
   if (e.npc) { floNpc(e, dt); return; }
@@ -1244,7 +1255,7 @@ function updateBoss(e, dt, dx, dy, d) {
     }
     else if (k === 'charge') { ring(e.x, e.y, 70, e.col, st[1]); sfx('zap'); }
     else if (k === 'stamp') { // Zollchef Kalle: Stempel-Einschläge mit Vorwarnung
-      for (j = 0; j < st[2]; j++) addHazard('stamp', j ? P.x + rr(-55, 55) : P.x + P.vx * .3, j ? P.y + rr(-40, 40) : P.y + P.vy * .3, 26, st[1], 12 * dmgMul(G.t));
+      for (j = 0; j < st[2]; j++) addHazard('stamp', j ? P.x + rr(-55, 55) : P.x + P.vx * .3, j ? P.y + rr(-40, 40) : P.y + P.vy * .3, 26, st[1], 12 * dmgMul(G.t) * (e.wk || 1));
       sfx('runway');
     }
     else if (k === 'fan') { var fa0 = atan2(P.y - e.y, P.x - e.x) + (st[3] || 0), fn = st[2]; for (j = 0; j < fn; j++) bossBullet(e, fa0 + (j / (fn - 1) - .5) * 1.0, 108); ring(e.x, e.y, 24, e.col, .3); sfx('zap'); }
@@ -2114,7 +2125,7 @@ function killEnemy(e, a) {
 var hurtSrc = 'other';
 function hurt(d) {
   if (P.inv > 0 || G.god || ult || fin) { hurtSrc = 'other'; return; }
-  var dm = max(1, d * DMG_IN * clDmg() * (G.skDR > G.t ? .6 : 1) - ST.armor); // Runde 15: Bruchpunkt (Urek Q) −40 %
+  var dm = max(1, d * DMG_IN * clDmg() * (charDef().dr || 1) * (G.skDR > G.t ? .6 : 1) - ST.armor); // Runde 15: Bruchpunkt (Urek Q) −40 %
   G.hurtN++; G.hurtBy[hurtSrc] = round((G.hurtBy[hurtSrc] || 0) + dm); hurtSrc = 'other';
   P.hp -= dm; if (G.tut) P.hp = max(P.hp, ST.maxHp * .3); P.inv = .6; flashR = .35; addTrauma(.32); sfx('hurt');
   if (pl('rabe')) { if (!(G.rabeT > G.t)) feathers(P.x, P.y - 4, 3, 60); G.rabeT = G.t + 2; } // Runde 13: Rabenkonter
@@ -2135,7 +2146,7 @@ function hurt(d) {
 /* ======================= Katana ======================= */
 var KDMG = [1, 1.45, 1.6, 2, 2.2, 2.7, 3, 3.3], KRNG = [1, 1.18, 1.18, 1.25, 1.25, 1.4, 1.4, 1.4];
 var KAOE = 1.2; // Playtest: +20% Fläche für Katana-Linie (Reichweite, Bogen, Sicheln, Schnitte)
-var KAT_DK = .95; // Runde 10: Katana-Linie (Katana, Mondsichel) −5 % Schaden
+var KAT_DK = 1.3; // Katana-Linie (Katana, Mondsichel, Kuro). Runde 25: von .95 angehoben, Apu lag ohne Q/E weit hinter Urek und Kyra
 function katTier() { return G.wep.rache ? 3 : G.wep.mond || G.wep.kuro ? 2 : 0; }
 /* ---- Runde 15: 1-2-3-Kombo der aufgewerteten Katana – drei schnelle Schnitte in wechselnden Winkeln (der dritte größer),
    zusammen ≈ Schaden von Hieb + Nachschlag (0,55 + 0,55 + 0,75 = 1,85 × statt 1 + 0,85), eigene helle Schnitt-Sounds mit steigender Tonhöhe ---- */
@@ -4848,7 +4859,7 @@ function updateExtras(dt) {
   updateElites(dt);
   updateTicker(dt);
   if (G.apuQ) { G.apuQ.t -= dt; if (G.apuQ.t <= 0) { var q = G.apuQ; G.apuQ = null; say(q.k, true); } }
-  G.achT -= dt; if (G.achT <= 0) { G.achT = .5; achCheck(); }
+  G.achT -= dt; if (G.achT <= 0) { G.achT = .5; achCheck(); reachCheck(); }
 }
 
 /* ======================= Tutorial mit Florian (25.12.) =======================
@@ -6624,14 +6635,13 @@ function endRun(won, sub) {
   var earned = round(max(0, floor(G.kills * KILL_W / 8) + floor(tS() / 60) * 15 + G.bossKills * (RU ? 50 : 120) + G.rbKills * 60 + (won ? (RU ? 200 : 400) : 0) + G.crBonus) * arcK('cr') * (G.nm || dyOn('gold') ? 2 : 1)); // Runde 15: Arcana-Credits · Nightmare/Duty-Free ×2
   save.credits += earned; save.runs = (save.runs | 0) + 1;
   var score = RU ? G.bossKills * 1000 + (won ? max(0, 20000 - round(RU.time * 20)) : 0) : G.endless ? G.kills + floor(G.t) : G.kills * 10 + floor(G.t) * 5 + G.level * 50 + G.bossKills * 1000 + G.rbKills * 400 + (won ? 5000 : 0); // Runde 8: Endlos-Wertung = Kills + Zeit
-  // Runde 8: Freischalt-Kette (Classic geschafft → nächste Map, Flughafen → Urek)
-  var unl = [], nw0 = newsAll().map(function (n) { return n.key; });
+  // Freischalt-Kette: nächste Map nach 5 Minuten (reachCheck), Charaktere und Nightmare nach dem Classic-Sieg
+  var unl = [], nw0 = newsAll().map(function (n) { return n.key; }); if (G.newMap) { unl.push(TX('Neue Map: ') + MAPS[G.newMap].name); nw0 = nw0.filter(function (k) { return k !== 'map:' + G.newMap; }); } // Map wurde schon im Lauf frei
   if (won && G.nm && !G.cheat) { save.nm = save.nm || {}; if (!save.nm[G.map]) save.nm[G.map] = Date.now(); achUnlock('nacht'); }
   if (won && !G.endless && !RU && !G.dy && !G.cheat && !(save.cleared && save.cleared[G.map])) {
     save.cleared[G.map] = Date.now();
     if (G.map === 'airport') unl.push(TX('Urek ist jetzt spielbar!'));
     if (G.map === 'karaoke') unl.push(TX('Kyra ist jetzt spielbar!'));
-    MAP_ORDER.forEach(function (id) { if (MAPS[id].unlock === G.map) unl.push(TX('Neue Map: ') + MAPS[id].name); });
     unl.push('Nightmare · ' + mapDef().short);
   }
   lastEntryId = Date.now();
@@ -10206,7 +10216,7 @@ function renderMaps() {
   ['nightmare', 'daily'].forEach(function (k) { var b = D.querySelector('[data-act="mode-' + k + '"]'), n = b && b.querySelector('.neu'); if (!b) return; if (n) n.remove(); if (isNew('mode:' + k)) b.insertAdjacentHTML('beforeend', '<span class="neu">' + TX('NEU') + '</span>'); });
   var md = D.getElementById('modedesc');
   if (save.mode === 'nightmare' && !nmUnlocked(save.map)) save.map = MAP_ORDER.filter(nmUnlocked).pop() || save.map;
-  if (md) md.textContent = save.mode === 'nightmare' || save.mode === 'daily' ? modeDesc() : save.mode === 'rush' ? TX('Boss-Rush „BjörN-Konferenz“: erst 5 Power-Ups wählen, dann alle fünf BjörN der Map nacheinander. Keine Wellen, keine Map-Gimmicks. Wertung: reine Kampfzeit.') : save.mode === 'endless' ? TX('Endlos: kein Zeitlimit, Bosse rotieren mit steigender HP, die Schwierigkeit steigt immer weiter. Wertung: Kills + Zeit.') : TX('Classic: Zeitlimit, Bosse, Finisher und YOU SURVIVED. Classic geschafft schaltet die nächste Map frei.');
+  if (md) md.textContent = save.mode === 'nightmare' || save.mode === 'daily' ? modeDesc() : save.mode === 'rush' ? TX('Boss-Rush „BjörN-Konferenz“: erst 5 Power-Ups wählen, dann alle fünf BjörN der Map nacheinander. Keine Wellen, keine Map-Gimmicks. Wertung: reine Kampfzeit.') : save.mode === 'endless' ? TX('Endlos: kein Zeitlimit, Bosse rotieren mit steigender HP, die Schwierigkeit steigt immer weiter. Wertung: Kills + Zeit.') : TX('Classic: Zeitlimit, Bosse, Finisher und YOU SURVIVED. 5 überlebte Minuten schalten die nächste Map frei, ein Sieg neue Charaktere und Nightmare.');
   box.innerHTML = ''; box.classList.toggle('one', save.mode === 'daily'); if (save.mode === 'daily') { renderDaily(box); return; }
   MAP_ORDER.forEach(function (id) {
     var M = MAPS[id], nm = save.mode === 'nightmare', lock = nm ? !nmUnlocked(id) : !mapUnlocked(id), b = D.createElement('button');
@@ -10962,7 +10972,7 @@ W.__dbg = {
   },
   // ---- Runde 8 ----
   unlockAll: function () { MAP_ORDER.forEach(function (m) { save.cleared[m] = 1; }); persist(); if (curScreen === 'scr-chars') renderCharsR8(); if (curScreen === 'scr-maps') renderMaps(); return save.cleared; },
-  lockAll: function () { save.cleared = {}; save.char = 'apu'; save.map = 'airport'; persist(); return true; },
+  lockAll: function () { save.cleared = {}; save.reach = {}; save.char = 'apu'; save.map = 'airport'; persist(); return true; },
   go: function (map, md, ch) { // Lauf direkt starten: go('disco', 'endless', 'urek')
     if (map && MAPS[map]) save.map = map; if (MODE_N[md]) save.mode = md; if (ch && CHARS[ch]) save.char = ch;
     if (!mapUnlocked(save.map) || !charUnlocked(save.char)) W.__dbg.unlockAll();
@@ -12645,13 +12655,13 @@ function r3MapThumb(id) {
    Tagesflug: save.mode 'daily', Map + Charakter + zwei Regeln aus dem UTC-Datum (dailyDef), für alle gleich. */
 MAP_ORDER.push('bahn', 'raben');
 MAPS.bahn = { id: 'bahn', name: 'U-Bahnhof „Linie 1024"', short: 'U-Bahn', len: 600, tk: 1.3, ts: 1.5, col: 'te', hx: '#2fe6b0', tc: '#5affd0',
-  gim: 'Züge rasen über die Gleise und überrollen alles, auch dich. Locke Gegner auf die Schienen! Mini-Spiele: Gepäckband-Rallye, Sicherheitskontrolle.', unlock: 'casino', hint: 'Schaffe Casino · Classic',
+  gim: 'Züge rasen über die Gleise und überrollen alles, auch dich. Locke Gegner auf die Schienen! Mini-Spiele: Gepäckband-Rallye, Sicherheitskontrolle.', unlock: 'casino', hint: 'Überlebe 5 Minuten: Casino',
   bossT: [120, 240, 360, 480, 570], swarms: [40, 87, 147, 200, 260, 313, 373, 427, 487, 540, 568], chests: [120, 220, 320, 420, 520],
   tick: 'BAHNSTEIG', stamp: 'UNGÜLTIG', sub: 'U-Bahnhof „Linie 1024"', finSub: 'DIE LINIE GEHÖRT DIR', win: 'Endstation erreicht. Pünktlich.',
   sw: ['Umsteiger aus allen Richtungen', 'Feierabendverkehr'], elite: ['u_check', 'u_vend', 'u_sweep'], summon: ['u_dodger', 'u_rat'],
   pools: [['u_dodger', 'u_dodger', 'u_rat'], ['u_dodger', 'u_rat', 'u_check', 'u_pigeon'], ['u_check', 'u_vend', 'u_dodger', 'u_pigeon', 'u_rat']] };
 MAPS.raben = { id: 'raben', name: 'Rabenstadt', short: 'Rabenstadt', len: 600, tk: 1.36, ts: 1.5, col: 'vi', hx: '#a878ff', tc: '#c8a0ff',
-  gim: 'Der Rabe gibt: Zieh rechtzeitig eine von drei Karten. Eine ist verdeckt: Joker oder Schwarzer Peter. Mini-Spiel: Jackpot-Jagd.', unlock: 'bahn', hint: 'Schaffe U-Bahn · Classic',
+  gim: 'Der Rabe gibt: Zieh rechtzeitig eine von drei Karten. Eine ist verdeckt: Joker oder Schwarzer Peter. Mini-Spiel: Jackpot-Jagd.', unlock: 'bahn', hint: 'Überlebe 5 Minuten: U-Bahn',
   bossT: [120, 240, 360, 480, 570], swarms: [40, 87, 147, 200, 260, 313, 373, 427, 487, 540, 568], chests: [120, 220, 320, 420, 520],
   tick: 'AUSRUFER', stamp: '♦', sub: 'Endstation Rabenstadt', finSub: 'DER TISCH IST LEER', win: 'Der Rabe hat keine Karten mehr.',
   sw: ['Alle zwanzig Stühle rücken', 'Der Rabe mischt neu'], elite: ['v_doc', 'v_scare', 'v_garg'], summon: ['v_card', 'v_crow'],
