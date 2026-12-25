@@ -330,7 +330,9 @@ var BOSS_TIMES = [120, 240, 360, 480, 570]; // Runde 8: wird je Map in setupMapT
 var BOSS_NAMES = ['BjörN · Gepäck-Titan', 'BjörN.EXE', 'Turbo-BjörN', 'Mega-BjörN', 'BjörN Prime · Tower-Kontrolleur'];
 var BOSS_HP = [2312, 5750, 10580, 21160, 39675]; // Playtest 2: +15% (inkl. Prime) · Playtest 3: nochmals +15%
 var DMG_OUT = 1.1, DMG_IN = 1.242 * .97; // +10% Spielerschaden; erlittener Schaden +20% (Playtest 2: zu leicht) · Playtest 4: Gegnerschaden +15 % · Runde 10: Gegnerschaden −3 %
-var DIFF_HP = 1.2, DIFF_N = 2.484;       // Playtest 2: Gegner-HP +20%, Gegneranzahl +20% · Playtest 3: Anzahl nochmals +15% · Playtest 4: Anzahl +50 % · Runde 8: Dichte +20 %
+var MOB_K = .62, BOSS_MOB_K = .4, BOSS_SWARM_K = .4; // Runde 19 (Playtest): −38 % normale Gegner; im BjörN-Kampf Nachschub nur noch 40 %, Schwärme ebenso
+var KILL_W = 1 / MOB_K;                    // je Kill entsprechend mehr XP, Ulti-Ladung und Credits, damit das Tempo gleich bleibt
+var DIFF_HP = 1.2, DIFF_N = 2.484 * MOB_K;       // Playtest 2: Gegner-HP +20%, Gegneranzahl +20% · Playtest 3: Anzahl nochmals +15% · Playtest 4: Anzahl +50 % · Runde 8: Dichte +20 %
 var ESPD = 1.5;                          // Playtest 4: Gegner-Tempo +20 % (normale Gegner, nicht Bosse) · Runde 8: nochmals +25 %
 var BOSS_COL = ['or', 'mg', 'gr', 'rd', 'cy'];
 
@@ -955,7 +957,7 @@ function newRun() {
     dagT: .8, arT: 1, clubT: 1.5, slT: 1.2, knT: 1, rapT: .6, toxT: .5, infT: .3, hassT: 1,
     kan: null, evoQ: [], evoN: 0, banner: null, chestIdx: 0, dmgBy: {}, found: [],
     regenAcc: 0, dead: false, deadT: 0, god: false,
-    lsAcc: 0, lsBud: 0, lsShow: 0, lsShowT: 0, rerolls: REROLLS, lvStreak: [], killWin: 0, killStreakCd: 0,
+    lsAcc: 0, lsBud: 0, lsShow: 0, lsShowT: 0, rerolls: REROLLS, lvStreak: [], puK: [], puT: -1e9, puN: 0, full: false, killWin: 0, killStreakCd: 0,
     eliteT: rr(60, 75), eliteUsed: {}, eliteKills: 0, annT: rr(20, 28), annN: 0, annUsed: {}, stUsed: {}, apuQ: null,
     gemsN: 0, chests: 0, hurtN: 0, revUsed: false, primeKill: false, primeFin: false, achT: .5, achRun: [],
     hurtBy: {}, gs: null, gsT: .5, gsN: 0, aura: null, auraT: 4, autoFb: null, ultTierSeen: 0, ultBanner: null,
@@ -1000,14 +1002,14 @@ function setupMapTimes(M, endless) {
   var lc = CHEST_TIMES[CHEST_TIMES.length - 1]; for (k = 1; k <= 120; k++) CHEST_TIMES.push(lc + k * 100);
 }
 /* ======================= Boss-Rush „BjörN-Konferenz" (25.12.) =======================
-   Erst RUSH_START Upgrades wählen, dann die fünf BjörN der Map nacheinander, ohne Wellen, Events und Map-Gimmicks. Zwischen den Kämpfen gibt es
+   Erst RUSH_START Stufen (als Power-Ups zu 2–3) wählen, dann die fünf BjörN der Map nacheinander, ohne Wellen, Events und Map-Gimmicks. Zwischen den Kämpfen gibt es
    RUSH_PER Upgrades und eine Karte (Heilung, Extra-Upgrades oder Ulti). Gewertet wird die reine Kampfzeit (G.rush.time). Boss-HP sind fest (RUSH_HP),
    damit Zeiten vergleichbar sind; G.t springt je Boss auf seinen Termin im Classic-Lauf, damit Gegnerschaden und Transzendenz passen.
    G.rush = { n: aktueller Boss, ph: 'build' | 'warn' | 'fight' | 'rest', t, time, split: [Kampfzeiten], ask: Karte noch offen } · Bestzeiten: save.rush[map] = { t, char, d } */
 var RUSH_START = 14, RUSH_PER = 5, RUSH_UP = 3, RUSH_HP = [8500, 28000, 80000, 180000, 330000], RUSH_ULT = .03;
 function fmtR(s) { var n = floor(max(0, s) * 10 + .01), m = floor(n / 600), x = (n - m * 600) / 10; return m + ':' + (x < 10 ? '0' : '') + x.toFixed(1).replace('.', I18.lang() === 'en' ? '.' : ','); }
 function rushBest(map) { var r = save.rush && save.rush[map]; return r && r.t > 0 ? r : null; }
-function rushLv(n) { G.level += n; G.pend += n; G.xp = 0; G.need = xpNeed(G.level); recalc(); checkUltTier(); checkAuraStage(); }
+function rushLv(n) { G.level += n; for (var k; n > 0; n -= k) { k = n === 4 || n === 2 ? 2 : min(3, n); puAdd(k); } G.xp = 0; G.need = xpNeed(G.level); recalc(); checkUltTier(); checkAuraStage(); }
 function rushInit() {
   G.rush = { n: 0, ph: 'build', t: 0, time: 0, split: [], ask: false }; G.len = 1e9; G.cp = null; G.rou = null; G.spot = null; G.bossNext = BOSS_TIMES.length; G.eliteT = G.rbT = G.annT = 1e9; G.t = 1;
   rushLv(RUSH_START);
@@ -1019,7 +1021,7 @@ function rushAsk() { // Karte zwischen den Kämpfen
 }
 function rushCard(id) {
   if (id === 'heal') return { icon: 'heal', name: TX('Kaffeepause'), kind: TX('TAGESORDNUNG'), lv: 0, desc: TX('Heilt 70 % deiner HP.'), rar: -1 };
-  if (id === 'up') return { icon: 'lern', name: TX('Überstunden'), kind: TX('TAGESORDNUNG'), lv: 0, desc: TX('3 zusätzliche Upgrades.'), rar: -1 };
+  if (id === 'up') return { icon: 'lern', name: TX('Überstunden'), kind: TX('TAGESORDNUNG'), lv: 0, desc: TX('Ein zusätzliches Power-Up mit 3 Stufen.'), rar: -1 };
   return { icon: 'kraft', name: TX('Chefsache'), kind: TX('TAGESORDNUNG'), lv: 0, desc: TX('Ulti sofort voll geladen, +20 % HP.'), rar: -1 };
 }
 function rushApply(id) {
@@ -1071,7 +1073,7 @@ function addTrauma(v) { trauma = min(1, trauma + v); }
 function doHitstop(d, cdv) { if (hitstopCd > 0) return; hitstop = max(hitstop, d); hitstopCd = cdv || .22; }
 
 /* ======================= Gegner ======================= */
-var ECAP = 1325; // Runde 8: +20 %
+var ECAP = 850; // Runde 8: +20 %
 var ECAP_OLD = 1104; // Playtest 2: +20% Gegner · Playtest 3: +15% · Playtest 4: +50 % (Ziel max. 828 + Schwärme)
 function spawnEnemy(type, x, y, hm) {
   if (en.length >= ECAP) return null;
@@ -1098,8 +1100,8 @@ function updateSpawns(dt) {
   if (dbgNoSpawn) return;
   var t = G.t;
   wvUpdate(dt); evUpdate(dt); // Runde 11
-  var bossK = 1; for (var i = 0; i < en.length; i++) if (en[i].boss && !en[i].dead) bossK = min(bossK, en[i].rb != null ? .85 : .65);
-  var tc = tS(t), target = min(994, (18 + tc * .7 * (G.map !== 'airport' ? .8 : 1)) * DIFF_N) * bossK * (bufOn('boo') ? 1.35 : 1) * min(1.6, arcK('cnt')); // Runde 15: Arcana-Fluch +Gegner (gedeckelt, ECAP bleibt)
+  var bossK = 1; for (var i = 0; i < en.length; i++) if (en[i].boss && !en[i].dead) bossK = min(bossK, en[i].rb != null ? .7 : BOSS_MOB_K);
+  var tc = tS(t), target = min(994 * MOB_K, (18 + tc * .7 * (G.map !== 'airport' ? .8 : 1)) * DIFF_N) * bossK * (bufOn('boo') ? 1.35 : 1) * min(1.6, arcK('cnt')); // Runde 15: Arcana-Fluch +Gegner (gedeckelt, ECAP bleibt)
   G.spawnT -= dt;
   if (G.spawnT <= 0) {
     G.spawnT = .1;
@@ -1136,16 +1138,17 @@ function swarm(i) {
   var MP = mapDef(); if (MP.pools) pool = MP.pools[t < 200 ? 0 : t < 480 ? 1 : 2];
   showAlert(TX('SCHWARM!'), MP.id === 'karaoke' ? (i % 4 ? TX('Die Polonaise kommt') : TX('Das Publikum kreist dich ein')) : MP.id === 'disco' ? (i % 4 ? TX('Formation auf der Tanzfläche') : TX('Tanzkreis um dich herum')) : MP.id === 'casino' ? (i % 4 ? TX('Die Bank schickt Verstärkung') : TX('Alle Tische gegen dich')) : (i % 4 ? TX('Formation im Anflug') : TX('Sie kreisen dich ein')), 'mg', 2);
   addTrauma(.25);
+  var bk = evBossOn() ? BOSS_SWARM_K : 1; // Runde 19: im BjörN-Kampf nur kleine Schwärme
   var V = wvState(), kind = i % 4 === 0 ? 0 : i % 2 ? 1 : 2; // Runde 11: 0 Kessel (Ring mit breiter Lücke, selten) · 1 Wand · 2 Bogen aus der Hauptrichtung
   if (kind !== 1) {
-    n = round(min(70, 34 + floor(t / 12)) * DIFF_N * (kind === 2 ? .7 : 1));
+    n = round(min(70, 34 + floor(t / 12)) * DIFF_N * bk * (kind === 2 ? .7 : 1));
     var R = max(PVW, PVH) * .62, gw = 1.9, a0 = kind === 0 ? V.gap + gw / 2 : V.a - 1.2, span = kind === 0 ? TAU - gw : 2.4;
     for (k = 0; k < n; k++) {
       var a = a0 + k / max(1, n - 1) * span; type = pick(pool); if (type === 'mech' && rnd() < .7) type = 'cyborg';
       var se = spawnEnemy(type, P.x + cos(a) * R, P.y + sin(a) * R, hm); if (se) initMob(se, true);
     }
   } else { // Linie / Wand
-    n = round(min(60, 28 + floor(t / 14)) * DIFF_N);
+    n = round(min(60, 28 + floor(t / 14)) * DIFF_N * bk);
     var dir = V.a + PI + rr(-.3, .3), dx = cos(dir), dy = sin(dir), px = -dy, py = dx, D0 = max(PVW, PVH) * .62;
     for (k = 0; k < n; k++) {
       var off = (k / (n - 1) - .5) * max(PVW, PVH) * 1.3; type = pick(pool); if (type === 'mech') type = 'bag';
@@ -2046,7 +2049,7 @@ function killEnemy(e, a) {
   if (e.gob) { gobDown(e); return; }
   if (e.type === 'bomb') { addHazard('bomb', e.x, e.y, 24, .9, 8 * dmgMul(G.t)); sfx('zap'); } // Duty-Free-Bombe: Explosion nach Vorwarnung
   if (e.selfDet) { burst(e.x, e.y, 10, 'ye', 90, .3); return; }
-  G.kills++; G.killWin++; if (G.wep.hass && G.shades) hassKill(e); if (G.kills % 25 === 0 && pl('kampf')) G.ult = min(1, G.ult + .01); // Runde 13: Kiai (Kampfgeist)
+  G.kills++; G.killWin++; if (G.wep.hass && G.shades) hassKill(e); if (G.kills % 25 === 0 && pl('kampf')) G.ult = min(1, G.ult + .01 * KILL_W); // Runde 13: Kiai (Kampfgeist)
   G.ult = min(1, G.ult + (e.boss ? (e.rb != null ? ULT_RBOSS : ULT_BOSS) : ultFill() * (e.big ? 4 : e.type === 'mech' ? 2.5 : e.type === 'turret' || e.type === 'android' ? 2 : 1)));
   // Neon-Tod (Runde 10: bei Massen-Kills im selben Frame nur noch wenige Funken)
   if (R3) r3Kill(e, a);
@@ -3289,9 +3292,31 @@ function updatePickups(dt) {
   }
 }
 function dmgNumHeal(h, small) { var n = nums[nIdx]; nIdx = (nIdx + 1) % NCAP; n.k = 0; n.x = P.x + (small ? rr(-6, 6) : 0); n.y = P.y - (small ? 12 : 16); n.vx = 0; n.vy = small ? -30 : -40; n.v = '+' + h; n.s = n.v; n.st = small ? 'hs' : 'hl'; n.e = null; n.c = small ? 'hs' : 'heal'; n.l = n.m = small ? .7 : 1; }
+/* Runde 19: Power-Ups statt Dauer-Level-ups. Level laufen ohne Pause weiter (Ulti-Stufen, Aura, lateDmgK wie bisher). Eine Auswahl gibt es
+   nur auf Power-Up-Leveln (bis 10 jedes 2., danach jedes 3.), dafür mit 2 bzw. 3 Stufen je Karte und mindestens PU_GAP s Spielzeit Abstand.
+   G.pend = offene Power-Ups, G.puK = deren Stufenzahl (fehlt ein Eintrag, zählt puSteps()), G.full = alles ausgebaut → jedes Level zählt als Überlauf. */
+var PU_GAP = 15;
+function puAt(lv) { return lv <= 10 ? lv % 2 === 0 : (lv - 10) % 3 === 0; }
+function puSteps(lv) { return (lv || G.level) <= 10 ? 2 : 3; }
+function puAdd(k) { G.pend++; G.puK.length = min(G.puK.length, G.pend - 1); while (G.puK.length < G.pend - 1) G.puK.push(puSteps()); G.puK.push(k); }
+function puNow() { return G.puK[0] || puSteps(); } // Stufen der aktuellen Auswahl
+function puReady() { if (G.full && !allFallback(buildChoices())) G.full = false; return G.full || !!G.rush || G.t - G.puT >= PU_GAP; }
+function puProg() { // Fortschritt bis zum nächsten Power-Up: { f: 0–1, n: [Level-Marken 0–1] }
+  if (G.full) return { f: clamp(G.xp / G.need, 0, 1), n: [] };
+  if (G.pend > 0) return { f: 1, n: [], rdy: true };
+  var a = G.level, b = G.level + 1, l, sum = 0, done = 0, n = []; while (a > 1 && !puAt(a)) a--; while (!puAt(b)) b++;
+  for (l = a; l < b; l++) { if (l > a) n.push(sum); if (l < G.level) done += xpNeed(l); sum += xpNeed(l); }
+  return { f: clamp((done + G.xp) / sum, 0, 1), n: n.map(function (v) { return v / sum; }) };
+}
+function levelPop() { // Level ohne Auswahl: kurzes Licht an der Figur, das Spiel läuft weiter
+  floatLabel('LV ' + G.level, '#7ff6ff'); ring(P.x, P.y, 26, 'cy', .35); part(P.x, P.y, 0, 0, .25, 'cy', 34, 3);
+  for (var i = 0; i < 8; i++) part(P.x + rr(-6, 6), P.y + rr(-2, 8), rr(-14, 14), rr(-80, -40), rr(.3, .5), 'cy', 1, 0, 2);
+}
 function gainXp(v) {
-  G.xp += v * ST.xp * (G.rouMod === 'xp' ? 2 : 1) * (mapDef().xpK || 1) * G_TS * (G_TS > 1.3 ? 1.14 : 1.1); // Runde 11: komprimierte Runs → XP × Zeitfaktor (+ Ausgleich für langsamere Gegner/weniger Kontakt-Kills) // Runde 9: Disco-Gegner kommen nur im Takt → mehr XP je Kill // Runde 8: Casino „Doppelte XP"
-  while (G.xp >= G.need) { G.xp -= G.need; G.level++; G.need = xpNeed(G.level); G.pend++; }
+  var up = false;
+  G.xp += v * KILL_W * ST.xp * (G.rouMod === 'xp' ? 2 : 1) * (mapDef().xpK || 1) * G_TS * (G_TS > 1.3 ? 1.14 : 1.1); // Runde 11: komprimierte Runs → XP × Zeitfaktor (+ Ausgleich für langsamere Gegner/weniger Kontakt-Kills) // Runde 9: Disco-Gegner kommen nur im Takt → mehr XP je Kill // Runde 8: Casino „Doppelte XP"
+  while (G.xp >= G.need) { G.xp -= G.need; G.level++; G.need = xpNeed(G.level); up = true; if (G.full) G.pend++; else if (puAt(G.level)) puAdd(puSteps()); }
+  if (up) { if (!G.full && !G.pend) levelPop(); G.lvStreak.push(G.t); while (G.lvStreak.length && G.t - G.lvStreak[0] > 25) G.lvStreak.shift(); if (G.lvStreak.length >= 5 && say('level')) G.lvStreak.length = 0; }
   checkUltTier(); checkAuraStage();
 }
 
@@ -3338,15 +3363,16 @@ function choicePartners(c) {
 }
 // Fortschritt einer Evolution? → {prog: bool, ev: 0 | 2 (ermöglicht Evolution) | 3 (ermöglicht Transzendenz)}
 function evoProgress(c, key) {
+  var n = puNow();
   key = key || evoKeyPassives();
   if (c.t === 'w') {
     var W0 = WEAPONS[c.id], l = G.wep[c.id] | 0, EL = evoL(W0); if (!EL.length) return { prog: false, ev: 0 };
     var anyP = EL.some(function (ev) { return pl(ev.pas) >= 1; });
-    return { prog: l > 0 || anyP, ev: l + 1 >= W0.max && anyP ? 2 : 0 };
+    return { prog: l > 0 || anyP, ev: l + n >= W0.max && anyP ? 2 : 0 };
   }
   if (c.t === 'p' && key[c.id]) {
     var K = key[c.id], lv = pl(c.id);
-    if (K.tier === 3) return { prog: true, ev: lv + 1 === TRANS_LV ? 3 : 0 };
+    if (K.tier === 3) return { prog: true, ev: lv < TRANS_LV && lv + n >= TRANS_LV ? 3 : 0 };
     var F = WEAPONS[K.from]; return { prog: true, ev: lv === 0 && (G.wep[K.from] | 0) >= F.max ? 2 : 0 };
   }
   return { prog: false, ev: 0 };
@@ -3379,22 +3405,27 @@ function buildChoices() {
   for (i = 0; i < out.length; i++) { var ep = evoProgress(out[i], key); out[i].ev = ep.ev; out[i].prog = ep.prog; }
   return out;
 }
+function mulDesc(d, k) { // '+15% Schaden' × 3 → '+45% Schaden'; Zusatzregeln hinter ' · ' bleiben unverändert
+  if (k < 2) return d; var a = d.split(' · ');
+  a[0] = a[0].replace(/([+−])(\d+)(?:([.,])(\d+))?/g, function (m, sg, i, c, f) { var v = parseFloat(i + '.' + (f || 0)) * k; return sg + String(round(v * 100) / 100).replace('.', c || '.'); });
+  return a.join(' · ');
+}
 function choiceInfo(c) {
   if (c.t === 'r') return rushCard(c.id);
   if (c.t === 'w') {
-    var W0 = WEAPONS[c.id], l = (G.wep[c.id] | 0) + 1, hint = '';
+    var W0 = WEAPONS[c.id], l0 = G.wep[c.id] | 0, l = min(W0.max, l0 + puNow()), hint = '';
     var EL = evoL(W0).filter(function (ev) { return pasOk(ev.pas); });
     if (EL.length) hint = TX('Evolution: Stufe ') + W0.max + ' + ' + EL.map(function (ev) { return PASSIVES[ev.pas].name + ' → ' + evoName(ev.to); }).join(TX(' · oder ')) + TX(' (Datenkern / Diamant-Truhe)');
     if (c.ev === 2) hint = TX('ERMÖGLICHT EVOLUTION → ') + EL.filter(function (ev) { return pl(ev.pas) >= 1; }).map(function (ev) { return evoName(ev.to); }).join(' / ') + '!';
-    return { icon: W0.icon, name: W0.name, kind: W0.rar === 1 ? TX('SELTENE WAFFE') : TX('WAFFE'), lv: l, nw: l === 1, desc: W0.desc[l - 1], rar: W0.rar, hint: hint, ht: 2 };
+    return { icon: W0.icon, name: W0.name, kind: W0.rar === 1 ? TX('SELTENE WAFFE') : TX('WAFFE'), lv: l, l0: l0, ex: l0 + puNow() - l, nw: !l0, desc: W0.desc.slice(l0, l).join('\n'), rar: W0.rar, hint: hint, ht: 2 };
   }
   if (c.t === 'p') {
-    var P0 = PASSIVES[c.id], pl2 = (G.pas[c.id] | 0) + 1, key = evoKeyPassives()[c.id], h2 = '';
+    var P0 = PASSIVES[c.id], p0 = G.pas[c.id] | 0, pl2 = min(5, p0 + puNow()), key = evoKeyPassives()[c.id], h2 = '';
     if (key) h2 = key.tier === 3 ? (pl2 >= TRANS_LV ? (G.t >= transT() ? TX('ERMÖGLICHT TRANSZENDENZ → ') : TX('Ab ') + fmtT(transT()) + TX(' bereit: ')) : TX('Stufe ') + TRANS_LV + ' → ') + (save.codex[key.to] ? WEAPONS[key.to].name : '???') + '!' + (RED[key.to] && save.codex[key.to] ? TX(' (ersetzt alle Waffen)') : '') : (c.ev === 2 ? TX('ERMÖGLICHT EVOLUTION → ') : TX('Schlüssel für ')) + (save.codex[key.to] ? WEAPONS[key.to].name : '???');
     if (P0.char && !h2) h2 = TX('Exklusiver Perk von ') + CHARS[P0.char].name + TX(' · Schlüssel für ') + evoName(kitOf(P0.char).legendary);
-    return { icon: P0.icon, name: P0.name, kind: P0.char ? 'PERK · ' + CHARS[P0.char].name : TX('MODUL'), perk: !!P0.char, lv: pl2, nw: pl2 === 1, desc: P0.d + (pl2 > 1 ? TX(' (gesamt ×') + pl2 + ')' : ''), rar: -1, hint: h2, ht: key ? key.tier : 0 };
+    return { icon: P0.icon, name: P0.name, kind: P0.char ? 'PERK · ' + CHARS[P0.char].name : TX('MODUL'), perk: !!P0.char, lv: pl2, l0: p0, ex: p0 + puNow() - pl2, nw: !p0, desc: mulDesc(P0.d, pl2 - p0), rar: -1, hint: h2, ht: key ? key.tier : 0 };
   }
-  if (c.t === 's') { var SD = SKILLS[c.id], sl = (G.skLv | 0) + 2; return { icon: SD.icon, name: SD.name + (skSlot(1) ? ' + ' + skSlot(1).def.name : ''), kind: TX('FÄHIGKEITEN · Q + E'), perk: true, lv: sl, nw: false, desc: SK_UP[sl - 2].t, rar: -1, hint: TX('Q + E · Stufe ') + sl + '/' + (SK_UP.length + 1), ht: 0 }; } // Runde 14
+  if (c.t === 's') { var SD = SKILLS[c.id], s0 = (G.skLv | 0) + 1, sl = min(SK_UP.length + 1, s0 + puNow()); return { icon: SD.icon, name: SD.name + (skSlot(1) ? ' + ' + skSlot(1).def.name : ''), kind: TX('FÄHIGKEITEN · Q + E'), perk: true, lv: sl, l0: s0, ex: s0 + puNow() - sl, nw: false, desc: SK_UP.slice(s0 - 1, sl - 1).map(function (u) { return u.t; }).join('\n'), rar: -1, hint: TX('Q + E · Stufe ') + sl + '/' + (SK_UP.length + 1), ht: 0 }; } // Runde 14
   if (c.id === 'heal') return { icon: 'heal', name: TX('Ramen-Pause'), kind: 'BONUS', lv: 0, nw: false, desc: TX('Stellt 40% HP wieder her.'), rar: -1 };
   return { icon: 'credits', name: TX('Credit-Chip'), kind: 'BONUS', lv: 0, nw: false, desc: TX('+40 Credits für den Shop.'), rar: -1 };
 }
@@ -3406,6 +3437,18 @@ function applyChoice(c) {
   else if (c.id === 'heal') { P.hp = min(ST.maxHp, P.hp + ST.maxHp * .4); }
   else G.crBonus += 40;
   recalc();
+}
+function puRoom(c) { return c.t === 'w' ? WEAPONS[c.id].max - (G.wep[c.id] | 0) : c.t === 'p' ? 5 - (G.pas[c.id] | 0) : c.t === 's' ? SK_UP.length - (G.skLv | 0) : 1; }
+function puBonus() { // übrige Stufe: zufälliges eigenes Upgrade, sonst ein beliebiges aus dem Pool
+  var own = [], k, c; for (k in G.wep) if (WEAPONS[k].rar < 2) own.push({ t: 'w', id: k }); for (k in G.pas) own.push({ t: 'p', id: k });
+  own = own.filter(function (o) { return puRoom(o) > 0; });
+  c = own.length ? pick(own) : buildChoices()[0]; return c.t === 'f' ? null : c;
+}
+function applyPack(c) { // Karte mit mehreren Stufen anwenden; was nicht mehr passt, geht in ein anderes Upgrade, zuletzt in den Überlauf
+  var n = c.t === 'f' || c.t === 'r' ? 1 : puNow(), m = min(n, puRoom(c)), i, b, got = {};
+  for (i = 0; i < m; i++) applyChoice(c);
+  for (; i < n; i++) { b = puBonus(); if (!b) { G.ovN += n - i; recalc(); break; } applyChoice(b); got[b.t + ':' + b.id] = b; }
+  for (i in got) { b = got[i]; floatLabel('+' + (b.t === 'w' ? WEAPONS[b.id].name + ' Lv ' + G.wep[b.id] : b.t === 'p' ? PASSIVES[b.id].name + ' Lv ' + G.pas[b.id] : SKILLS[b.id].name), '#ffd84a'); }
 }
 function iconCanvas(id, sz) { // doppelt aufgelöst (scharf auf Retina), Anzeigegröße kommt aus dem CSS
   var n = max(sz, min(192, sz * 2)), cv2 = mk(n, n), x = cv2.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
@@ -3473,8 +3516,9 @@ function renderCards(box) {
     b.appendChild(iconCanvas(inf.icon, 48));
     b.insertAdjacentHTML('beforeend', '<span class="nm">' + esc(inf.name) + '</span>' +
       (inf.rar >= 1 ? '<span class="rar ' + RAR[inf.rar].cls + '">' + esc(RAR[inf.rar].n) + '</span>' : c.ev ? '<span class="rar ' + RAR[c.ev].cls + '">' + (c.ev === 3 ? TX('TRANSZENDENZ-SCHLÜSSEL') : TX('EVOLUTIONS-SCHLÜSSEL')) + '</span>' : '') +
-      (inf.lv ? '<span class="lv' + (inf.nw ? ' new' : '') + '">' + (inf.nw ? TX('NEU') : TX('Stufe ') + inf.lv) + '</span>' : '<span class="lv">BONUS</span>') +
-      '<span class="ds">' + esc(inf.desc) + '</span>' +
+      (inf.lv ? '<span class="lv new">' + (inf.nw ? TX('NEU') + ' · ' + TX('Stufe ') : TX('Stufe ') + inf.l0 + ' ➜ ') + inf.lv + '</span>' : '<span class="lv">BONUS</span>') +
+      '<span class="ds">' + String(inf.desc).split('\n').map(function (d) { return '<span class="dl">' + esc(d) + '</span>'; }).join('') + '</span>' +
+      (inf.ex > 0 ? '<span class="pux">' + (inf.ex > 1 ? TX('+2 Stufen für andere Upgrades') : TX('+1 Stufe für ein anderes Upgrade')) + '</span>' : '') +
       partnerHTML(choicePartners(c), false) +
       (inf.hint ? '<span class="evh t' + (c.ev || inf.ht) + '">' + esc(inf.hint) + '</span>' : ''));
     b.addEventListener('click', function () { if (tapGuard()) return; chooseCard(i); });
@@ -3491,18 +3535,17 @@ function renderCards(box) {
   if (fbh) fbh.style.display = fbAll ? '' : 'none';
   var rb = D.getElementById('reroll');
   if (rb) { rb.textContent = TX('Neu würfeln (') + G.rerolls + ')'; rb.disabled = G.rerolls <= 0; rb.style.display = fbAll || curChoices[0].t === 'r' ? 'none' : ''; }
-  var lh = D.querySelector('#scr-level h2'); if (lh) lh.textContent = curChoices[0].t === 'r' ? TX('SITZUNGSPAUSE') : G.rush ? TX('NOCH ') + G.pend + TX(' UPGRADES') : 'LEVEL UP!';
+  var lh = D.querySelector('#scr-level h2'); if (lh) lh.textContent = curChoices[0].t === 'r' ? TX('SITZUNGSPAUSE') : G.rush && G.pend > 1 ? TX('NOCH ') + G.pend + TX(' POWER-UPS') : 'POWER-UP!';
 }
 function openLevelUp() {
   curChoices = buildChoices();
-  if (allFallback(curChoices)) { overflowLevel(); return; } // Runde 8: alles ausgebaut → automatischer Überlauf-Bonus statt Ramen/Credits
-  levelOpen = true; rrBusy = false; tapMark();
+  G.full = allFallback(curChoices);
+  if (G.full) { overflowLevel(); return; } // Runde 8: alles ausgebaut → automatischer Überlauf-Bonus statt Ramen/Credits
+  levelOpen = true; rrBusy = false; tapMark(); G.puT = G.t; G.puN++;
   sfx('levelup');
-  var box = D.getElementById('cards'); if (!box) { levelOpen = false; G.pend = 0; return; }
+  var box = D.getElementById('cards'); if (!box) { levelOpen = false; G.pend = 0; G.puK.length = 0; return; }
   box.classList.remove('shuffle');
   renderCards(box);
-  G.lvStreak.push(G.t); while (G.lvStreak.length && G.t - G.lvStreak[0] > 25) G.lvStreak.shift();
-  if (G.lvStreak.length >= 3 || G.pend >= 3) { if (say('level')) G.lvStreak.length = 0; }
   showScreen('scr-level');
   setTimeout(function () { var f = box.querySelector('.card'); if (f && levelOpen) try { f.focus({ preventScroll: true }); } catch (e) {} }, 60);
 }
@@ -3525,13 +3568,13 @@ function reroll() {
 function chooseCard(i) {
   if (!levelOpen || rrBusy || !curChoices[i]) return;
   var c = curChoices[i];
-  sfx('click'); applyChoice(c);
-  G.pend = max(0, G.pend - 1);
+  sfx('click'); applyPack(c);
+  G.pend = max(0, G.pend - 1); if (c.t !== 'r') G.puK.shift();
   levelOpen = false;
   showScreen(null);
   P.inv = max(P.inv, .6);
   upgradeFx(c);
-  if (G.pend > 0) setTimeout(function () { if (mode === 'play' && !levelOpen && !evoOpen && !ended && !paused && G.pend > 0) openLevelUp(); }, 120);
+  if (G.pend > 0) setTimeout(function () { if (mode === 'play' && !levelOpen && !evoOpen && !ended && !paused && G.pend > 0 && puReady()) openLevelUp(); }, 120);
 }
 
 /* ======================= Evolution / Transzendenz ======================= */
@@ -3573,7 +3616,7 @@ function openEvo() {
     if (mine.length) c = mine.concat(c.filter(function (x) { return !isMine(x); })).slice(0, 3);
   }
   if (!c.length) { // keine Evolution möglich → klassische Belohnung
-    if (kind === 'core') { G.pend++; showAlert(TX('DATENKERN'), TX('+1 Level · +60 Credits'), 'cy', 2); }
+    if (kind === 'core') { puAdd(puSteps()); showAlert(TX('DATENKERN'), TX('+1 Power-Up · +60 Credits'), 'cy', 2); }
     else {
       G.crBonus += 50; P.hp = min(ST.maxHp, P.hp + ST.maxHp * .25); for (var j = 0; j < gems.length; j++) gems[j].pull = true;
       showAlert(TX('DIAMANT-TRUHE'), TX('+50 Credits · Heilung · XP-Sog'), 'ye', 2);
@@ -3652,7 +3695,7 @@ function ultPal(tr, rc) { // Runde 8 Fix: Rache-Palette übernimmt Schaden/Decke
 var ULT_LV = [0, 30, 50]; // Playtest 4: SHIN ab Level 50
 /* Playtest 3: Ulti lädt deutlich langsamer (≈ 2–3 Ultis pro normalem 10-Minuten-Lauf). Kills pro Ladung steigen mit jeder Nutzung. Playtest 4: +30 % schneller (2200 → 1692) */
 var ULT_K0 = 1538, ULT_KU = 1.7, ULT_BOSS = .12, ULT_RBOSS = .06; // Kills für die n-te Ladung ≈ 2200 · 1,7^n (Großgegner zählen mehrfach), Bosse geben einen kleinen Bonus
-function ultFill() { return arcK('ult') / (ULT_K0 * Math.pow(ULT_KU, G.ultUses)); }
+function ultFill() { return KILL_W * arcK('ult') / (ULT_K0 * Math.pow(ULT_KU, G.ultUses)); }
 function ultTier() { return G ? (G.level >= ULT_LV[2] ? 2 : G.level >= ULT_LV[1] ? 1 : 0) : 0; }
 function checkUltTier() { // Ulti-Entwicklung ankündigen (Banner + Alarm), sobald Level 30 / 50 erreicht
   if (!G) return;
@@ -4763,7 +4806,7 @@ function update(dt) {
   if (mode !== 'play') { menuX += 22 * dt; menuY += 8 * dt; updateParticles(dt); return; }
   if (levelOpen && dbgAuto) {
     var dk = dbgPickFn ? dbgPickFn(curChoices.map(function (c) { return c.t + ':' + c.id; })) | 0 : 0;
-    if (dk < 0) { levelOpen = false; G.pend = 0; showScreen(null); } else chooseCard(clamp(dk, 0, curChoices.length - 1));
+    if (dk < 0) { levelOpen = false; G.pend = 0; G.puK.length = 0; showScreen(null); } else chooseCard(clamp(dk, 0, curChoices.length - 1));
   }
   if (evoOpen && dbgAuto && realT - evoT0 > 1.3) claimEvo(0);
   if (paused || levelOpen || evoOpen || ended) { if (TC.joy || TC.aim) tcReset(); return; }
@@ -4808,7 +4851,7 @@ function update(dt) {
   updateParticles(dt); updateNums(dt);
   flushHits(dt);
   if (G.evoQ.length && !levelOpen && !evoOpen && !G.dead && !ult) openEvo();
-  else if (G.pend > 0 && !levelOpen && !evoOpen && !G.dead && !ult) openLevelUp();
+  else if (G.pend > 0 && !levelOpen && !evoOpen && !G.dead && !ult && puReady()) openLevelUp();
 }
 
 /* ======================= Rendering ======================= */
@@ -6160,9 +6203,10 @@ function drawHUD() {
   ctx.textBaseline = 'alphabetic'; ctx.imageSmoothingEnabled = true;
   var sh = ctx.createLinearGradient(0, 0, 0, 46); sh.addColorStop(0, 'rgba(6,2,20,.62)'); sh.addColorStop(1, 'rgba(6,2,20,0)'); ctx.fillStyle = sh; ctx.fillRect(-60, 0, VW + 120, 46);
   // Erfahrungsleiste: schmale Lichtlinie ganz oben
-  var fr = clamp(G.xp / G.need, 0, 1);
+  var PG = puProg(), fr = PG.f; // Runde 19: Leiste zeigt den Weg bis zum nächsten Power-Up, Marken = Level dazwischen
   ctx.fillStyle = 'rgba(6,3,20,.9)'; ctx.fillRect(-60, 0, VW + 120, 4.4);
-  var xg = ctx.createLinearGradient(0, 0, VW, 0); xg.addColorStop(0, '#0a78ff'); xg.addColorStop(.6, '#00e4ff'); xg.addColorStop(1, '#a8fbff'); ctx.fillStyle = xg; ctx.fillRect(0, .8, VW * fr, 2.8);
+  var xg = ctx.createLinearGradient(0, 0, VW, 0); xg.addColorStop(0, PG.rdy ? '#ff9a00' : '#0a78ff'); xg.addColorStop(.6, PG.rdy ? '#ffe600' : '#00e4ff'); xg.addColorStop(1, PG.rdy ? '#fff3a0' : '#a8fbff'); ctx.fillStyle = xg; ctx.fillRect(0, .8, VW * fr, 2.8);
+  ctx.fillStyle = 'rgba(255,255,255,.75)'; for (i = 0; i < PG.n.length; i++) ctx.fillRect(VW * PG.n[i] - .4, .4, .8, 3.6);
   ctx.globalCompositeOperation = 'lighter'; glowAt('cy', VW * fr, 2.2, 12, .75); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   ctx.fillStyle = 'rgba(255,43,214,.8)'; ctx.fillRect(-60, 4.4, VW + 120, .6);
   // Zeit
@@ -6320,7 +6364,7 @@ function endRun(won, sub) {
   ended = true; paused = false; levelOpen = false; evoOpen = false; arcMode = null; arcDraw = null; redOffer = null;
   achCheck();
   var RU = G.rush, rec = RU && rushEnd(won);
-  var earned = round(max(0, floor(G.kills / 8) + floor(tS() / 60) * 15 + G.bossKills * (RU ? 50 : 120) + G.rbKills * 60 + (won ? (RU ? 200 : 400) : 0) + G.crBonus) * arcK('cr')); // Runde 15: Arcana-Credits
+  var earned = round(max(0, floor(G.kills * KILL_W / 8) + floor(tS() / 60) * 15 + G.bossKills * (RU ? 50 : 120) + G.rbKills * 60 + (won ? (RU ? 200 : 400) : 0) + G.crBonus) * arcK('cr')); // Runde 15: Arcana-Credits
   save.credits += earned; save.runs = (save.runs | 0) + 1;
   var score = RU ? G.bossKills * 1000 + (won ? max(0, 20000 - round(RU.time * 20)) : 0) : G.endless ? G.kills + floor(G.t) : G.kills * 10 + floor(G.t) * 5 + G.level * 50 + G.bossKills * 1000 + G.rbKills * 400 + (won ? 5000 : 0); // Runde 8: Endlos-Wertung = Kills + Zeit
   // Runde 8: Freischalt-Kette (Classic geschafft → nächste Map, Flughafen → Urek)
@@ -6711,7 +6755,7 @@ function skyBolts(x, y, n, col, small, thin) { // Blitz aus dem Himmel (vom ober
 }
 /* ---- Alles ausgebaut: jedes Level gibt automatisch Schaden/Krit-Schaden/etwas Tempo ---- */
 function overflowLevel() {
-  var n = max(1, G.pend); G.pend = 0; G.ovN += n; G.crBonus += 5 * n;
+  var n = max(1, G.pend); G.pend = 0; G.puK.length = 0; G.ovN += n; G.crBonus += 5 * n;
   recalc();
   floatLabel(TX('ÜBERLAUF +') + 8 * n + '% DMG · +' + 15 * n + TX('% KRIT-DMG') + (G.ovN <= 25 ? ' · +' + n + TX('% TEMPO') : ''), '#ffd84a');
   ring(P.x, P.y, 30, 'ye', .4); burst(P.x, P.y, 14, 'ye', 110, .45);
@@ -9170,7 +9214,7 @@ function giveBuf(id, dur) {
   G.buf[id] = max(G.buf[id] || 0, G.t) + dur; recalc();
   floatLabel(BUFS[id].n + ' · ' + BUFS[id].d + ' · ' + round(dur) + ' s', BUFS[id].c);
 }
-function runCr() { return max(0, floor(G.kills / 8) + floor(tS() / 60) * 15 + G.bossKills * 120 + G.rbKills * 60 + G.crBonus); }
+function runCr() { return max(0, floor(G.kills * KILL_W / 8) + floor(tS() / 60) * 15 + G.bossKills * 120 + G.rbKills * 60 + G.crBonus); }
 function giveCr(n, x, y) { G.crBonus += n; wText('+' + n + ' CR', x == null ? P.x : x, (y == null ? P.y : y) - 18, '#ffd84a', 1.4); }
 function prizeChest(x, y) { items.push({ k: 'chest', x: x, y: y, ph: 0 }); burst(x, y, 24, 'ye', 120, .6, 2); ring(x, y, 40, 'ye', .5); sfx('chest'); }
 /* ---- Welt-Texte (Mini-Spiel-Wertungen) ---- */
@@ -9816,7 +9860,7 @@ function renderMaps() {
   var mb = D.querySelectorAll('[data-act="mode-classic"],[data-act="mode-endless"],[data-act="mode-rush"]');
   for (var i = 0; i < mb.length; i++) { var on = mb[i].getAttribute('data-act') === 'mode-' + save.mode; mb[i].classList.toggle('on', on); mb[i].setAttribute('aria-pressed', on ? 'true' : 'false'); }
   var md = D.getElementById('modedesc');
-  if (md) md.textContent = save.mode === 'rush' ? TX('Boss-Rush „BjörN-Konferenz“: erst 14 Upgrades wählen, dann alle fünf BjörN der Map nacheinander. Keine Wellen, keine Map-Gimmicks. Wertung: reine Kampfzeit.') : save.mode === 'endless' ? TX('Endlos: kein Zeitlimit, Bosse rotieren mit steigender HP, die Schwierigkeit steigt immer weiter. Wertung: Kills + Zeit.') : TX('Classic: Zeitlimit, Bosse, Finisher und YOU SURVIVED. Classic geschafft schaltet die nächste Map frei.');
+  if (md) md.textContent = save.mode === 'rush' ? TX('Boss-Rush „BjörN-Konferenz“: erst 5 Power-Ups wählen, dann alle fünf BjörN der Map nacheinander. Keine Wellen, keine Map-Gimmicks. Wertung: reine Kampfzeit.') : save.mode === 'endless' ? TX('Endlos: kein Zeitlimit, Bosse rotieren mit steigender HP, die Schwierigkeit steigt immer weiter. Wertung: Kills + Zeit.') : TX('Classic: Zeitlimit, Bosse, Finisher und YOU SURVIVED. Classic geschafft schaltet die nächste Map frei.');
   box.innerHTML = '';
   MAP_ORDER.forEach(function (id) {
     var M = MAPS[id], lock = !mapUnlocked(id), b = D.createElement('button');
