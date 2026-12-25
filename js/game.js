@@ -2357,11 +2357,14 @@ function hasSfx(n) { try { return typeof (W.AUD.sfx && W.AUD.sfx[n]) === 'functi
 var RED = { rache: 1, darm: 1, hass: 1 };
 function redWep() { return G ? (G.wep.rache ? 'rache' : G.wep.darm ? 'darm' : G.wep.hass ? 'hass' : null) : null; }
 function takeover(id) {
-  var cw = charWep(), fl = cw ? G.wep[cw] | 0 : 0, lost = 0;
-  for (var k in G.wep) if (k !== id && k !== cw) lost++;
-  G.wep = {}; G.wep[id] = 1; G.wepOrder = [id];
-  if (fl) { G.wep[cw] = fl; G.wepOrder.unshift(cw); } // Runde 8: Ureks Fäuste (und Kyras Hammer) bleiben
+  var lost = 0;
+  for (var k in G.wep) if (k !== id) lost++;
+  G.wep = {}; G.wep[id] = 1; G.wepOrder = [id]; // gilt für alle Charaktere, auch Ureks Fäuste und Kyras Hammer
   clouds.length = 0; hass.length = 0; strikes.length = 0; shocks.length = 0; thrusts.length = 0; rcuts.length = 0; bolts.length = 0; proj.length = 0;
+  // laufende Angriffe der alten Waffen sofort beenden (sonst schlagen sie noch nach)
+  slashes.length = 0; kcuts.length = 0; kghost.length = 0; if (G.kcq) G.kcq.length = 0; G.kcSkip = false; G.kat2 = -1;
+  fpunch.length = 0; tides.length = 0; G.grav = null; G.beam = null; for (var i = 0; i < en.length; i++) en[i].grav = 0;
+  hsw.length = 0; hsl.length = 0; hfis.length = 0; hbm.length = 0; hrings.length = 0;
   G.kan = null; G.gs = null; G.gsT = .7; G.gsN = 0; G.aura = null; G.auraT = 2.6;
   G.bk = null; G.bkT = .5; G.bkN = 0; G.novaT = 3; G.nova = null;
   G.hd = null; G.hdT = .4; G.hdN = 0; G.hthT = 1; G.stormT = 3; G.storm = null;
@@ -2370,7 +2373,8 @@ function takeover(id) {
 }
 function racheTakeover() { return takeover('rache'); }
 /* Runde 8: rote Waffen ×2 Schaden, +15 % Tempo, skalieren zusätzlich mit dem Level (ab Lv 25 +1,2 % pro Level) */
-function redK() { return 2 * (1 + .012 * max(0, G.level - 25)); }
+var RED_SOLO = 1.35; // Urek/Kyra: Ausgleich dafür, dass rote Waffen auch Fäuste/Hammer ersetzen
+function redK() { return 2 * (1 + .012 * max(0, G.level - 25)) * (G.char === 'apu' ? 1 : RED_SOLO); }
 function greatBase() {
   var hm = hpMul(G.t);
   return { dmg: 420 * hm * redK() * 1.15, rng: 129 * ST.area, cd: .95 * ST.cd / 1.2 / 1.15, cb: .1, cmb: 1.5 }; // Playtest 4: Reichweite +50 %, Tempo +20 % · Rache bleibt klar die stärkste
@@ -3236,7 +3240,7 @@ function evoProgress(c, key) {
 function buildChoices() {
   var pool = [], k, nW = G.wepOrder.length, nP = G.pasOrder.length, key = evoKeyPassives();
   for (k in WEAPONS) {
-    var W0 = WEAPONS[k]; if (W0.rar >= 2 || (redWep() && k !== charWep())) continue; // rote Waffen belegen alle Waffenplätze (Ureks Fäuste / Kyras Hammer bleiben)
+    var W0 = WEAPONS[k]; if (W0.rar >= 2 || redWep()) continue; // rote Waffen belegen alle Waffenplätze
     if (W0.char && W0.char !== G.char) continue; if (G.char !== 'apu' && W0.line === 'katana') continue; // Runde 8: Charakter-Startwaffen
     var l = G.wep[k] | 0, wb = W0.evo ? (evoL(W0).some(function (ev) { return pl(ev.pas); }) ? 1.5 : 1.2) : 1; // Playtest: Evolutions-Linien bevorzugen
     if (l && l < W0.max) pool.push({ t: 'w', id: k, w: k === 'katana' || k === 'fist' || k === 'hammer' ? 4.4 : 2.2 * wb });
@@ -3478,7 +3482,7 @@ function openEvo() {
       b.appendChild(iconCanvas(W0.icon, 48));
       b.insertAdjacentHTML('beforeend', '<span class="nm">' + esc(W0.name) + '</span><span class="rar ' + RAR[ch.tier].cls + '">' + esc(RAR[ch.tier].n) + '</span>' +
         '<span class="from">' + esc(WEAPONS[ch.from].name) + ' ➜</span><span class="ds">' + esc(W0.desc[0]) + '</span>' +
-        (RED[ch.to] ? TX('<span class="evwarn">⚠ ERSETZT ALLE WAFFEN<em>') + esc(Object.keys(G.wep).filter(function (k) { return k !== ch.from && k !== charWep(); }).map(function (k) { return WEAPONS[k].name; }).join(' · ') || '–') + '</em></span>' : ''));
+        (RED[ch.to] ? TX('<span class="evwarn">⚠ ERSETZT ALLE WAFFEN<em>') + esc(Object.keys(G.wep).filter(function (k) { return k !== ch.from; }).map(function (k) { return WEAPONS[k].name; }).join(' · ') || '–') + '</em></span>' : ''));
       b.addEventListener('click', function () { claimEvo(i); });
       box.appendChild(b);
     });
@@ -4378,7 +4382,7 @@ function friendBoost(fr) { // Gast-Truhe ohne mögliche Evolution: bringt die Li
   var LN = FRIENDS[fr].line, W0, msg = null;
   if (G.char !== 'apu' && LN === 'katana') LN = kitOf().weapon; // Runde 8: Urek/Kyra tragen kein Katana
   var own = lineOwned(LN);
-  if (redWep() && (!charWep() || LN !== WEAPONS[charWep()].line)) return false; // rote Waffen dulden keine anderen Waffen
+  if (redWep()) return false; // rote Waffen dulden keine anderen Waffen
   if (!own) {
     if (G.wepOrder.length >= MAXW) return false;
     G.wepOrder.push(LN); G.wep[LN] = min(2, WEAPONS[LN].max); if (discover(LN)) G.found.push(LN);
@@ -5067,7 +5071,7 @@ function drawPlayer() {
   var spr = sget(psn, f, P.fl, false), psc = pScale();
   var lgU = isUrek() ? urekLunge() : null; if (lgU) ctx.translate(lgU[0], lgU[1]); // Runde 11: Ausfallschritt beim Schlag
   if (katTier() === 3) drawGreat(true); // Zweihänder über der Schulter (hinter Apu)
-  var kyB = isKyra() && kyHamBehind(); if (kyB) drawKyraHammer(); // Kyra: Hammer in Ruhe hinter dem Rücken
+  var kyB = isKyra() && kyHamBehind(); if (kyB && (!redWep() || ult)) drawKyraHammer(); // Kyra: Hammer in Ruhe hinter dem Rücken
   var kyK = isKyra() ? kyPose() : -1; // Runde 12: Karatekick-Posen während der Ulti
   if (kyK < 0 && !(P.inv > 0 && !ult && !(P.skI > 0) && P.inv < 1.5 && floor(realT * 20) % 2 === 0)) { var ga0 = ctx.globalAlpha; drawPresenceBack(spr, psn, f, psc); ctx.globalAlpha = ga0; } // Runde 13: Randlicht + Bodenschein
   if (kyK >= 0) drawKyraKick(kyK);
@@ -5082,7 +5086,7 @@ function drawPlayer() {
   drawEyeSmoke();
   if (isUrek()) drawUrekGloves();
   if (lgU) ctx.translate(-lgU[0], -lgU[1]);
-  else if (isKyra() && !kyB) drawKyraHammer();
+  else if (isKyra() && !kyB && (!redWep() || ult)) drawKyraHammer();
   drawKatana(false);
   if (G.wep.darm) drawBook(); else if (G.wep.hass) drawTwinDaggers();
 }
@@ -7251,7 +7255,6 @@ var HDMG = [1, 1.45, 1.6, 1.8, 2.0, 2.4, 2.7, 3.0];
 function isKyra() { return !!G && G.char === 'kyra'; }
 function kyraUnlocked() { return !!(save.cleared && save.cleared.karaoke); }
 function charUnlocked(id) { return id === 'urek' ? urekUnlocked() : id === 'kyra' ? kyraUnlocked() : true; }
-function charWep() { if (!G || G.char === 'apu') return null; var K = kitOf(); return G.wep[K.legendary] ? K.legendary : K.weapon; } // Charakter-Startwaffe (bzw. ihre Legendär-Stufe), die rote Waffen nicht ersetzen
 var HIM_DK = 1.65, HIM_RK = 1.1, HIM_CK = .92, HAM_RK = 1.3; // Runde 15: Himmelsbrecher-Schaden ×1,45 → ×1,65, Hammer-Reichweite +30 % // Runde 13: Himmelsbrecher gegenüber Kampfhammer Stufe 8
 function isHimmel() { return !!(G && G.wep.himmel); }
 function hamLv() { return wl('hammer') || (isHimmel() ? 8 : 0); }
@@ -9790,13 +9793,13 @@ function arcAccept(take, force) {
 function openRedOffer(id) {
   var sc = D.getElementById('scr-evo'), box = D.getElementById('evocards'); if (!sc || !box || !G || !RED[id] || G.wep[id]) return false;
   redOffer = id; arcOverlay('red');
-  var W0 = WEAPONS[id], cur = redWep(), cw = charWep();
+  var W0 = WEAPONS[id], cur = redWep();
   sc.className = 'screen dim evo t3';
   var tt = D.getElementById('evo-title'); if (tt) tt.textContent = TX('ROTE WAFFE!');
   var st = D.getElementById('evo-sub'); if (st) st.textContent = TX('Boss-Truhe · ') + (cur ? TX('gegen ') + WEAPONS[cur].name + TX(' tauschen?') : TX('tauschen oder ablehnen?'));
   var bx = D.getElementById('evo-box');
   if (bx) { bx.innerHTML = ''; var bc = mk(96, 96), bxx = bc.getContext('2d'); bxx.imageSmoothingEnabled = false; try { var spr = sicon('chest'), k6 = floor(96 / max(spr.width, spr.height)); bxx.drawImage(spr, round((96 - spr.width * k6) / 2), round((96 - spr.height * k6) / 2), spr.width * k6, spr.height * k6); } catch (e) {} bx.appendChild(bc); }
-  var lost = Object.keys(G.wep).filter(function (k) { return k !== cw; }).map(function (k) { return WEAPONS[k].name; }).join(' · ') || '–';
+  var lost = Object.keys(G.wep).map(function (k) { return WEAPONS[k].name; }).join(' · ') || '–';
   box.innerHTML = '';
   var b = D.createElement('button'); b.className = 'card r3'; b.type = 'button';
   b.innerHTML = TX('<span class="fire" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="k">[1] TAUSCHEN</span>');
