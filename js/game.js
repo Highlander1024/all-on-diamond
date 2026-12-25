@@ -82,6 +82,7 @@ var SALIAS = {
   cb0: ['bjorn0', '#ffc21a'], cb1: ['bjorn1', '#ffe680'], cb2: ['bjorn2', '#ff2650'], cb3: ['bjorn3', '#3a3a5a'], cb4: ['bjorn4', '#e8c060'],
   rk0: ['rb0', '#ff6be0'], rk1: ['rb1', '#b45aff'], rk2: ['rb2', '#ff9ad6'], rk3: ['rb3', '#ffd84a'],
   rd0: ['rb0', '#a8a8d0'], rd1: ['rb1', '#3affd0'], rd2: ['rb2', '#3ad0ff'], rd3: ['rb3', '#f0f0ff'],
+  florian: ['bjorn3', '#b45aff'],
   rc0: ['rb0', '#3a8aff'], rc1: ['rb1', '#ffd84a'], rc2: ['rb2', '#ff2650'], rc3: ['rb3', '#e8c060']
 };
 var TINTC = {};
@@ -189,7 +190,7 @@ function segDist2(px, py, ax, ay, bx, by) {
 
 /* ======================= Speicher ======================= */
 var SKEY = 'ns1024_save_v1';
-var save = { credits: 0, shop: {}, board: [], name: 'Spieler', vol: [70, 80], runs: 0, codex: {}, ach: {}, char: 'apu', map: 'airport', mode: 'classic', cleared: {}, dpsOn: false, ctrl: 'auto', autoAim: true, skins: {}, skin: 'default', skinBy: {}, nums: 0, lang: 'de' }; // nums (Runde 10): Schadenszahlen 0 An · 1 Nur Krits · 2 Aus
+var save = { credits: 0, shop: {}, board: [], name: 'Spieler', vol: [70, 80], runs: 0, codex: {}, ach: {}, char: 'apu', map: 'airport', mode: 'classic', cleared: {}, dpsOn: false, ctrl: 'auto', autoAim: true, skins: {}, skin: 'default', skinBy: {}, nums: 0, lang: 'de', numSz: 0, seen: {}, tut: 0, mig: 0 }; // nums (Runde 10): Schadenszahlen 0 An · 1 Nur Krits · 2 Aus
 (function load() {
   try {
     var s = W.localStorage.getItem(SKEY);
@@ -221,9 +222,14 @@ var save = { credits: 0, shop: {}, board: [], name: 'Spieler', vol: [70, 80], ru
         if (typeof o.skin === 'string') save.skin = o.skin;
         if (o.skinBy && typeof o.skinBy === 'object' && !Array.isArray(o.skinBy)) save.skinBy = o.skinBy; // Skins für Urek/Kyra
         if (o.nums === 0 || o.nums === 1 || o.nums === 2) save.nums = o.nums; // Runde 10
+        if (o.numSz === 0 || o.numSz === 1 || o.numSz === 2) save.numSz = o.numSz; // Größe der Schadenszahlen: 0 Klein (Standard) · 1 Normal · 2 Groß
+        if (typeof o.tut === 'number') save.tut = o.tut; // Tutorial geschafft (Zeitstempel)
+        save.seen = o.seen && typeof o.seen === 'object' && !Array.isArray(o.seen) ? o.seen : null; // angesehene Freischaltungen (NEU-Schilder), null = Stand vor dem 25.12.
+        save.mig = o.mig | 0; if (save.mig < 1) save.dpsOn = false; // neue Standards vom 25.12. einmalig für alle
       }
     }
   } catch (e) {}
+  save.mig = 1;
 })();
 function persist() { try { W.localStorage.setItem(SKEY, JSON.stringify(save)); } catch (e) {} }
 function shopLv(id) { return save.shop[id] | 0; }
@@ -613,7 +619,7 @@ var MAPS = {
     elite: ['k_groupie', 'k_stool', 'k_bouncer'], summon: ['k_drunk', 'k_groupie'],
     pools: [['k_drunk', 'k_drunk', 'k_shot'], ['k_drunk', 'k_shot', 'k_groupie', 'k_mic'], ['k_groupie', 'k_stool', 'k_drunk', 'k_mic', 'k_shot']] },
   disco: { id: 'disco', name: 'Disco „Inferno 1024"', short: 'Disco', len: 600, tk: TK15, ts: 1.5, xpK: 1.35, col: 'bl', hx: '#4d8dff',
-    gim: 'Erreiche nacheinander 5 Plattenteller und halte sie kurz – alle 5 bis 10:00 nötig für den Sieg. Mini-Spiel: Dance-Off.', unlock: 'karaoke', hint: 'Schaffe Karaoke-Bar · Classic',
+    gim: 'Erreiche nacheinander 5 Plattenteller und halte sie kurz – alle 5 nötig für den Sieg, bevor die Zeit abläuft. Mini-Spiel: Dance-Off.', unlock: 'karaoke', hint: 'Schaffe Karaoke-Bar · Classic',
     bossT: [120, 240, 360, 480, 570], swarms: [40, 87, 147, 200, 260, 313, 373, 427, 487, 540, 568], chests: [120, 220, 320, 420, 520],
     tick: 'DJ-PULT', stamp: 'DROP', sub: 'Disco „Inferno 1024"', finSub: 'DER DANCEFLOOR GEHÖRT DIR', win: 'Letzter Song gespielt. Licht an.',
     elite: ['d_roller', 'd_influ', 'd_bouncer'], summon: ['d_zombie', 'd_roller'],
@@ -882,7 +888,7 @@ function hk(cx, cy) { return (Math.imul(cx, 92837111) ^ Math.imul(cy, 689287499)
 function gridBuild() {
   head.fill(-1);
   var n = min(en.length, nxt.length);
-  for (var i = 0; i < n; i++) { var e = en[i], k = hk(floor(e.x / GS), floor(e.y / GS)); nxt[i] = head[k]; head[k] = i; }
+  for (var i = 0; i < n; i++) { var e = en[i]; if (e.npc) continue; var k = hk(floor(e.x / GS), floor(e.y / GS)); nxt[i] = head[k]; head[k] = i; }
 }
 function query(x, y, r, fn) {
   qstamp++;
@@ -944,7 +950,8 @@ function recalc() {
 /* ======================= Lauf starten ======================= */
 function newRun() {
   var chId = CHARS[save.char] && charUnlocked(save.char) ? save.char : 'apu', mapId = MAPS[save.map] && mapUnlocked(save.map) ? save.map : 'airport', M = MAPS[mapId];
-  var endless = save.mode === 'endless', w0 = CHARS[chId].wep, wst = {}; wst[w0] = 1;
+  var endless = save.mode === 'endless', TG = tutGo; tutGo = false; if (TG) { chId = 'apu'; mapId = 'airport'; M = MAPS.airport; endless = false; } // Tutorial: immer Apu am Flughafen
+  var w0 = CHARS[chId].wep, wst = {}; wst[w0] = 1;
   setupMapTimes(M, endless);
   G_TK = M.tk; G_TS = M.ts || 1;
   G = {
@@ -967,7 +974,7 @@ function newRun() {
   initMapState();
   ST = {};
   recalc();
-  if (save.mode === 'rush') G.rushOn = true;
+  if (save.mode === 'rush' && !TG) G.rushOn = true;
   skInit(); // Runde 13: Fähigkeiten-Slots aus dem Charakter-Kit
   P = { x: 0, y: 0, hp: ST.maxHp, r: 5, tx: 0, ty: 0, mv: false, aim: 0, fl: false, inv: 0, anim: 0, mk: 0, vx: 0, vy: 0, hold: 0 };
   en.length = 0; ebul.length = 0; proj.length = 0; strikes.length = 0; bolts.length = 0; slashes.length = 0;
@@ -989,6 +996,7 @@ function newRun() {
   showScreen(null);
   setMapAud(mapId);
   music('game');
+  if (TG) { tutInit(); return; }
   if (G.rushOn) { rushInit(); showAlert(TX('BJÖRN-KONFERENZ'), TX('Fünf BjörN, keine Pause. Stell dein Team zusammen.'), 'rd', 2.6); return; }
   showAlert(endless ? TX('ENDLOS-MODUS') : TX('ÜBERLEBE ') + fmtT(M.len), M.sub + (endless ? TX(' · so lange du kannst') : ''), M.col === 'bl' ? 'cy' : M.col === 'ye' ? 'ye' : M.col, 2.4);
 }
@@ -1184,6 +1192,7 @@ function spawnBoss(n) {
 }
 function bossPattern(e) {
   var i = e.bi, c = e.cyc++;
+  if (e.flo) return floPattern(e, c);
   if (e.rb != null) return rbPattern(e, c);
   if (e.mb) return mapBossPattern(e, c);
   if (i === 4) return primePattern(e, c);
@@ -1201,6 +1210,7 @@ function bossBullet(e, a, sp) {
   ebul.push({ x: e.x + cos(a) * e.r * .6, y: e.y + sin(a) * e.r * .6, vx: cos(a) * sp, vy: sin(a) * sp, l: 6, r: 3, dmg: e.prime ? 11 : e.rb != null ? 6.5 + e.bi * 1.5 : 8.5 + e.bi * 1.7, c: e.col });
 }
 function updateBoss(e, dt, dx, dy, d) {
+  if (e.npc) { floNpc(e, dt); return; }
   var st = e.step;
   if (!st) {
     if (e.bq.length) { st = e.step = e.bq.shift(); e.st0 = true; e.stT = st[1] || 0; }
@@ -1282,7 +1292,7 @@ function updateEnemies(dt) {
     if (e.slow > 0) e.slow -= dt;
     if (e.boss) {
       if (e.shield > 0) e.shield -= dt;
-      updateBoss(e, dt, dx, dy, d);
+      updateBoss(e, dt, dx, dy, d); if (e.npc) continue;
       bossTalkTick(e, dt);
     } else {
       var sp = e.spd * (e.slow > 0 ? .55 : 1) * (e.buf > G.t ? 1.3 : 1) * eSpK * (e.grav > 0 ? .15 : 1) * (e.stn > G.t ? .1 : 1), vx, vy;
@@ -2016,7 +2026,7 @@ function roll(base, cb, cmb) {
   rD = max(1, round(rD));
 }
 function hitEnemy(e, dmg, crit, kbA, kbP, heavy) {
-  if (e.dead || (e.held && SRC !== 'debug')) return; // held: Urek hält ihn gerade (Handgepäck)
+  if (e.dead || e.npc || (e.held && SRC !== 'debug')) return; // held: Urek hält ihn gerade (Handgepäck)
   if (e.shield > 0) { e.fl = .05; return; }
   if (e.gs === 1) return; // Pilotengeist beim Verblassen nicht treffbar
   if (e.curse > G.t) dmg = round(dmg * 1.3);
@@ -2044,7 +2054,8 @@ function hitEnemy(e, dmg, crit, kbA, kbP, heavy) {
   if (e.hp <= 0) killEnemy(e, kbA);
 }
 function killEnemy(e, a) {
-  if (e.dead) return;
+  if (e.dead || e.npc) return;
+  if (e.flo) { tutWin(e); return; } // Tutorial-Boss gibt auf
   e.dead = true;
   if (e.gob) { gobDown(e); return; }
   if (e.type === 'bomb') { addHazard('bomb', e.x, e.y, 24, .9, 8 * dmgMul(G.t)); sfx('zap'); } // Duty-Free-Bombe: Explosion nach Vorwarnung
@@ -2096,7 +2107,7 @@ function hurt(d) {
   if (P.inv > 0 || G.god || ult || fin) return;
   var dm = max(1, d * DMG_IN * (G.skDR > G.t ? .6 : 1) - ST.armor); // Runde 15: Bruchpunkt (Urek Q) −40 %
   G.hurtN++; G.hurtBy[hurtSrc] = round((G.hurtBy[hurtSrc] || 0) + dm); hurtSrc = 'other';
-  P.hp -= dm; P.inv = .6; flashR = .35; addTrauma(.32); sfx('hurt');
+  P.hp -= dm; if (G.tut) P.hp = max(P.hp, ST.maxHp * .3); P.inv = .6; flashR = .35; addTrauma(.32); sfx('hurt');
   if (pl('rabe')) { if (!(G.rabeT > G.t)) feathers(P.x, P.y - 4, 3, 60); G.rabeT = G.t + 2; } // Runde 13: Rabenkonter
   burst(P.x, P.y, 10, 'rd', 120, .35);
   if (P.hp <= 0) {
@@ -3302,6 +3313,7 @@ function puAdd(k) { G.pend++; G.puK.length = min(G.puK.length, G.pend - 1); whil
 function puNow() { return G.puK[0] || puSteps(); } // Stufen der aktuellen Auswahl
 function puReady() { if (G.full && !allFallback(buildChoices())) G.full = false; return G.full || !!G.rush || G.t - G.puT >= PU_GAP; }
 function puProg() { // Fortschritt bis zum nächsten Power-Up: { f: 0–1, n: [Level-Marken 0–1] }
+  if (G.tut) return { f: G.tut.bar, n: [], rdy: G.tut.bar >= 1 };
   if (G.full) return { f: clamp(G.xp / G.need, 0, 1), n: [] };
   if (G.pend > 0) return { f: 1, n: [], rdy: true };
   var a = G.level, b = G.level + 1, l, sum = 0, done = 0, n = []; while (a > 1 && !puAt(a)) a--; while (!puAt(b)) b++;
@@ -3313,6 +3325,7 @@ function levelPop() { // Level ohne Auswahl: kurzes Licht an der Figur, das Spie
   for (var i = 0; i < 8; i++) part(P.x + rr(-6, 6), P.y + rr(-2, 8), rr(-14, 14), rr(-80, -40), rr(.3, .5), 'cy', 1, 0, 2);
 }
 function gainXp(v) {
+  if (G.tut) return; // Leiste und Auswahl steuert das Tutorial
   var up = false;
   G.xp += v * KILL_W * ST.xp * (G.rouMod === 'xp' ? 2 : 1) * (mapDef().xpK || 1) * G_TS * (G_TS > 1.3 ? 1.14 : 1.1); // Runde 11: komprimierte Runs → XP × Zeitfaktor (+ Ausgleich für langsamere Gegner/weniger Kontakt-Kills) // Runde 9: Disco-Gegner kommen nur im Takt → mehr XP je Kill // Runde 8: Casino „Doppelte XP"
   while (G.xp >= G.need) { G.xp -= G.need; G.level++; G.need = xpNeed(G.level); up = true; if (G.full) G.pend++; else if (puAt(G.level)) puAdd(puSteps()); }
@@ -3412,6 +3425,7 @@ function mulDesc(d, k) { // '+15% Schaden' × 3 → '+45% Schaden'; Zusatzregeln
 }
 function choiceInfo(c) {
   if (c.t === 'r') return rushCard(c.id);
+  if (c.t === 't') return tutCard(c.id);
   if (c.t === 'w') {
     var W0 = WEAPONS[c.id], l0 = G.wep[c.id] | 0, l = min(W0.max, l0 + puNow()), hint = '';
     var EL = evoL(W0).filter(function (ev) { return pasOk(ev.pas); });
@@ -3421,7 +3435,7 @@ function choiceInfo(c) {
   }
   if (c.t === 'p') {
     var P0 = PASSIVES[c.id], p0 = G.pas[c.id] | 0, pl2 = min(5, p0 + puNow()), key = evoKeyPassives()[c.id], h2 = '';
-    if (key) h2 = key.tier === 3 ? (pl2 >= TRANS_LV ? (G.t >= transT() ? TX('ERMÖGLICHT TRANSZENDENZ → ') : TX('Ab ') + fmtT(transT()) + TX(' bereit: ')) : TX('Stufe ') + TRANS_LV + ' → ') + (save.codex[key.to] ? WEAPONS[key.to].name : '???') + '!' + (RED[key.to] && save.codex[key.to] ? TX(' (ersetzt alle Waffen)') : '') : (c.ev === 2 ? TX('ERMÖGLICHT EVOLUTION → ') : TX('Schlüssel für ')) + (save.codex[key.to] ? WEAPONS[key.to].name : '???');
+    if (key) h2 = key.tier === 3 ? (pl2 >= TRANS_LV ? (G.t >= transT() ? TX('ERMÖGLICHT TRANSZENDENZ → ') : TX('In ') + fmtT(ceil(transT() - G.t)) + TX(' bereit: ')) : TX('Stufe ') + TRANS_LV + ' → ') + (save.codex[key.to] ? WEAPONS[key.to].name : '???') + '!' + (RED[key.to] && save.codex[key.to] ? TX(' (ersetzt alle Waffen)') : '') : (c.ev === 2 ? TX('ERMÖGLICHT EVOLUTION → ') : TX('Schlüssel für ')) + (save.codex[key.to] ? WEAPONS[key.to].name : '???');
     if (P0.char && !h2) h2 = TX('Exklusiver Perk von ') + CHARS[P0.char].name + TX(' · Schlüssel für ') + evoName(kitOf(P0.char).legendary);
     return { icon: P0.icon, name: P0.name, kind: P0.char ? 'PERK · ' + CHARS[P0.char].name : TX('MODUL'), perk: !!P0.char, lv: pl2, l0: p0, ex: p0 + puNow() - pl2, nw: !p0, desc: mulDesc(P0.d, pl2 - p0), rar: -1, hint: h2, ht: key ? key.tier : 0 };
   }
@@ -3492,6 +3506,35 @@ function partnerHTML(list, compact, lbl) { // "Entwickelt mit:" + Mini-Icon (+ H
   });
   return h + '</span>';
 }
+// Kasten auf jeder Power-Up-Karte: welche andere Waffe / welches Modul fehlt für die Entwicklung? (Rojhat 25.12.)
+function evoRows(c) { // [{ic, nm, st: Status, ok, now: liegt auch in dieser Auswahl, to}]
+  var out = [];
+  function offered(t, id) { return curChoices.some(function (o) { return o.t === t && o.id === id; }); }
+  function add(t, id, ok, st, to, hide) {
+    var now = !ok && !st && offered(t, id), X = t === 'p' ? PASSIVES[id] : WEAPONS[id];
+    out.push({ ic: hide ? '' : X.icon, nm: hide ? TX('Legendäre Waffe') : X.name, ok: ok, now: now, st: st || (ok ? TX('hast du') : now ? TX('hier wählbar') : TX('fehlt noch')), to: evoName(to), own: ok || !!st });
+  }
+  if (c.t === 'w') {
+    var W0 = WEAPONS[c.id];
+    evoL(W0).forEach(function (ev) { if (pasOk(ev.pas)) add('p', ev.pas, pl(ev.pas) >= 1, '', ev.to); });
+    if (W0.trans) add('p', W0.trans.pas, pl(W0.trans.pas) >= TRANS_LV, pl(W0.trans.pas) + '/' + TRANS_LV, W0.trans.to);
+  } else (PAS_PARTNERS[c.id] || []).forEach(function (q) {
+    var W1 = WEAPONS[q.w], own = G.wep[q.w] | 0;
+    if ((W1.char && W1.char !== G.char) || (G.char !== 'apu' && W1.line === 'katana')) return;
+    add('w', q.w, own >= W1.max, own && own < W1.max ? TX('Stufe ') + own + '/' + W1.max : '', q.to || W1.trans.to, W1.rar >= 2 && !own && !save.codex[q.w]);
+  });
+  return out.sort(function (a, b) { return (b.own - a.own) || (b.now - a.now); }).slice(0, 2);
+}
+function evoBox(c) {
+  if (c.t === 't') c = c.id === 'katana' ? { t: 'w', id: 'katana', tut: 1 } : { t: 'p', id: 'ueber' };
+  if (c.t !== 'w' && c.t !== 'p') return '';
+  var L = evoRows(c); if (c.tut) L = L.filter(function (q) { return q.nm === PASSIVES.ueber.name; }); // Tutorial: nur der gezeigte Weg
+  if (!L.length) return '<span class="evb no">' + (c.t === 'w' ? TX('Keine Entwicklung') : TX('Für keine Entwicklung nötig')) + '</span>';
+  return '<span class="evb"><span class="evt">' + (c.t === 'w' ? (L.length > 1 ? TX('Entwicklung braucht eins davon') : TX('Entwicklung braucht')) : TX('Entwickelt die Waffe')) + '</span>' + L.map(function (q) {
+    return '<span class="evr' + (q.ok ? ' ok' : q.now ? ' now' : q.own ? ' own' : '') + '">' + (q.ic ? '<img src="' + iconURL(q.ic) + '" alt="">' : '<i>?</i>') +
+      '<span><b>' + esc(q.nm) + '</b><em>' + (q.ok ? '✓ ' : '') + esc(q.st) + '</em><small>➜ ' + esc(q.to) + '</small></span></span>';
+  }).join('') + '</span>';
+}
 var REROLLS = 5, rrBusy = false;
 function allFallback(list) { return !!list.length && list.every(function (c) { return c.t === 'f'; }); }
 function fbName(id) { return id === 'heal' ? TX('Ramen-Pause') : TX('Credit-Chip'); }
@@ -3519,8 +3562,8 @@ function renderCards(box) {
       (inf.lv ? '<span class="lv new">' + (inf.nw ? TX('NEU') + ' · ' + TX('Stufe ') : TX('Stufe ') + inf.l0 + ' ➜ ') + inf.lv + '</span>' : '<span class="lv">BONUS</span>') +
       '<span class="ds">' + String(inf.desc).split('\n').map(function (d) { return '<span class="dl">' + esc(d) + '</span>'; }).join('') + '</span>' +
       (inf.ex > 0 ? '<span class="pux">' + (inf.ex > 1 ? TX('+2 Stufen für andere Upgrades') : TX('+1 Stufe für ein anderes Upgrade')) + '</span>' : '') +
-      partnerHTML(choicePartners(c), false) +
-      (inf.hint ? '<span class="evh t' + (c.ev || inf.ht) + '">' + esc(inf.hint) + '</span>' : ''));
+      evoBox(c) +
+      (inf.hint && (c.ev || inf.ht !== 2) && !(c.t === 'p' && PASSIVES[c.id].char && !inf.ht) ? '<span class="evh t' + (c.ev || inf.ht) + '">' + esc(inf.hint) + '</span>' : ''));
     b.addEventListener('click', function () { if (tapGuard()) return; chooseCard(i); });
     if (fbAll) { // Playtest 2: alles ausgebaut → Option "Automatisch wählen"
       var wrap = D.createElement('div'); wrap.className = 'cardwrap';
@@ -3534,7 +3577,7 @@ function renderCards(box) {
   var fbh = D.getElementById('fbhint');
   if (fbh) fbh.style.display = fbAll ? '' : 'none';
   var rb = D.getElementById('reroll');
-  if (rb) { rb.textContent = TX('Neu würfeln (') + G.rerolls + ')'; rb.disabled = G.rerolls <= 0; rb.style.display = fbAll || curChoices[0].t === 'r' ? 'none' : ''; }
+  if (rb) { rb.textContent = TX('Neu würfeln (') + G.rerolls + ')'; rb.disabled = G.rerolls <= 0; rb.style.display = fbAll || G.tut || curChoices[0].t === 'r' ? 'none' : ''; }
   var lh = D.querySelector('#scr-level h2'); if (lh) lh.textContent = curChoices[0].t === 'r' ? TX('SITZUNGSPAUSE') : G.rush && G.pend > 1 ? TX('NOCH ') + G.pend + TX(' POWER-UPS') : 'POWER-UP!';
 }
 function openLevelUp() {
@@ -3550,7 +3593,7 @@ function openLevelUp() {
   setTimeout(function () { var f = box.querySelector('.card'); if (f && levelOpen) try { f.focus({ preventScroll: true }); } catch (e) {} }, 60);
 }
 function reroll() {
-  if (!levelOpen || rrBusy || !G || G.rerolls <= 0 || (curChoices[0] && curChoices[0].t === 'r')) return false;
+  if (!levelOpen || rrBusy || !G || G.tut || G.rerolls <= 0 || (curChoices[0] && curChoices[0].t === 'r')) return false;
   var box = D.getElementById('cards'); if (!box) return false;
   G.rerolls--; rrBusy = true; sfx('reroll');
   var old = curChoices.map(function (c) { return c.t + c.id; }).join(), nc = null;
@@ -3567,6 +3610,7 @@ function reroll() {
 }
 function chooseCard(i) {
   if (!levelOpen || rrBusy || !curChoices[i]) return;
+  if (G.tut) { tutPick(i, dbgAuto); return; }
   var c = curChoices[i];
   sfx('click'); applyPack(c);
   G.pend = max(0, G.pend - 1); if (c.t !== 'r') G.puK.shift();
@@ -3593,7 +3637,7 @@ function reqText(id) { // Wie entsteht diese Waffe?
   var F = WEAPONS[W0.from];
   if (W0.rar === 3) { // Runde 13: Rojhat's Rache entsteht aus Mondsichel ODER Kurohane
     var srcs = []; for (var k in WEAPONS) if (WEAPONS[k].trans && WEAPONS[k].trans.to === id) srcs.push(save.codex[k] || k === W0.from ? WEAPONS[k].name : '???');
-    return TX('Aus ') + srcs.join(TX(' oder ')) + ' + ' + PASSIVES[F.trans.pas].name + TX(' Stufe ') + TRANS_LV + TX(' · Datenkern oder Diamant-Truhe ab ca. 4:00 (Flughafen ca. 4:45)');
+    return TX('Aus ') + srcs.join(TX(' oder ')) + ' + ' + PASSIVES[F.trans.pas].name + TX(' Stufe ') + TRANS_LV + TX(' · Datenkern oder Diamant-Truhe nach rund 4 Minuten (Flughafen knapp 5)');
   }
   var ev = evoL(F).filter(function (e) { return e.to === id; })[0] || F.evo;
   return TX('Aus ') + F.name + TX(' Stufe ') + F.max + ' + ' + PASSIVES[ev.pas].name + (PASSIVES[ev.pas].char ? TX(' (Perk von ') + CHARS[PASSIVES[ev.pas].char].name + ')' : '') + TX(' · Datenkern oder Diamant-Truhe öffnen');
@@ -3647,6 +3691,7 @@ function openEvo() {
       box.appendChild(b);
     });
   }
+  if (G.tut) tutEvo();
   showScreen('scr-evo');
   sfx('evolve', top);
   setTimeout(function () { if (evoOpen) { flashC = 1; flashCK = top === 3 ? 'rd' : 'ye'; var f = box && box.querySelector('.card'); if (f) try { f.focus({ preventScroll: true }); } catch (e) {} } }, 1000);
@@ -4076,7 +4121,7 @@ var LINES = { // Runde 15: entschärft – kürzer, trockener
 };
 var bubbleH = 0, bubble = null, lastLine = '', sayCd = 0, idleT = 30;
 function say(kind, force) {
-  if (!G || G.dead || fin) return false;
+  if (!G || G.dead || fin || G.tut) return false;
   if (!force && (sayCd > 0 || bubble)) return false;
   var set = (G.char === 'urek' ? LINES_UREK[kind] : G.char === 'kyra' ? LINES_KYRA[kind] : null) || LINES[kind] || LINES.idle, line, g = 0;
   if (kind === 'idle' && G.char === 'apu' && LINES_MAP[G.map] && rnd() < .6) set = LINES_MAP[G.map]; // Runde 8: Sprüche je Map
@@ -4796,6 +4841,185 @@ function updateExtras(dt) {
   G.achT -= dt; if (G.achT <= 0) { G.achT = .5; achCheck(); }
 }
 
+/* ======================= Tutorial mit Florian (25.12.) =======================
+   Nur über das Hauptmenü, höchstens rund eine Minute, eigene kleine Runde mit festen Schritten (TUT_STEPS): laufen → zielen → XP → Karte 1 (Waffe auf MAX) →
+   Karte 2 (Modul) → Truhe → Entwicklung → Ulti → Florian als leichter Boss. Verlieren geht nicht (hurt() lässt mindestens 30 % HP), jeder Schritt hat
+   eine Höchstdauer (cap) und erledigt sich danach selbst. Kein Einfluss auf Bestenliste, Erfolge und Statistik (G.cheat).
+   G.tut = { i: Schritt, t: Zeit im Schritt, T: Gesamtzeit, n/need: Fortschritt, bar: XP-Leiste, flo: Florian, ph: 'play' | 'boss' | 'win' } */
+var tutGo = false, TUT_CR = 250;
+var TUT_TXT = {
+  move: 'Ich bin FLORIAN, Prinz aller Endgegner. Und du bist mein neuer … Praktikant. Los, ins Licht, du Wurm!',
+  kill: 'Deine Waffe schlägt von allein zu. Du zielst nur mit der Maus. Dafür reicht sogar DEIN Kampfwert.',
+  killT: 'Deine Waffe zielt und schlägt von allein. Du läufst nur. Dafür reicht sogar DEIN Kampfwert.',
+  xp: 'Gegner lassen Kristalle fallen, das ist XP. Ist die Leiste GANZ OBEN voll, gibt es ein POWER-UP!',
+  card1: 'Alle paar Level suchst du dir eine von drei Karten aus. Jede bringt gleich mehrere Stufen. Nimm die LEUCHTENDE: Waffe auf MAX!',
+  kill2: 'Waffe auf MAX. Nett. Aber die wahre Macht heißt ENTWICKLUNG! Dafür fehlt dir noch ein Modul. Hol dir die XP!',
+  card2: 'Zu jeder Waffe passt ein bestimmtes Modul. Es steht auf der Karte bei „Entwicklung braucht“. Das Katana braucht ÜBERLADUNG!',
+  chest: 'Waffe auf MAX plus passendes Modul. Jetzt öffne eine TRUHE! Die tauchen in jeder Runde auf. Bosse lassen auch etwas Passendes da.',
+  evo: 'DAS ist eine ENTWICKLUNG! Waffe MAX + Modul + Truhe. Bau IMMER darauf hin, sonst: sucks to be you!',
+  ult: 'Mondsichel. Hübsch. Ist das Feld mit dem R voll, räumt deine ULTI alles ab. Drück schon!',
+  ultT: 'Mondsichel. Hübsch. Ist der ULTI-Knopf voll, räumt er alles ab. Drück schon!',
+  boss: 'Du wirst mir zu stark, Praktikant. That breaks my fucking heart. Jetzt bin ICH dran!',
+  win: 'Unmöglich! Besiegt von einem PRAKTIKANTEN! Merk dir: Waffe MAX + Modul + Truhe. Und jetzt raus aus meinem Terminal!'
+};
+var TUT_GOAL = {
+  move: 'Linke Maustaste halten oder WASD: lauf ins Licht', moveT: 'Mit dem linken Daumen ziehen: lauf ins Licht', kill: 'Besiege die Drohnen', xp: 'Sammle die Kristalle ein',
+  card: 'Klick auf die leuchtende Karte', cardT: 'Tippe auf die leuchtende Karte', chest: 'Lauf zur Truhe', evo: 'Nimm deine neue Waffe', ult: 'Drück R', ultT: 'Tippe auf ULTI',
+  boss: 'Besiege Florian · Leertaste: ausweichen', bossT: 'Besiege Florian · DASH: ausweichen', win: 'Geschafft!'
+};
+var TUT_NO = ['Nein. Die LEUCHTENDE. Sucks to be you.', 'Falsch! Dein Geschmack breaks my fucking heart.', 'Bei allen Kampfwerten … die, die LEUCHTET!'];
+var TUT_BOSS = ['Mein Kampfwert liegt über 1024!', 'Sucks to be you!', 'Irgendwann koche ich dich, du kleiner Wicht!', 'Ich bin ein PRINZ, verdammt!'];
+var TUT_LOW = 'Steh gerade! Wann du verlierst, entscheide ICH.', TUT_TRIP = 'Mein Umhang! Wer hat diesen verdammten Umhang so lang genäht?!';
+var TUT_STEPS = [ // cap = Höchstdauer in s, min = Mindestdauer (Lesezeit); Karten- und Truhenbildschirme zählen mit
+  { id: 'move', cap: 7, min: 2.6 }, { id: 'kill', cap: 7, min: 3 }, { id: 'xp', cap: 4.5, min: 3.2 }, { id: 'card1', cap: 7 }, { id: 'kill2', cap: 5, min: 3.2 }, { id: 'card2', cap: 7 },
+  { id: 'chest', cap: 5 }, { id: 'evo', cap: 6 }, { id: 'ult', cap: 6 }, { id: 'boss', cap: 14 }, { id: 'win', cap: 3.6 }
+];
+function tutStart() { tutGo = true; newRun(); }
+function tutInit() {
+  G.tut = { i: -1, t: 0, T: 0, n: 0, need: 0, bar: 0, no: 0, low: false, flo: null, ph: 'play', mk: null };
+  G.cheat = true; G.len = 1e9; G.endless = false; G.ult = 0; G.revive = false; G.bossNext = BOSS_TIMES.length; G.eliteT = G.rbT = G.annT = 1e9; G.cp = null; G.rou = null; G.spot = null; alertT = 0;
+  var e = spawnEnemy('mech', P.x + 78, P.y - 46, 1);
+  if (e) { e.boss = true; e.flo = true; e.npc = true; e.bi = 0; e.bname = 'FLORIAN · ' + TX('Prinz aller Endgegner'); e.lines = TUT_BOSS; e.type = 'florian'; e.col = 'vi'; e.r = 14; e.sc = 1.6; e.dmg = 10; e.kbr = .97; e.spd = 44; e.bq = []; e.step = null; e.chase = 1.4; e.cyc = 0; e.dir = 0; e.tele = 0; e.spiralA = 0; e.shield = 0; e.dirS = 1; e.kx = e.ky = 0; G.tut.flo = e; }
+  music('game'); tutNext();
+}
+function tutId() { return G && G.tut && G.tut.i >= 0 ? TUT_STEPS[G.tut.i].id : ''; }
+function tutKill() { SRC = 'debug'; for (var i = 0; i < en.length; i++) if (!en[i].dead && !en[i].flo) killEnemy(en[i], rnd() * TAU); }
+function tutWave(n, r) { // Drohnen als lockerer Bogen, immer von einer Seite
+  var a0 = P.aim || 0; for (var i = 0; i < n; i++) { var a = a0 + (i / n - .5) * 2.6 + rr(-.08, .08), e = spawnEnemy('drone', P.x + cos(a) * (r + rr(0, 34)), P.y + sin(a) * (r + rr(0, 34)) * .8, 1); if (e) { e.spd *= .9; e.xp = 1; } }
+}
+function tutLeft() { var n = 0; for (var i = 0; i < en.length; i++) if (!en[i].dead && !en[i].flo) n++; return n; }
+function tutNext() {
+  var T = G.tut, id, F = T.flo; T.i++; T.t = 0; T.n = T.need = 0; T.mk = null; T.no = 0; id = tutId();
+  if (id === 'move') { T.mk = { x: P.x - 118, y: P.y + 34 }; }
+  else if (id === 'kill') { T.need = 9; tutWave(9, 120); }
+  else if (id === 'xp') { T.need = 1; if (!gems.length) for (var i = 0; i < 8; i++) dropGem(P.x + cos(i) * 60, P.y + sin(i) * 44, 1); }
+  else if (id === 'card1') { T.bar = 1; tutCards([{ t: 'w', id: 'nade' }, { t: 'w', id: 'drone' }, { t: 't', id: 'katana' }]); }
+  else if (id === 'kill2') { T.bar = 0; T.need = 8; tutWave(8, 105); }
+  else if (id === 'card2') { T.bar = 1; tutCards([{ t: 'p', id: 'magnet' }, { t: 't', id: 'ueber' }, { t: 'p', id: 'servo' }]); }
+  else if (id === 'chest') { T.bar = 0; tutKill(); spawnChest(P.x + 160, P.y + 46); alertT = 0; }
+  else if (id === 'ult') { tutWave(16, 95); G.ult = 1; }
+  else if (id === 'boss') {
+    tutKill(); T.ph = 'boss'; G.ult = 0; P.hp = ST.maxHp; if (!F) { tutNext(); return; }
+    F.npc = false; F.hp = F.mhp = max(2600, round(dpsEst() * 6)); F.bA = 0; F.bT = null; F.bornT = G.t; F.talkT = 3.6; F.chase = 1.6; F.r = 17; F.sc = 2;
+    ring(F.x, F.y, 90, 'vi', .6); ring(F.x, F.y, 50, 'ye', .4); burst(F.x, F.y, 44, 'vi', 200, .8, 2); flashC = max(flashC, .3); flashCK = 'vi'; punch(.5, .7, .4, .4); addTrauma(.4); music('boss'); sfx('boom');
+  } else if (id === 'win') { T.ph = 'win'; }
+  tutSay(TX(TUT_TXT[id + (TOUCH && TUT_TXT[id + 'T'] ? 'T' : '')]), id === 'boss' || id === 'win' || id === 'move');
+}
+function tutCards(list) {
+  if (PORT) list.sort(function (a, b) { return (a.t === 't' ? 0 : 1) - (b.t === 't' ? 0 : 1); }); // Hochformat: richtige Karte zuerst, sonst müsste man scrollen
+  curChoices = list; levelOpen = true; rrBusy = false; tapMark(); mouse.down = false; keys = {}; sfx('levelup');
+  var box = D.getElementById('cards'); if (!box) { levelOpen = false; return; }
+  box.classList.remove('shuffle'); renderCards(box);
+  for (var i = 0; i < list.length; i++) box.children[i].classList.add(list[i].t === 't' ? 'tutok' : 'tutno');
+  showScreen('scr-level');
+}
+function tutCard(id) { // die leuchtenden Karten
+  if (id === 'katana') { var K = WEAPONS.katana; return { icon: K.icon, name: K.name, kind: TX('WAFFE'), lv: K.max + ' · MAX', l0: 1, ex: 0, nw: false, desc: TX('Voll ausgebaut: viel mehr Schaden, mehr Reichweite, Wirbelsturm und Klingenwellen.'), rar: -1, hint: TX('Entwickelt mit: ') + PASSIVES.ueber.name, ht: 2 }; }
+  var U = PASSIVES.ueber; return { icon: U.icon, name: U.name, kind: TX('MODUL'), lv: 1, l0: 0, ex: 0, nw: true, desc: U.d, rar: -1, hint: TX('ERMÖGLICHT EVOLUTION → ') + WEAPONS.mond.name + '!', ht: 2 };
+}
+function tutPick(i, auto) {
+  var c = curChoices[i], T = G.tut; if (!c) return;
+  if (c.t !== 't' && !auto) {
+    var b = D.getElementById('cards').children[i]; if (b) { b.classList.remove('tutsh'); void b.offsetWidth; b.classList.add('tutsh'); }
+    sfx('hurt'); tutSay(TX(TUT_NO[T.no++ % TUT_NO.length])); return;
+  }
+  var u = c.id === 'katana' ? { t: 'w', id: 'katana' } : { t: 'p', id: 'ueber' }; levelOpen = false; showScreen(null); P.inv = max(P.inv, .8);
+  if (u.t === 'w') G.wep.katana = WEAPONS.katana.max; else { G.pas.ueber = 1; if (G.pasOrder.indexOf('ueber') < 0) G.pasOrder.push('ueber'); }
+  recalc(); upgradeFx(u); tutNext();
+}
+function tutClock(dt) { // läuft auch hinter Karten- und Truhenbildschirm (nur nicht in der Pause)
+  var T = G.tut, S0 = TUT_STEPS[T.i]; T.T += dt; T.t += dt; T.said += dt; if (!S0) return;
+  if (T.ph === 'boss' && T.said - dt < 4.2 && T.said >= 4.2) D.getElementById('tut').classList.add('mini'); // im Kampf nur noch das Ziel zeigen
+  var k = clamp(T.t / S0.cap, 0, 1), id = S0.id; if (T.el !== k) { T.el = k; tutBar(k); }
+  if (T.t < S0.cap) return;
+  if (levelOpen) { for (var i = 0; i < curChoices.length; i++) if (curChoices[i].t === 't') { tutPick(i, true); return; } }
+  if (evoOpen) { claimEvo(0, true); return; }
+  if (ult) return;
+  if (id === 'win') { tutDone(); return; }
+  if (id === 'move') { tutNext(); return; }
+  if (id === 'ult') { if (G.ult >= 1) tryUlt(); T.t = S0.cap - 1; return; }
+  if (id === 'chest') { for (i = 0; i < items.length; i++) items[i].pull = true; return; }
+  if (id === 'boss') { if (!T.trip) { T.trip = true; tutSay(TX(TUT_TRIP)); } return; }
+}
+function tutUpdate(dt) {
+  var T = G.tut, id = tutId(), i, F = T.flo, rdy = T.t >= (TUT_STEPS[T.i].min || 0);
+  if (id !== 'ult') G.ult = min(G.ult, id === 'boss' ? .99 : 0);
+  if (id === 'move') { var dx = P.x - T.mk.x, dy = P.y - T.mk.y; if (rdy && dx * dx + dy * dy < 28 * 28) { ring(T.mk.x, T.mk.y, 50, 'ye', .4); sfx('perfect'); tutNext(); } }
+  else if (id === 'kill' || id === 'kill2') {
+    T.n = T.need - min(T.need, tutLeft()); if (T.t > TUT_STEPS[T.i].cap - 1) tutKill();
+    if (id === 'kill2') { T.bar = T.n / T.need * .8; for (i = 0; i < gems.length; i++) if (T.t > 1.2) gems[i].pull = true; }
+    if (rdy && !tutLeft() && (id === 'kill' || !gems.length || T.t > 6.5)) tutNext();
+  } else if (id === 'xp') {
+    if (T.t > 2.2) for (i = 0; i < gems.length; i++) gems[i].pull = true;
+    T.bar = max(T.bar, 1 - gems.length / 9); if (rdy && (!gems.length || T.t > 6)) { T.bar = 1; tutNext(); }
+  } else if (id === 'evo') tutNext(); // Waffe gewählt
+  else if (id === 'ult') { if (G.ultUses && !ult) { tutKill(); tutNext(); } }
+  else if (id === 'boss' && F) {
+    if (F.talkT > 4.5) F.talkT = 4.5;
+    if (!T.low && P.hp < ST.maxHp * .45) { T.low = true; tutSay(TX(TUT_LOW)); }
+    if (T.trip && !F.dead) { SRC = 'debug'; hitEnemy(F, ceil(F.mhp * dt * .6), false, rnd() * TAU, 0, false); }
+  }
+}
+function tutEvo() { G.tut.i++; G.tut.t = 0; tutSay(TX(TUT_TXT.evo)); } // openEvo(): Truhe geöffnet
+function floNpc(e, dt) { // Florian als Zuschauer: schwebt neben dem Spieler
+  var sd = PORT || G.tut.ph === 'win' ? 66 : 104, k = min(1, dt * 3.2); e.x = lerp(e.x, P.x + sd, k); e.y = lerp(e.y, P.y + 6 + sin(realT * 2) * 3, k); e.kx = e.ky = 0; e.tele = 0; e.step = null;
+}
+function floPattern(e, c) { // leicht: klar angekündigt, wenig Kugeln, lange Pausen
+  e.chaseN = 1.5; var m = c % 3;
+  if (m === 0) return [['wait', .4], ['fan', 0, 5], ['wait', .7]];
+  if (m === 1) return [['tele', .9], ['dash', .4, 300], ['wait', .8]];
+  return [['charge', .6], ['ring', 0, 10], ['wait', .8]];
+}
+function tutWin(e) {
+  e.dead = false; e.npc = true; e.hp = 1; e.bq = []; e.step = null; e.tele = 0; e.sc = 1.6; ebul.length = 0; hzs.length = 0; lanes.length = 0; talks.length = 0;
+  hitstop = max(hitstop, .14); flashW = max(flashW, .5); punch(.5, .8, .4, .4); addTrauma(.6); sfx('boom', true); sfx('win'); ring(e.x, e.y, 110, 'vi', .6); ring(e.x, e.y, 60, 'wh', .4); burst(e.x, e.y, 60, 'vi', 260, .9, 2); burst(e.x, e.y, 30, 'ye', 200, .8, 2);
+  music('game'); tutNext();
+}
+function tutDone() {
+  var first = !save.tut; if (first) { save.tut = Date.now(); save.credits += TUT_CR; } persist();
+  G = null; mode = 'menu'; ended = paused = levelOpen = evoOpen = false; talks.length = 0; ult = null; music('menu'); updateCredits();
+  var c = D.getElementById('tutcr'); if (c) { c.hidden = !first; c.textContent = TX('Belohnung: +') + TUT_CR + ' Credits'; }
+  tutRecipe(D.getElementById('tutsum'), 3); floCv(D.getElementById('tutflo'), 'smug'); sfx('coin'); showScreen('scr-tut');
+}
+function tutExit() { G = null; talks.length = 0; ult = null; toMain(); }
+/* ---- Sprechfeld (HTML) ---- */
+var FLOC = {};
+function floImg(w, h, pose) { // 3D-Porträt; ohne 3D die Pixel-Ersatzfigur
+  var k = w + 'x' + h + pose; if (FLOC[k]) return FLOC[k];
+  var c = null, o = pose === 'head' ? { yaw: 1.3, el: .12, bw: 16, fy: 2.44 } : { yaw: 1.25, el: .12, bw: 21, fy: 2.28 };
+  if (r3Can() && W.L3.defs.florian) { try { var m = W.L3.model('florian'); c = W.L3.shot('florian', w, h, { b: m.bones({ q: 0, t: .6, move: 0, wind: pose === 'smug' ? .5 : 0, slam: 0 }), yaw: o.yaw, el: o.el, bw: o.bw, bh: o.bw * h / w, fy: o.fy, out: .15, noShadow: true, ra: [.75, .3, 1], rb: [1, .75, .1] }); } catch (e) { c = null; } }
+  if (!c) return canvasFrom(sget('florian', 0, false, false), w, h);
+  return (FLOC[k] = c);
+}
+function floCv(el, pose) { // Bild in ein vorhandenes <canvas> malen
+  if (!el || !el.getContext) return; var g = el.getContext('2d'); g.clearRect(0, 0, el.width, el.height); try { g.drawImage(floImg(el.width, el.height, pose), 0, 0); } catch (e) {}
+}
+function tutSay(s, loud) {
+  var t = D.getElementById('tut-t'), g = D.getElementById('tut-g'), id = tutId(), T = G.tut; if (!t) return;
+  floCv(D.getElementById('tut-p'), 'head'); t.textContent = s; t.classList.remove('in'); void t.offsetWidth; t.classList.add('in');
+  var k = id === 'kill2' ? 'kill' : id === 'card1' || id === 'card2' ? 'card' : id; if (TOUCH && TUT_GOAL[k + 'T']) k += 'T'; T.goal = TX(TUT_GOAL[k] || ''); if (g) g.textContent = T.goal;
+  tutRecipe(D.getElementById('tut-r'), id === 'card1' ? 0 : id === 'kill2' || id === 'card2' ? 1 : id === 'chest' ? 2 : id === 'evo' ? 3 : -1);
+  T.said = 0; sfx(loud ? 'bossVoice' : 'voice'); tutVis();
+}
+function tutRecipe(el, n) { // Waffe MAX + Modul + Truhe → Entwicklung (n = schon erledigt)
+  if (!el) return; el.hidden = n < 0; if (n < 0) return;
+  var L = [['katana', TX('Waffe MAX')], ['ueber', TX('Modul')], ['chest', TX('Truhe')], ['mond', TX('ENTWICKLUNG')]];
+  el.innerHTML = L.map(function (r, i) { return (i ? '<b class="tsep">' + (i === 3 ? '➜' : '+') + '</b>' : '') + '<span class="tre' + (i < n || (i === 3 && n >= 3) ? ' ok' : i === n ? ' nx' : '') + (i === 3 ? ' ev' : '') + '"><i></i><em>' + esc(r[1]) + '</em></span>'; }).join('');
+  var s = el.querySelectorAll('.tre i'); for (var i = 0; i < L.length; i++) s[i].appendChild(iconCanvas(i === 0 ? WEAPONS.katana.icon : i === 1 ? PASSIVES.ueber.icon : i === 2 ? 'chest' : WEAPONS.mond.icon, 32));
+}
+function tutBar(k) { var b = D.getElementById('tut-b'); if (b) b.style.transform = 'scaleX(' + (1 - k).toFixed(3) + ')'; var g = D.getElementById('tut-g'), T = G.tut; if (g && T.need > 1) { var s = T.goal + ' · ' + T.n + '/' + T.need; if (g.textContent !== s) g.textContent = s; } }
+function tutVis() { // Sprechfeld nur im Spiel und hinter Karten/Truhe, nie über Pause oder Menü
+  var on = !!(G && G.tut && mode === 'play' && !paused && !ended && (!curScreen || curScreen === 'scr-level' || curScreen === 'scr-evo')), el = D.getElementById('tut');
+  if (el) { el.hidden = !on; el.classList.toggle('low', on && G.tut.ph === 'boss'); if (on && !(G.tut.said > 4.2)) el.classList.remove('mini'); }
+  D.body.classList.toggle('tutc', on && !!curScreen); if (on && el) D.body.style.setProperty('--tuth', ceil(el.getBoundingClientRect().bottom) + 'px'); // Karten beginnen unter dem Sprechfeld
+}
+function tutDraw() { // Lichtpass: Ziel der ersten Aufgabe
+  var M = G && G.tut && G.tut.mk; if (!M) return; var t = realT, p = .5 + .5 * sin(t * 5);
+  glowW('ye', M.x, M.y, 46 + 8 * p, .55); glowW('wh', M.x, M.y, 18, .5);
+  ctx.strokeStyle = cstr('ye', 1); ctx.lineWidth = 2; for (var i = 0; i < 2; i++) { var q = (t * .8 + i * .5) % 1; ctx.globalAlpha = 1 - q; ctx.beginPath(); ctx.ellipse(M.x, M.y, 10 + 24 * q, 6 + 15 * q, 0, 0, TAU); ctx.stroke(); }
+  ctx.globalAlpha = .5; ctx.drawImage(glowSpr('ye'), M.x - 13, M.y - 120, 26, 150); ctx.globalAlpha = 1;
+}
+
 /* ======================= Haupt-Update ======================= */
 var menuX = 0, menuY = 0;
 function update(dt) {
@@ -4804,6 +5028,7 @@ function update(dt) {
   updateShake(dt);
   if (alertT > 0 && !paused && !levelOpen && !evoOpen) alertT -= dt;
   if (mode !== 'play') { menuX += 22 * dt; menuY += 8 * dt; updateParticles(dt); return; }
+  if (G && G.tut && !paused && !ended) { tutClock(dt); if (!G || mode !== 'play') return; }
   if (levelOpen && dbgAuto) {
     var dk = dbgPickFn ? dbgPickFn(curChoices.map(function (c) { return c.t + ':' + c.id; })) | 0 : 0;
     if (dk < 0) { levelOpen = false; G.pend = 0; G.puK.length = 0; showScreen(null); } else chooseCard(clamp(dk, 0, curChoices.length - 1));
@@ -4835,7 +5060,8 @@ function update(dt) {
   dpsTick();
   updatePlayer(dt);
   updatePlayerFx(dt);
-  if (G.rush) rushUpdate(dt);
+  if (G.tut) tutUpdate(dt);
+  else if (G.rush) rushUpdate(dt);
   else { updateSpawns(dt); updateMapGimmick(dt); updateMinigames(dt); }
   updateEnemies(dt);
   updateHazards(dt);
@@ -5882,7 +6108,8 @@ function drawCuts() {
 }
 /* ---- Schadenszahlen · Runde 10: −20 % kleiner, aus vorgerenderten Glyphen-Atlanten (drawImage statt 2–3× strokeText je Zahl,
    das war auf Safari/iOS mit den roten Waffen der größte Bremsklotz), Stil je Waffe wie bisher ---- */
-var NUMK = .8;
+var NUMK = .64, NUMKS = [.64, .8, .96]; // Klein (Standard) · Normal · Groß
+function setNumK() { var k = NUMKS[save.numSz | 0] || NUMKS[0]; if (k !== NUMK) { NUMK = k; NATL = {}; natlOk = null; } }
 var NOUT = [null, ['#1a0004', 3.2, '#5a0010', 1.4], ['#04140a', 3.4, '#d0142e', 1.8], ['#2a0008', 3.6, '#ffffff', 1.8]];
 function numStyle(st) { // → [Schriftgröße (Welt-px), [[Umrissfarbe, Breite]...], Füllung ('g1'/'g2' = Rache-Verlauf), Atlas-Überskalierung]
   var k = NUMK, c = st.charAt(0), n = +st.charAt(1), O = NOUT[n];
@@ -6210,11 +6437,12 @@ function drawHUD() {
   ctx.globalCompositeOperation = 'lighter'; glowAt('cy', VW * fr, 2.2, 12, .75); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   ctx.fillStyle = 'rgba(255,43,214,.8)'; ctx.fillRect(-60, 4.4, VW + 120, .6);
   // Zeit
-  var tl = G.rush ? fmtR(G.rush.time) : fmtT(G.t), tcol = G.rush ? (G.rush.ph === 'fight' ? '#f4fbff' : '#ffd84a') : !G.endless && G.t >= G.len - 30 ? (floor(t * 4) % 2 ? '#ffe600' : '#ff2bd6') : '#f4fbff', tw0 = PT ? 62 : 96, th0 = PT ? 15 : 20, ty0 = PT ? 11 : 9;
+  var tl = G.rush ? fmtR(G.rush.time) : G.tut ? 'TUTORIAL' : fmtT(G.endless ? G.t : ceil(G.len - G.t)), tcol = G.tut ? '#ffe600' : G.rush ? (G.rush.ph === 'fight' ? '#f4fbff' : '#ffd84a') : !G.endless && G.t >= G.len - 30 ? (floor(t * 4) % 2 ? '#ffe600' : '#ff2bd6') : '#f4fbff', tw0 = PT ? 62 : 96, th0 = PT ? 15 : 20, ty0 = PT ? 11 : 9;
   skewBar(VW / 2 - tw0 / 2 - 4, ty0, tw0, th0, 8); ctx.fillStyle = 'rgba(10,5,30,.72)'; ctx.fill(); ctx.strokeStyle = 'rgba(0,240,255,.45)'; ctx.lineWidth = .7; ctx.stroke();
-  txt(tl, VW / 2, ty0 + (PT ? 12 : 15.6), PT ? 11 : 14, tcol, 'center');
+  txt(tl, VW / 2, ty0 + (PT ? 12 : G.tut ? 14.6 : 15.6), G.tut ? (PT ? 8 : 11) : PT ? 11 : 14, tcol, 'center');
   if (G.rush) txt('BJÖRN ' + (G.rush.n + 1) + '/5' + (rushBest(G.map) ? TX(' · BESTZEIT ') + fmtR(rushBest(G.map).t) : PT ? '' : ' · ' + mapDef().short.toUpperCase()), VW / 2, ty0 + th0 + 7, 4.4, '#ff9ab0', 'center');
-  else txt((G.endless ? TX('ENDLOS · ') : PT ? '' : TX('ZIEL ') + fmtT(G.len) + ' · ') + mapDef().short.toUpperCase(), VW / 2, ty0 + th0 + 7, 4.4, G.endless ? '#ff6be0' : '#9fe4f2', 'center');
+  else if (G.tut) txt(min(TUT_STEPS.length, G.tut.i + 1) + ' / ' + TUT_STEPS.length, VW / 2, ty0 + th0 + 7, 4.4, '#ffe9a0', 'center');
+  else txt((G.endless ? TX('ENDLOS · ') : PT ? '' : TX('VERBLEIBEND · ')) + mapDef().short.toUpperCase(), VW / 2, ty0 + th0 + 7, 4.4, G.endless ? '#ff6be0' : '#9fe4f2', 'center');
   if (PT) txt(G.kills + ' KILLS', VW / 2, 42, 5, '#ff8be8', 'center');
   else { txt(G.kills + '', RX, 21, 9, '#ffffff', 'right'); ctx.font = fp(9); txt('KILLS', RX - ctx.measureText(G.kills + '').width - 4, 21, 5, '#ff6be0', 'right'); }
   // Waffen + Module
@@ -6268,7 +6496,7 @@ function drawHUD() {
     if (full && !ult && !fin) { ctx.globalAlpha = pu; txt(TX('ULTI BEREIT'), VW / 2, byy - 9, 7, '#ffe600', 'center'); ctx.globalAlpha = 1; }
   }
   // Bossleiste
-  var bossL = []; for (i = 0; i < en.length && bossL.length < 2; i++) if (en[i].boss && !en[i].dead) bossL.push(en[i]);
+  var bossL = []; for (i = 0; i < en.length && bossL.length < 2; i++) if (en[i].boss && !en[i].dead && !en[i].npc) bossL.push(en[i]);
   var by0 = PT ? 74 : 54, bst = PT ? 21 : 24;
   hudGy = PT ? 66 + bossL.length * bst : 64; hudBB = bossL.length ? by0 + bossL.length * bst - 6 : 0;
   for (var bj = 0; bj < bossL.length; bj++) {
@@ -6368,7 +6596,7 @@ function endRun(won, sub) {
   save.credits += earned; save.runs = (save.runs | 0) + 1;
   var score = RU ? G.bossKills * 1000 + (won ? max(0, 20000 - round(RU.time * 20)) : 0) : G.endless ? G.kills + floor(G.t) : G.kills * 10 + floor(G.t) * 5 + G.level * 50 + G.bossKills * 1000 + G.rbKills * 400 + (won ? 5000 : 0); // Runde 8: Endlos-Wertung = Kills + Zeit
   // Runde 8: Freischalt-Kette (Classic geschafft → nächste Map, Flughafen → Urek)
-  var unl = [];
+  var unl = [], nw0 = newsAll().map(function (n) { return n.key; });
   if (won && !G.endless && !RU && !G.cheat && !(save.cleared && save.cleared[G.map])) {
     save.cleared[G.map] = Date.now();
     if (G.map === 'airport') unl.push(TX('Urek ist jetzt spielbar!'));
@@ -6416,6 +6644,7 @@ function endRun(won, sub) {
     var fnd = G.found.length ? TX('<div class="newfound">Neu im Waffenarchiv: ') + G.found.map(function (id) { return '<b class="' + RAR[rarOf(id)].cls + '">' + esc(WEAPONS[id].name) + '</b>'; }).join(', ') + '</div>' : '';
     gEl.innerHTML = gearHTML(true) + fnd + arcHTML();
   }
+  newsBanner(nw0);
   updateCredits();
   if (won) { sfx('win'); music('menu'); } else music('off');
   setTimeout(function () { if (ended && mode === 'play') showScreen('scr-end'); }, won ? 50 : 50);
@@ -6424,7 +6653,7 @@ function endRun(won, sub) {
 /* ======================= Menues ======================= */
 var curScreen = 'scr-main';
 function showScreen(id) {
-  curScreen = id;
+  curScreen = id; tutVis();
   var all = D.querySelectorAll('.screen');
   for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i].id === id);
   if (id && id !== 'scr-level' && id !== 'scr-evo') {
@@ -6441,28 +6670,75 @@ function updateCredits() {
 }
 function toMain() {
   mode = 'menu'; ended = false; paused = false; levelOpen = false; evoOpen = false; G = G; // Lauf bleibt fuer Hintergrund nicht noetig
-  showScreen('scr-main'); music('menu'); updateCredits();
+  showScreen('scr-main'); music('menu'); updateCredits(); renderNews();
 }
 function renderChars() { renderCharsR8(); }
+/* ======================= NEU-Schilder (25.12.) =======================
+   save.seen['art:id'] = angesehen. Neue Inhalte melden sich von allein: Charaktere (charUnlocked) und Maps mit M.unlock, sobald sie frei sind.
+   Anderes (Modi …) in NEWS_X eintragen: { key: 'mode:nightmare', kind: 'map', name: function () { return 'Nightmare'; }, on: function () { return freigeschaltet; } };
+   kind sagt, unter welchem Menüpunkt es liegt ('char' oder 'map'); gesehen wird es über newsSee('mode:nightmare'). */
+var NEWS_X = [], NEWS_OLD = ['char:urek', 'char:kyra', 'map:karaoke', 'map:disco', 'map:casino'];
+function newsAll() { // alles, was freigeschaltet ist und sich melden darf
+  var o = []; Object.keys(CHARS).forEach(function (id) { if (id !== 'apu' && charUnlocked(id)) o.push({ key: 'char:' + id, kind: 'char', id: id, name: CHARS[id].name }); });
+  MAP_ORDER.forEach(function (id) { if (MAPS[id].unlock && mapUnlocked(id)) o.push({ key: 'map:' + id, kind: 'map', id: id, name: MAPS[id].short }); });
+  NEWS_X.forEach(function (x) { if (x.on()) o.push({ key: x.key, kind: x.kind || 'map', id: '', name: x.name() }); }); return o;
+}
+function newsList(kind) { return newsAll().filter(function (n) { return !save.seen[n.key] && (!kind || n.kind === kind); }); }
+function isNew(key) { return newsAll().some(function (n) { return n.key === key && !save.seen[key]; }); }
+function newsSee(key) { if (!save.seen[key]) { save.seen[key] = 1; persist(); } renderNews(); }
+function newsInit() { // alte Spielstände: bisher Freigeschaltetes gilt als bekannt
+  if (!save.seen) { save.seen = {}; newsAll().forEach(function (n) { if (NEWS_OLD.indexOf(n.key) >= 0) save.seen[n.key] = 1; }); persist(); }
+}
+function renderNews() { // Schilder an Menüknöpfen + Zeile im Hauptmenü
+  var L = newsList(), els = D.querySelectorAll('[data-neu]'), i, k;
+  for (i = 0; i < els.length; i++) { k = els[i].getAttribute('data-neu'); els[i].hidden = k === 'tut' ? !!save.tut : !(k === 'all' ? L.length : newsList(k).length); }
+  var b = D.getElementById('mainnews'); if (b) { b.hidden = !L.length; b.innerHTML = L.length ? '<b>' + TX('NEU') + '</b><span>' + TX('Freigeschaltet: ') + esc(L.map(function (n) { return n.name; }).join(' · ')) + '</span>' : ''; }
+}
+function newsBanner(before) { // Endbildschirm: was dieser Lauf freigeschaltet hat (before = Schlüssel von vorher)
+  var box = D.getElementById('endunl'); if (!box) return; var L = newsAll().filter(function (n) { return before.indexOf(n.key) < 0; });
+  box.hidden = !L.length; box.innerHTML = ''; if (!L.length) return;
+  L.forEach(function (n) {
+    var b = D.createElement('button'), pv; b.type = 'button'; b.className = 'unlc'; b.setAttribute('data-act', n.kind === 'char' ? 'newschar' : 'newsmap');
+    try { pv = n.kind === 'char' ? charCv('por', n.id, 'default') : n.id ? mapPreview(n.id) : null; } catch (e) { pv = null; }
+    if (pv) { var c = mk(pv.width, pv.height); c.getContext('2d').drawImage(pv, 0, 0); c.className = 'u-' + n.kind; b.appendChild(c); }
+    b.insertAdjacentHTML('beforeend', '<span><em>' + (n.kind === 'char' ? TX('NEUER CHARAKTER') : n.id ? TX('NEUE MAP') : TX('NEUER MODUS')) + '</em><strong>' + esc(n.name) + '</strong><small>' + TX('Ansehen') + ' ➜</small></span>'); box.appendChild(b);
+  });
+}
+/* ======================= Upgrade-Shop mit Florian ======================= */
+var SHOP_IC = { str: 'kraft', arm: 'panzer', agi: 'servo', pre: 'ziel', mag: 'magnet', xp: 'lern', ult: 'ueber', vamp: 'vamp', rev: 'heal', skl: 'takt' };
+var SHOP_FX = { str: [5, '%', 'Schaden'], arm: [10, '', 'Max-HP'], agi: [4, '%', 'Tempo'], pre: [2, '%', 'Krit-Chance'], mag: [15, '%', 'Sammelradius'], xp: [5, '%', 'XP'], ult: [20, '%', 'Ulti zum Start'], vamp: [.3, '%', 'Lebensraub'], skl: [10, '%', 'Schaden mit Q + E'] }; // Wert je Stufe, Einheit, Bezeichnung
+var FLO_SHOP = {
+  hi: 'Willkommen in MEINEM Laden, Schwächling. Was du hier kaufst, behältst du FÜR IMMER, mit jedem Charakter. Credits gibt es nach jeder Runde, sogar wenn du verlierst. Du also: ständig.',
+  poor: 'Keine Credits? Sucks to be you! Spiel eine Runde, dann komm wieder. Kills, Bosse und Siege bringen am meisten.',
+  buy: ['Stärker. Aber nicht so stark wie ICH.', 'Schon wieder eine Stufe? Das breaks my fucking heart.', 'Ich nehme dein Geld. Du nimmst dir Hoffnung.', 'Dein Kampfwert steigt. Von erbärmlich auf traurig.', 'Verkauft! Umtausch ausgeschlossen, Wurm.'],
+  max: 'MAXIMAL?! Das … das war nicht vorgesehen!'
+};
+var shopSay = '', shopHit = '';
+function shopVal(id, l) { var F = SHOP_FX[id]; return F ? '+' + String(round(F[0] * l * 10) / 10).replace('.', I18.lang() === 'en' ? '.' : ',') + F[1] : ''; }
 function renderShop() {
   var box = D.getElementById('shoplist'); if (!box) return;
-  box.innerHTML = '';
+  var sum = 0, tot = 0, can = 0; box.innerHTML = '';
   SHOP.forEach(function (it) {
-    var l = shopLv(it.id), mx = l >= it.max, cost = shopCost(it);
-    var d = D.createElement('div'); d.className = 'item';
-    var pips = ''; for (var i = 0; i < it.max; i++) pips += '<i' + (i < l ? ' class="f"' : '') + '></i>';
-    d.innerHTML = '<div class="nm">' + esc(it.name) + '</div><div class="ds">' + esc(it.d) + '</div><div class="pips">' + pips + '</div>';
-    var b = D.createElement('button'); b.type = 'button';
-    b.textContent = mx ? TX('MAXIMAL') : TX('Kaufen · ') + fmtN(cost) + ' CR';
-    b.disabled = mx || save.credits < cost;
+    var l = shopLv(it.id), mx = l >= it.max, cost = shopCost(it), ok = !mx && save.credits >= cost, F = SHOP_FX[it.id], i, pips = ''; sum += l; tot += it.max; if (ok) can++;
+    var d = D.createElement('div'); d.className = 'item upg' + (mx ? ' mx' : ok ? ' can' : '') + (shopHit === it.id ? ' hit' : '');
+    for (i = 0; i < it.max; i++) pips += '<i' + (i < l ? ' class="f' + (shopHit === it.id && i === l - 1 ? ' nw' : '') + '"' : '') + '></i>';
+    d.appendChild(iconCanvas(SHOP_IC[it.id] || 'kraft', 48));
+    d.insertAdjacentHTML('beforeend', '<div class="nm">' + esc(it.name) + '</div><div class="ul">' + (mx ? 'MAX' : TX('Stufe ') + l + '/' + it.max) + '</div>' +
+      '<div class="fx">' + (F ? (l ? '<b>' + shopVal(it.id, l) + '</b>' : '<b class="z">0</b>') + (mx ? '' : '<s>➜</s><b class="n">' + shopVal(it.id, l + 1) + '</b>') + '<em>' + esc(F[2]) + '</em>' : '<em>' + esc(it.d) + '</em>') + '</div>' +
+      '<div class="pips">' + pips + '</div>');
+    var b = D.createElement('button'); b.type = 'button'; b.className = ok ? 'primary' : '';
+    b.textContent = mx ? TX('MAXIMAL') : ok ? TX('Kaufen · ') + fmtN(cost) + ' CR' : TX('Fehlen noch ') + fmtN(cost - save.credits) + ' CR';
+    b.disabled = !ok; b.title = it.d;
     b.addEventListener('click', function () {
       if (shopLv(it.id) >= it.max || save.credits < shopCost(it)) return;
-      save.credits -= shopCost(it); save.shop[it.id] = shopLv(it.id) + 1; persist(); sfx('pickup');
-      renderShop(); updateCredits();
+      save.credits -= shopCost(it); save.shop[it.id] = shopLv(it.id) + 1; persist();
+      var m = shopLv(it.id) >= it.max; sfx('coin'); sfx('upgrade', m ? 2 : 1); shopSay = m ? FLO_SHOP.max : pick(FLO_SHOP.buy); shopHit = it.id; renderShop(); updateCredits(); shopHit = '';
     });
     d.appendChild(b); box.appendChild(d);
   });
-  renderSkinShop();
+  var t = D.getElementById('shopsay'), s = shopSay || (sum || can ? FLO_SHOP.hi : FLO_SHOP.poor); if (t && t.textContent !== s) { t.textContent = s; t.classList.remove('in'); void t.offsetWidth; t.classList.add('in'); }
+  floCv(D.getElementById('shopflo'), 'head');
+  var pb = D.getElementById('shopbar'), pt = D.getElementById('shopsum'); if (pb) pb.style.width = round(sum / tot * 100) + '%'; if (pt) pt.textContent = TX('Ausbau ') + sum + '/' + tot;
 }
 var SKTAB = '';
 function renderSkinShop() { // Skins je Charakter, umschaltbar
@@ -6488,7 +6764,7 @@ function renderSkinShop() { // Skins je Charakter, umschaltbar
         if (save.credits < k.cost) return;
         save.credits -= k.cost; save.skins[k.id] = Date.now(); sfx('upgrade', 2);
       } else sfx('click');
-      setSkin(ch, k.id); save.char = ch; persist(); renderShop(); updateCredits();
+      setSkin(ch, k.id); save.char = ch; persist(); renderSkinShop(); updateCredits();
     });
     d.appendChild(b); box.appendChild(d);
   });
@@ -6554,7 +6830,7 @@ function renderLangBtns() {
   for (i = 0; i < bs.length; i++) { on = (bs[i].getAttribute('data-act') === 'lang-en') === en1; bs[i].classList.toggle('on', on); bs[i].setAttribute('aria-pressed', on ? 'true' : 'false'); }
 }
 I18.on(function () { // feste Texte und Tabellen sind schon übersetzt; hier nur, was game.js selbst schreibt
-  updateCredits(); renderDpsBtns(); renderOpts();
+  updateCredits(); renderDpsBtns(); renderOpts(); renderNews();
   if (mode === 'play' && paused && G) renderPause();
 });
 function resume() {
@@ -6568,11 +6844,14 @@ function act(a) {
     case 'mode-classic': case 'mode-endless': case 'mode-rush': save.mode = a.slice(5); persist(); renderMaps(); break;
     case 'dps': save.dpsOn = !save.dpsOn; persist(); renderDpsBtns(); break;
     case 'nums': save.nums = ((save.nums | 0) + 1) % 3; persist(); renderDpsBtns(); break; // Runde 10: An → Nur Krits → Aus
+    case 'numsz': save.numSz = ((save.numSz | 0) + 1) % 3; persist(); renderDpsBtns(); break;
     case 'ctrl': save.ctrl = save.ctrl === 'auto' ? 'mouse' : save.ctrl === 'mouse' ? 'touch' : 'auto'; mobForce = null; persist(); applyCtrl(); break;
     case 'autoaim': save.autoAim = !save.autoAim; persist(); renderCtrlBtns(); break;
     case 'lang': setLang(I18.lang() === 'en' ? 'de' : 'en'); break;
     case 'lang-de': case 'lang-en': setLang(a.slice(5)); break;
-    case 'shop': renderShop(); updateCredits(); showScreen('scr-shop'); break;
+    case 'skins': renderSkinShop(); updateCredits(); showScreen('scr-skins'); break;
+    case 'newschar': case 'newsmap': toMain(); act(a === 'newschar' ? 'chars' : 'maps'); break;
+    case 'shop': shopSay = ''; renderShop(); updateCredits(); showScreen('scr-shop'); break;
     case 'board': renderBoard(); showScreen('scr-board'); break;
     case 'opts': renderOpts(); showScreen('scr-opts'); break;
     case 'popts': if (paused && mode === 'play') { renderOpts(); renderDpsBtns(); showScreen('scr-opts'); } break; // Optionen aus dem Pausenmenü
@@ -6585,7 +6864,9 @@ function act(a) {
     case 'resume': resume(); break;
     case 'reroll': reroll(); break;
     case 'autoreset': setAutoFb(null); renderPauseAuto(); var rb2 = D.querySelector('#scr-pause button.primary'); if (rb2) try { rb2.focus({ preventScroll: true }); } catch (e) {} break;
-    case 'giveup': if (G && !ended) { paused = false; music('off'); endRun(false, TX('Mission abgebrochen.')); } break;
+    case 'tut': tutStart(); break;
+    case 'tutskip': if (G && G.tut) tutExit(); break;
+    case 'giveup': if (G && G.tut) { tutExit(); break; } if (G && !ended) { paused = false; music('off'); endRun(false, TX('Mission abgebrochen.')); } break;
   }
 }
 
@@ -6704,7 +6985,7 @@ function bossDmgCap(e, dmg) {
   var ul = SRC === 'ulti', cap = e.boss ? (ul ? .12 : .06) : (ul ? .4 : .25);
   var mul = ul && e.boss && ult && (ult.kyra || ult.urek) ? ULT_HV_RAW : 1;
   dmg = min(dmg * mul, max(1, ceil(e.mhp * cap * mul)));      // kein Treffer über 6 % (Ulti 12 %, Kyra/Urek-Ulti 21,6 %) der Max-HP
-  var bud = e.mhp / (e.boss ? (G.rush ? 13 : 22) : 4.7), now = G.t;            // Schadens-Budget pro Sekunde → Boss lebt ≥ ~20 s, Elite ≥ ~4 s
+  var bud = e.mhp / (e.boss ? (e.flo ? 8 : G.rush ? 13 : 22) : 4.7), now = G.t;            // Schadens-Budget pro Sekunde → Boss lebt ≥ ~20 s, Elite ≥ ~4 s
   e.bA = max(0, (e.bA || 0) - bud * (now - (e.bT == null ? now : e.bT))); e.bT = now;
   if (e.bA * mul + dmg > bud * mul) { var over = e.bA * mul + dmg - bud * mul; dmg = max(1, round(dmg - over * .92)); }
   else dmg = round(dmg);
@@ -6716,7 +6997,7 @@ function bossDmgCap(e, dmg) {
    Phasen-Sperren (BjörN Prime bei 50 %) werden respektiert: der Bonus endet genau an der Sperre. ---- */
 var ULT_BONUS_BOSS = .18, ULT_BONUS_BOSS_HV = .25, ULT_BONUS_ELITE = .25;
 function ultBossBonus(e, frac, key) { // frac/key = Anteil je Phase (Runde 12: Urek 10 % + 15 %, Kyra 8 % + 17 % = max. 25 % pro Einsatz)
-  if (!ult || !e || e.dead || !(e.boss || e.elite) || fin) return 0;
+  if (!ult || !e || e.dead || e.npc || !(e.boss || e.elite) || fin) return 0;
   var bon = ult.bon || (ult.bon = {}), bk = e.id + (key || '');
   if (bon[bk]) return 0;
   bon[bk] = 1; frac = frac > 0 ? min(1, frac) : 1;
@@ -9064,7 +9345,7 @@ function updateMapGimmick(dt) {
         P.hp = min(ST.maxHp, P.hp + ST.maxHp * .15); G.crBonus += 25;
         for (var g = 0; g < 8; g++) dropGem(U0.x + rr(-20, 20), U0.y + rr(-14, 14), 4);
         ring(U0.x, U0.y, 60, 'cy', .5); ring(U0.x, U0.y, 40, 'mg', .4); burst(U0.x, U0.y, 40, 'cy', 220, .7, 2); flashC = max(flashC, .25); flashCK = 'cy';
-        showAlert(!G.endless && C.n >= 5 ? TX('ALLE PLATTEN AUFGELEGT!') : TX('PLATTENTELLER ') + C.n + (G.endless ? '' : '/5'), !G.endless && C.n >= 5 ? TX('Halte bis ') + fmtT(G.len) + TX(' durch – der Sieg-Finisher wartet!') : TX('Gut aufgelegt! +15 % HP'), 'ye', 2.4);
+        showAlert(!G.endless && C.n >= 5 ? TX('ALLE PLATTEN AUFGELEGT!') : TX('PLATTENTELLER ') + C.n + (G.endless ? '' : '/5'), !G.endless && C.n >= 5 ? TX('Halte noch ') + fmtT(ceil(G.len - G.t)) + TX(' durch – der Sieg-Finisher wartet!') : TX('Gut aufgelegt! +15 % HP'), 'ye', 2.4);
       }
     }
   } else if (mp === 'casino') {
@@ -9125,7 +9406,7 @@ function drawR8Light(cy) {
   mgLight(t, cy); drawPropsLight(t);
   drawFistFx();
   drawKyraFx();
-  drawKuroLight(); drawFlutLight(); drawHimmelLight(); skDraw(false); // Runde 13: Legendär-Effekte der Charaktere + Fähigkeiten
+  drawKuroLight(); drawFlutLight(); drawHimmelLight(); skDraw(false); tutDraw(); // Runde 13: Legendär-Effekte der Charaktere + Fähigkeiten
   drawAuraLight();
   drawUrekUltLight();
   drawKyraUltLight();
@@ -9180,8 +9461,9 @@ function drawR8HUD() {
   if (G.blind > 0) { ctx.globalAlpha = min(R3 ? .5 : .88, G.blind * (R3 ? .8 : 1.2)); ctx.fillStyle = R3 ? '#e8c8ff' : '#ffffff'; ctx.fillRect(-60, -60, VW + 120, VH + 120); ctx.globalAlpha = 1; } // Selfie-/Glitzer-Blitz
   mgHUD();
   var cdt = paused || levelOpen || evoOpen ? 0 : clamp(realT - chLast, 0, .05); chLast = realT; drawCheers(cdt);
-  if (save.dpsOn) drawDpsMeter();
-  var mp = G.rush ? '' : G.map, lx = 4, ly = PORT ? hudGy : 60;
+  if (save.dpsOn && !G.tut) drawDpsMeter();
+  if (G.tut && G.tut.mk) hudArrow(G.tut.mk.x, G.tut.mk.y, '#ffe600', '');
+  var mp = G.rush || G.tut ? '' : G.map, lx = 4, ly = PORT ? hudGy : 60;
   if (mp === 'disco' && G.cp) {
     txt(TX('PLATTEN ') + G.cp.n + (G.endless ? '' : '/5'), lx, ly, 6, G.cp.n >= 5 ? '#6dff9a' : '#7ff6ff', 'left');
     for (var i = 0; i < 5 && !G.endless; i++) { ctx.fillStyle = i < G.cp.n ? '#00f0ff' : '#2a2440'; ctx.fillRect(lx + i * 8, ly + 3, 6, 3); }
@@ -9815,6 +10097,7 @@ function renderCharsR8() {
     var pics = D.createElement('div'); pics.className = 'cpics';
     var sk = selSkin(id);
     var p1 = charCv('por', id, sk), p2 = charCv('back', id, sk);
+    if (isNew('char:' + id)) c.insertAdjacentHTML('beforeend', '<span class="neu">' + TX('NEU') + '</span>');
     if (lock) [p1, p2].forEach(function (cv3) { var x = cv3.getContext('2d'); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(10,8,24,.88)'; x.fillRect(0, 0, cv3.width, cv3.height); });
     p1.title = TX('Porträt'); p2.title = TX('Rückenansicht'); pics.appendChild(p1); pics.appendChild(p2); c.appendChild(pics);
     if (!lock) { // Skin-Auswahl (nur gekaufte Skins)
@@ -9827,14 +10110,14 @@ function renderCharsR8() {
           el.addEventListener('click', go); el.addEventListener('dblclick', function (ev) { ev.stopPropagation(); });
           el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') go(ev); });
         })(arrs[ai]);
-      } else row.innerHTML = TX('<span class="sknm dim">Skin: Standard · weitere im Shop</span>');
+      } else row.innerHTML = TX('<span class="sknm dim">Skin: Standard · weitere unter „Skins“</span>');
       c.appendChild(row);
     }
     var hp = C.hp + 10 * shopLv('arm'), spd = round(C.spd * (1 + .04 * shopLv('agi'))), cr = round((C.crit + .02 * shopLv('pre')) * 100);
     c.insertAdjacentHTML('beforeend', '<div class="nm ' + (lock ? '' : 'glow-y') + '">' + (lock ? '???' : C.name) + '</div>' +
       (lock ? TX('<div class="st">GESPERRT<br><span class="lockhint">Schalte frei: ') + (C.hint || TX('Flughafen · Classic schaffen')) + '</span></div>' :
       '<div class="st">HP ' + hp + TX(' · Tempo ') + spd + TX(' · Krit ') + cr + TX('%<br>Schaden ×') + C.dmg.toFixed(C.dmg * 10 % 1 ? 2 : 1).replace('.', I18.lang() === 'en' ? '.' : ',') + (C.armor ? TX(' · Rüstung +') + C.armor : '') + TX('<br>Waffe: ') + C.wname + '<br>Perk: ' + esc(PASSIVES[kitOf(id).perk].name) + ' → ' + esc(evoName(kitOf(id).legendary)) + TX('<br>Ulti: ') + C.ult + '</div><div class="cdesc">' + esc(C.desc) + '</div>'));
-    c.addEventListener('click', function () { if (lock) { sfx('hurt'); return; } save.char = id; persist(); renderCharsR8(); });
+    c.addEventListener('click', function () { if (lock) { sfx('hurt'); return; } save.char = id; newsSee('char:' + id); persist(); renderCharsR8(); });
     c.addEventListener('dblclick', function () { if (!lock) act('maps'); });
     box.appendChild(c);
   });
@@ -9867,17 +10150,18 @@ function renderMaps() {
     b.type = 'button'; b.className = 'mapcard' + (save.map === id ? ' sel' : '') + (lock ? ' locked' : ''); b.style.setProperty('--mc', M.hx);
     var pv = mapPreview(id), pc = mk(pv.width, pv.height); pc.getContext('2d').drawImage(pv, 0, 0);
     if (lock) { var x = pc.getContext('2d'); x.fillStyle = 'rgba(6,4,16,.75)'; x.fillRect(0, 0, pc.width, pc.height); }
-    b.appendChild(pc);
+    b.appendChild(pc); if (isNew('map:' + id)) b.insertAdjacentHTML('beforeend', '<span class="neu">' + TX('NEU') + '</span>');
     b.insertAdjacentHTML('beforeend', '<span class="mn">' + esc(M.name) + (save.cleared && save.cleared[id] ? TX(' <span class="mok" title="Classic geschafft">★</span>') : '') + '</span>' +
       '<span class="mdur">' + (save.mode === 'rush' ? (rushBest(id) ? TX('Bestzeit ') + fmtR(rushBest(id).t) : TX('5 Bosse')) : save.mode === 'endless' ? TX('∞ Endlos') : TX('Dauer ') + fmtT(M.len)) + '</span>' +
       '<span class="mg2">' + esc(M.gim) + '</span>' + (lock ? TX('<span class="mlock">GESPERRT · ') + esc(M.hint) + '</span>' : ''));
-    b.addEventListener('click', function () { if (lock) { sfx('hurt'); return; } save.map = id; selMap = id; persist(); setMapAud(id); renderMaps(); });
+    b.addEventListener('click', function () { if (lock) { sfx('hurt'); return; } save.map = id; newsSee('map:' + id); selMap = id; persist(); setMapAud(id); renderMaps(); });
     b.addEventListener('dblclick', function () { if (!lock) act('start'); });
     box.appendChild(b);
   });
 }
-var NUMS_LBL = ['An', 'Nur Krits', 'Aus'];
+var NUMS_LBL = ['An', 'Nur Krits', 'Aus'], NUMSZ_LBL = ['Klein', 'Normal', 'Groß'];
 function renderDpsBtns() {
+  setNumK(); var bz = D.querySelectorAll('[data-act="numsz"]'); for (var j = 0; j < bz.length; j++) bz[j].textContent = TX('Zahlengröße: ') + NUMSZ_LBL[save.numSz | 0];
   var bs = D.querySelectorAll('[data-act="dps"]');
   for (var i = 0; i < bs.length; i++) { bs[i].textContent = TX('DPS-Anzeige: ') + (save.dpsOn ? TX('AN') : TX('AUS')) + ' (T)'; bs[i].setAttribute('aria-pressed', save.dpsOn ? 'true' : 'false'); }
   bs = D.querySelectorAll('[data-act="nums"]'); // Runde 10: Schadenszahlen An / Nur Krits / Aus
@@ -10371,7 +10655,7 @@ function lbEndRow(entry, ok) { // Rundenende: Eintragen mit Namen (nur wenn konf
 }
 
 /* ======================= Debug-Hook ======================= */
-var dbgAuto = false;
+var dbgAuto = false, dbgNoDraw = false;
 W.__dbg = {
   start: function () { newRun(); return true; },
   skip: function (sec) {
@@ -10397,11 +10681,16 @@ W.__dbg = {
   cheat: function (on) { if (G) G.cheat = on !== false; return G && G.cheat; }, // Erfolge in Debug-Läufen wieder zulassen: cheat(false)
   ult: function (go) { if (G) G.ult = 1; if (go) tryUlt(); },
   pick: function (i) { chooseCard((i | 0)); return levelOpen; },
+  tut: function () { // Stand des Tutorials; dx/dy = Richtung zum nächsten Ziel (für den Test-Bot)
+    if (!G || !G.tut) return null; var T = G.tut, c = T.mk || items[0] || (tutId() === 'xp' ? gems[0] : null), i, b = 1e9, e, d; if (!c) for (i = 0; i < en.length; i++) { e = en[i]; if (e.dead || e.npc) continue; d = abs(e.x - P.x) + abs(e.y - P.y); if (d < b) { b = d; c = e; } }
+    return { id: tutId(), t: round(T.t * 10) / 10, T: round(T.T * 10) / 10, hp: round(P.hp), max: ST.maxHp, dx: c ? c.x - P.x : 0, dy: c ? c.y - P.y : 0, lvl: levelOpen, evo: evoOpen, scr: curScreen, boss: T.flo ? [round(T.flo.hp), round(T.flo.mhp), T.flo.npc] : null, say: (D.getElementById('tut-t') || {}).textContent, goal: (D.getElementById('tut-g') || {}).textContent };
+  },
+  noDraw: function (on) { return (dbgNoDraw = on !== false); }, // Tests: Bilder nur berechnen, nicht zeichnen
   autoPick: function (on) { dbgAuto = on !== false; },
   give: function (id, lv) { if (!G) return; G.cheat = true; var tbl = WEAPONS[id] ? G.wep : PASSIVES[id] ? G.pas : null; if (!tbl) return false; var ord = WEAPONS[id] ? G.wepOrder : G.pasOrder; if (!tbl[id]) ord.push(id); tbl[id] = clamp(lv || 1, 1, WEAPONS[id] ? WEAPONS[id].max : 5); recalc(); return true; },
   killAll: function () { if (G) G.cheat = true; SRC = 'debug'; for (var i = 0; i < en.length; i++) if (!en[i].dead) hitEnemy(en[i], 1e7, true, 0, 0, true); },
   win: function () { if (G) { G.t = runLen() - .05; G.cheat = true; if (G.cp) G.cp.n = 5; } },
-  credits: function (n) { save.credits += n | 0; persist(); updateCredits(); if (curScreen === 'scr-shop') renderShop(); return save.credits; },
+  credits: function (n) { save.credits += n | 0; persist(); updateCredits(); if (curScreen === 'scr-shop') renderShop(); if (curScreen === 'scr-skins') renderSkinShop(); return save.credits; },
   // ---- Rarity / Evolution ----
   weapons: function () { return CODEX_ORDER.map(function (k) { var w = WEAPONS[k]; return { id: k, name: w.name, rar: RAR[w.rar].n, from: w.from || null, char: w.char || null, evo: w.evo ? evoL(w).map(function (ev) { return ev.to + ' + ' + ev.pas; }).join(' | ') : w.trans ? w.trans.to + ' + ' + w.trans.pas + ' Lv' + TRANS_LV : null }; }); },
   evo: function (id) { // Waffe (auch Evolution) direkt geben; ersetzt die Linie
@@ -10705,7 +10994,7 @@ function frame(now) {
   perfWatch(dt);
   var still = MOB && mode === 'play' && (paused || levelOpen) && mobRendered; // Mobil: unter Pause/Level-up nicht weiterzeichnen (Akku)
   mobRendered = MOB && mode === 'play' && (paused || levelOpen);
-  if (!still) try { render(dt); } catch (e) { if (!frame.rerr) { frame.rerr = 1; try { console.error(e); } catch (e2) {} } W.__dbgErr = (W.__dbgErr || 0) + 1; W.__dbgLastErr = String(e && e.stack || e); }
+  if (!still && !dbgNoDraw) try { render(dt); } catch (e) { if (!frame.rerr) { frame.rerr = 1; try { console.error(e); } catch (e2) {} } W.__dbgErr = (W.__dbgErr || 0) + 1; W.__dbgLastErr = String(e && e.stack || e); }
   if (t0) {
     var t2 = performance.now();
     cpuMs = lerp(cpuMs, t2 - t0, .05);
@@ -12224,13 +12513,14 @@ function r3MapThumb(id) {
 }
 /*__R3Z__*/
 // Texttabellen für die Sprachumschaltung anmelden (Übersetzungen in js/i18n.js)
-I18.bind(W.SPR.skins, BOSS_NAMES, BIG_NAMES, RAR, WEAPONS, PASSIVES, SHOP, CHARS, CHAR_KITS, SKIN_SHOP, MAPS, MAP_BOSS, MAP_RBOSS, MAP_ANNOUNCE, LINES_MAP, LINES_UREK, LINES_KYRA, LINES, MOB_NAMES,
+I18.bind(TUT_TXT, TUT_GOAL, TUT_NO, TUT_BOSS, SHOP_FX, FLO_SHOP, NUMSZ_LBL, W.SPR.skins, BOSS_NAMES, BIG_NAMES, RAR, WEAPONS, PASSIVES, SHOP, CHARS, CHAR_KITS, SKIN_SHOP, MAPS, MAP_BOSS, MAP_RBOSS, MAP_ANNOUNCE, LINES_MAP, LINES_UREK, LINES_KYRA, LINES, MOB_NAMES,
   EV_INFO, RBOSS, ULT_TIERS, URK_TIERS, KYR_TIERS, BOSS_LINES, PRIME_ENR_LINES, FRIENDS, ANNOUNCE, STORY, ACH, SK_UP, SKILLS, ROU_MODS, BUFS, CROWD, ROU_LINES, MG_INFO, PROP_N, NUMS_LBL, ARCANA, ST3N);
 function boot() {
   try { if (!R3OFF && W.L3 && W.L3.init) W.L3.init(!!(touchDev || touchSeen)); } catch (e) {}
   resize();
   bindInput();
   updateCredits();
+  newsInit(); renderNews();
   try { renderDpsBtns(); renderCtrlBtns(); renderLangBtns(); } catch (e) {}
   showScreen('scr-main');
   music('menu');
