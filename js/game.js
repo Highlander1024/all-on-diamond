@@ -1816,7 +1816,7 @@ function evEnd(ok) {
 }
 function evKill(e) { // aus killEnemy (normale Gegner)
   var E = G.ev; if (!E || E.done) return;
-  if (E.k === 'gold') { var c = e.big ? 4 : e.xp >= 3 ? 2 : 1; G.crBonus += c; E.cr += c; if (rnd() < .5) part(e.x, e.y - 4, rr(-40, 40), rr(-80, -40), .5, 'ye', 2, 1, 1, 200); sfx1('gem'); }
+  if (E.k === 'gold') { var c = e.big ? 4 : e.xp >= 3 ? 2 : 1; G.crBonus += c; E.cr += c; if (rnd() < .5) part(e.x, e.y - 4, rr(-40, 40), rr(-80, -40), .5, 'ye', 2, 1, 1, 200); sfx1('coin'); }
   if (e.bty && E.k === 'bounty') evEnd(true);
 }
 function evDrawWorld(cx, cy) { // Weltpass (nach den Gegnern): Stromausfall-Abdunklung, Laufbahn, Kopfgeld-Marker, Kiste
@@ -9377,8 +9377,8 @@ function updateMinigames(dt) {
     for (i = 0; i < c.notes.length; i++) {
       var n = c.notes[i]; if (n.j || bt < n.b) continue;
       var rx = c.cx + (n.ln - 1) * 40, dxr = P.x - rx, dyr = (P.y - c.cy) / .7, dr = sqrt(dxr * dxr + dyr * dyr);
-      if (dr < 9) { n.j = 3; c.score += 2; c.perf++; c.hit++; c.cmb++; wText(TX('PERFEKT!'), rx, c.cy - 16, '#ffe680'); sfx('gem'); ring(rx, c.cy, 18, 'ye', .3); }
-      else if (dr < 20) { n.j = 2; c.score += 1; c.hit++; c.cmb++; wText(TX('GUT'), rx, c.cy - 16, '#7ff6ff'); sfx('gem'); ring(rx, c.cy, 16, 'cy', .25); }
+      if (dr < 9) { n.j = 3; c.score += 2; c.perf++; c.hit++; c.cmb++; wText(TX('PERFEKT!'), rx, c.cy - 16, '#ffe680'); sfx('perfect'); ring(rx, c.cy, 18, 'ye', .3); }
+      else if (dr < 20) { n.j = 2; c.score += 1; c.hit++; c.cmb++; wText(TX('GUT'), rx, c.cy - 16, '#7ff6ff'); sfx('perfect'); ring(rx, c.cy, 16, 'cy', .25); }
       else { n.j = 1; c.cmb = 0; wText(TX('DANEBEN'), rx, c.cy - 16, '#ff6b6b'); sfx('click'); }
       if (c.cmb && c.cmb % 5 === 0) wText(c.cmb + TX('ER KOMBO!'), c.cx, c.cy - 30, '#ff6be0', 1.1);
     }
@@ -9393,7 +9393,7 @@ function updateMinigames(dt) {
       var s = c.steps[i]; if (s.j || bt < s.b) continue;
       var tx = c.cx + (s.tile % 3 - 1) * c.ts, ty2 = c.cy + (floor(s.tile / 3) - 1) * c.ts * .75;
       if (abs(P.x - tx) <= c.ts / 2 + 1 && abs(P.y - ty2) <= c.ts * .375 + 2) {
-        s.j = 2; c.hits++; c.cmb++; c.best = max(c.best, c.cmb); c.flash[s.tile] = .35; sfx('gem');
+        s.j = 2; c.hits++; c.cmb++; c.best = max(c.best, c.cmb); c.flash[s.tile] = .35; sfx('perfect');
         wText(c.cmb >= 3 ? TX('KOMBO ×') + c.cmb : TX('TREFFER!'), tx, ty2 - 14, c.cmb >= 5 ? '#ff6be0' : '#7ff6ff');
         for (var q = 0; q < 6; q++) part(tx + rr(-10, 10), ty2 + rr(-6, 6), 0, rr(-60, -20), .45, pick(['mg', 'cy', 'ye']), 1, 0, 1);
       } else { s.j = 1; c.cmb = 0; wText(TX('FEHLTRITT'), tx, ty2 - 14, '#ff6b6b'); sfx('click'); }
@@ -9461,7 +9461,7 @@ function gobHit(e, dmg) {
   if (G.t - (e.cT || 0) > .14) { // Münzen fallen lassen
     e.cT = G.t; var c = G.mg && G.mg.cur; if (c && c.k === 'gob') c.coins++;
     G.crBonus += 1; dropGem(e.x + rr(-8, 8), e.y + rr(-6, 6), 2);
-    part(e.x, e.y - 6, rr(-50, 50), rr(-90, -40), .5, 'ye', 2, 1, 1, 200); sfx1('gem');
+    part(e.x, e.y - 6, rr(-50, 50), rr(-90, -40), .5, 'ye', 2, 1, 1, 200); sfx1('coin');
   }
   return dmg;
 }

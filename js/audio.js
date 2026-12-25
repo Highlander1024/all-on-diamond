@@ -1,7 +1,7 @@
 /* 10/24 SURVIVOR – audio.js
  * Sound (Web Audio). Setzt nur window.AUD.
  * Musik: MP3-Dateien (TRACKS, je Map ein Track) über den Musik-Bus; fällt eine Datei aus -> synthetisierter Dark-Synth-Fallback.
- * SFX: komplett synthetisiert.
+ * SFX: vorab erzeugte Klänge aus sfx/sounds.mp3 (Karte: js/sfxmap.js), Zuordnung in SMP; bis sie geladen sind oder wenn sie fehlen -> alte Synth-SFX.
  * Alle Funktionen sind No-ops bis AUD.init() lief und werfen nie.
  */
 (function () {
@@ -32,6 +32,7 @@
   var ctx = null, noiseBuf = null;
   var comp, master, musIn, musVol, musRev, musRevVol, sfxIn, sfxVol, sfxRev, sfxRevVol;
   var crunch, soft, evil, hCrunch, hSoft, hitBus, hitRev, cathRev, gateRev, duck, dlyIn, dly, synOut, synRv, bDist, mDist;
+  var musDuck = null, smpVol = null, smpBg = null;
   var volM = 0.6, volS = 0.8, mode = 'off', timer = null;
   var SFX_TRIM = 0.86; // SFX-Bus gesamt etwas unter die Musik
   var last = {};
@@ -40,7 +41,18 @@
      VK = Pegelfaktor des gerade erzeugten Ereignisses, RED = Umleitung auf den Treffer-Bus (weichere Hoehen). */
   var lowPower = false, evN = 0, srcN = 0, curEv = null, VK = 1, RED = null;
   var bgBus = null, BGM = 0; // Hintergrund-Waffen (nicht charaktergebunden): leiser + Tiefpass (AUD.sfxBg)
-  function maxEv() { return lowPower ? 14 : 24; }
+  function srcEnd(ev) { if (!ev || ev.dead) return; srcN--; if (--ev.n <= 0 && ev.on) { ev.on = false; evN--; } }
+  // Browser verschlucken unter Last vereinzelt 'ended' -> abgelaufene Ereignisse selbst austragen, sonst bleibt das Budget voll und Treffer verstummen
+  var evL = [], evT = 0;
+  function evSweep() {
+    var t = ctx.currentTime; if (t - evT < 0.5) return; evT = t;
+    evL = evL.filter(function (e) {
+      if (!e.on) return false;
+      if (e.end + 0.4 > t) return true;
+      srcN -= e.n; evN--; e.on = false; e.dead = true; return false;
+    });
+  }
+  function maxEv() { return sBuf ? (lowPower ? 26 : 40) : lowPower ? 14 : 24; } // fertige Klänge sind viel billiger als Synth
   function maxSrc() { return lowPower ? 110 : 220; }
 
   function clamp(v) { v = +v; return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; }
@@ -110,10 +122,10 @@
       if (p.dl) { var s2 = ctx.createGain(); s2.gain.value = p.dl; g.connect(s2); s2.connect(dlyIn); nodes.push(s2); }
       src.stop(end + 0.03);
       var ev = curEv;
-      if (ev) { ev.n++; srcN++; }
+      if (ev) { ev.n++; srcN++; if (end > ev.end) ev.end = end; }
       src.onended = function () {
         for (var i = 0; i < nodes.length; i++) { try { nodes[i].disconnect(); } catch (e) {} }
-        if (ev) { srcN--; if (--ev.n <= 0 && ev.on) { ev.on = false; evN--; } }
+        srcEnd(ev);
       };
       return src;
     } catch (e) {
@@ -144,7 +156,7 @@
     var revOut = ctx.createGain(); revOut.gain.value = 0.55;
     conv.connect(revOut); revOut.connect(comp);
 
-    musIn = ctx.createGain(); musVol = ctx.createGain(); musIn.connect(musVol); musVol.connect(comp);
+    musIn = ctx.createGain(); musVol = ctx.createGain(); musDuck = ctx.createGain(); musIn.connect(musVol); musVol.connect(musDuck); musDuck.connect(comp);
     sfxIn = ctx.createGain(); sfxVol = ctx.createGain(); sfxIn.connect(sfxVol); sfxVol.connect(comp);
     musRev = ctx.createGain(); musRevVol = ctx.createGain(); musRev.connect(musRevVol); musRevVol.connect(conv);
     sfxRev = ctx.createGain(); sfxRevVol = ctx.createGain(); sfxRev.connect(sfxRevVol); sfxRevVol.connect(conv);
@@ -219,6 +231,13 @@
     var dlp = ctx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2200;
     dlyIn.connect(dly); dly.connect(dlp); dlp.connect(fb); fb.connect(dly);
     var dOut = ctx.createGain(); dOut.gain.value = 0.55; dlp.connect(dOut); dOut.connect(synOut);
+    // Klang-Bus der vorab erzeugten SFX: am Musik-Kompressor vorbei (der würde den Einschlag wegdrücken), nur ein Spitzenbegrenzer
+    smpVol = ctx.createGain();
+    var lim = ctx.createDynamicsCompressor(), lg = ctx.createGain();
+    lim.threshold.value = -2; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.09;
+    lg.gain.value = 0.87; // gleicht die automatische Aufholverstärkung des Begrenzers aus
+    smpVol.connect(lim); lim.connect(lg); lg.connect(ctx.destination);
+    smpBg = ctx.createBiquadFilter(); smpBg.type = 'lowpass'; smpBg.frequency.value = 3200; smpBg.Q.value = 0.5; smpBg.connect(smpVol);
     applyLP();
     applyVol();
   }
@@ -238,8 +257,9 @@
     if (!ctx) return;
     try {
       var t = ctx.currentTime;
-      musVol.gain.setTargetAtTime(volM * 0.8, t, 0.015); musRevVol.gain.setTargetAtTime(volM * 0.8, t, 0.015);
+      musVol.gain.setTargetAtTime(volM * 0.67, t, 0.015); musRevVol.gain.setTargetAtTime(volM * 0.67, t, 0.015);
       sfxVol.gain.setTargetAtTime(volS * SFX_TRIM, t, 0.015); sfxRevVol.gain.setTargetAtTime(volS * SFX_TRIM, t, 0.015);
+      smpVol.gain.setTargetAtTime(volS * 1.66, t, 0.015);
     } catch (e) {}
     elVol();
   }
@@ -431,7 +451,7 @@
       if (t.g || !t.el) continue;
       var st = 0.05 / FADE;
       t.lvl = t.lvl < t.tgt ? Math.min(t.tgt, t.lvl + st) : Math.max(t.tgt, t.lvl - st);
-      try { t.el.volume = Math.max(0, Math.min(1, t.lvl * volM * 0.8)); } catch (e) {}
+      try { t.el.volume = Math.max(0, Math.min(1, t.lvl * volM * 0.67)); } catch (e) {}
     }
   }
 
@@ -1023,7 +1043,7 @@
       voice({ noise: 1, ft: 'highpass', ff: 4500, a: 0.001, d: 0.06, v: 0.15, t: t, rv: 0.1 });
     },
     boom: function (big) {
-      if (!thr(big ? 'boomB' : 'boom', big ? 150 : 110)) return;
+      if (!thr(big ? 'boomB' : 'boom', big ? 150 : 130)) return;
       boomAt(!!big, ctx.currentTime);
     },
     gem: function () {
@@ -1953,6 +1973,124 @@
     }
   };
 
+
+  /* ================= VORAB ERZEUGTE SFX (Korean-MMO-Stil) =================
+     Eine MP3 mit allen Klängen; window.SFXMAP nennt Start und Länge je Variante. Die Browser verschieben MP3s beim
+     Dekodieren unterschiedlich weit -> der Knack bei `mark` s richtet alles aus. Pegel stecken schon in den Klängen. */
+  var SM = window.SFXMAP || null, sBuf = null, sOff = 0, sLast = {}, sCh = {};
+  function loadSmp() {
+    if (!SM || typeof window.fetch !== 'function' || typeof Promise !== 'function') return;
+    var OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    fetch(SM.src).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+      .then(function (ab) {
+        return new Promise(function (res, rej) {
+          var c = OC ? new OC(1, 1, 44100) : ctx, p = c.decodeAudioData(ab, res, rej);
+          if (p && p.then) p.then(res, rej);
+        });
+      })
+      .then(function (b) {
+        var d = b.getChannelData(0), n = Math.min(d.length, Math.floor(b.sampleRate * 0.4)), m = 0, at = 0;
+        for (var i = 0; i < n; i++) { var x = Math.abs(d[i]); if (x > m) { m = x; at = i; } }
+        if (m < 0.1) return; // Marker fehlt -> lieber Synth als versetzte Klänge
+        sOff = at / b.sampleRate - SM.mark; sBuf = b;
+      }).catch(function () {});
+  }
+  try { loadSmp(); } catch (e) {}
+
+  /* Klang abspielen. o: v Pegel, r Tempo/Tonhöhe, j Streuung der Tonhöhe, i feste Variante, at Versatz s, p Panorama, ch Gruppe (für cut) */
+  function smp(name, o) {
+    var L = SM.c[name]; if (!L) return;
+    o = o || {};
+    var k = o.i != null ? o.i % L.length : Math.floor(Math.random() * L.length);
+    if (o.i == null && L.length > 1 && k === sLast[name]) k = (k + 1) % L.length;
+    sLast[name] = k;
+    var j = o.j == null ? 0.03 : o.j, rate = (o.r || 1) * (1 + (Math.random() * 2 - 1) * j), t = ctx.currentTime + (o.at || 0);
+    var s = ctx.createBufferSource(), g = ctx.createGain(), nodes = [s, g], out = g, ev = curEv;
+    s.buffer = sBuf; s.playbackRate.value = rate; g.gain.value = (o.v == null ? 1 : o.v) * (BGM || 1);
+    s.connect(g);
+    if (o.p && ctx.createStereoPanner) { out = ctx.createStereoPanner(); out.pan.value = pc(o.p); g.connect(out); nodes.push(out); }
+    out.connect(BGM ? smpBg : smpVol);
+    s.start(t, Math.max(0, L[k][0] + sOff), L[k][1] + 0.01);
+    if (o.ch) sCh[o.ch] = { g: g, s: s };
+    if (ev) { ev.n++; srcN++; ev.end = Math.max(ev.end, t + L[k][1] / rate); }
+    s.onended = function () {
+      for (var i = 0; i < nodes.length; i++) { try { nodes[i].disconnect(); } catch (e) {} }
+      srcEnd(ev);
+    };
+  }
+  function cut(ch) { // laufendes Aufladen endet im Einschlag
+    var c = sCh[ch]; if (!c) return; sCh[ch] = null;
+    try { var t = ctx.currentTime; c.g.gain.setValueAtTime(c.g.gain.value, t); c.g.gain.linearRampToValueAtTime(0, t + 0.04); c.s.stop(t + 0.05); } catch (e) {}
+  }
+  // Musik weicht großen Einschlägen kurz aus: d = Restpegel, h = Haltezeit s
+  var duckT = 0;
+  function dip(d, h) {
+    if (!musDuck) return; var t = ctx.currentTime, g = musDuck.gain;
+    if (t < duckT && d > g.value) return;
+    duckT = t + h;
+    try { g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(d, t + 0.012); g.setValueAtTime(d, t + 0.012 + h); g.linearRampToValueAtTime(1, t + 0.05 + h * 2); } catch (e) {}
+  }
+  function many(n) { return Math.min(1.15, 0.94 + 0.08 * Math.log(Math.max(1, +n || 1))); }
+  function stg(a, m) { return Math.max(0, Math.min(m, (+a) | 0)); }
+  // Treffer-Familie: normal / kritisch mit eigener Drossel (ms)
+  function strike(id, cr, n, crit, gap) {
+    if (crit && thr(id + '!', 165)) { last[id] = ms(); dip(0.72, 0.05); smp(cr, { v: many(n), p: rnd(-0.12, 0.12) }); }
+    else if (thr(id, gap)) smp(id, { v: many(n), p: rnd(-0.2, 0.2) });
+  }
+  // einfacher Klang: Drossel, Clip, Optionen, Musik-Ausweichen
+  function one(clip, gap, o, d, h) { return function () { if (!thr('s:' + clip, gap)) return; if (d) dip(d, h); smp(clip, o); }; }
+  // Klang mit Stufen: [Clip, Drossel, Optionen, Ausweichpegel, Haltezeit] je Stufe
+  function staged(L) { return function (a) { var e = L[stg(a, L.length - 1)]; if (!thr('s:' + e[0], e[1])) return; if (e[5]) cut(e[5]); if (e[3]) dip(e[3], e[4]); smp(e[0], e[2]); }; }
+  var SMP = {
+    hit: function (n, c) { strike('hit', 'crit', n, c, 75); },
+    daggerHit: function (n, c) { strike('dhit', 'dcrit', n, c, 65); },
+    punch: function (n, c) { strike('punch', 'pcrit', n, c, 85); },
+    hammerHit: function (n, c) { strike('ham', 'hcrit', n, c, 100); },
+    greatHit: function (n) { if (!thr('gHit', 130)) return; dip(0.62, 0.08); smp('great', { v: many(n) }); },
+    spellHit: function (n) { if (thr('spellHit', 110)) smp('spell', { v: many(n), p: rnd(-0.2, 0.2) }); },
+    light: one('light', 77, { j: 0.08 }), zap: one('zap', 133, { j: 0.12 }), lightning: function () { if (thr('lightning', 112)) smp('light1', { p: rnd(-0.4, 0.4) }); },
+    burnTick: one('burn', 260, { j: 0.1 }),
+    slash: one('slash', 50, { j: 0.06 }), slashBig: one('sbig', 70), shing: one('shing', 40, { j: 0.08 }), jab: one('jab', 90, { j: 0.08 }),
+    katCut: staged([['kat0', 40], ['kat1', 40], ['kat2', 40]]),
+    daggerSlash: one('dslash', 60, { j: 0.06 }), hammerSwing: one('hswing', 120, { j: 0.08 }), hammerThrow: one('hthrow', 260), greatSwing: one('gswing', 110),
+    dash: one('dash', 120), boom: function (big) { if (!thr(big ? 'boomB' : 'boom', big ? 150 : 130)) return; if (big) dip(0.6, 0.15); smp(big ? 'boomB' : 'boom'); },
+    shadowCut: one('scut', 55, { j: 0.08 }), shadowCast: one('scast', 250), hateCross: one('hcross', 120, null, 0.7, 0.08),
+    hateRise: staged([['hrise0', 400], ['hrise1', 400, { ch: 'chg' }]]), bladeForest: one('forest', 500, null, 0.55, 0.3),
+    rage: one('rage', 180), toxic: one('toxic', 200, { j: 0.1 }), raven: one('raven', 650), bookCast: one('book', 140), bookNova: one('nova', 900, null, 0.6, 0.7),
+    holyBlast: one('holy', 900, null, 0.55, 0.7), thunderStrike: one('tstrike', 800, null, 0.6, 0.3), divine: one('divine', 1500, null, 0.5, 1.8),
+    goldFist: function () { if (!thr('goldFist', 180)) return; dip(0.7, 0.1); smp('jab', { v: 1.4 }); smp('pcrit', { at: 0.06 }); },
+    quake: one('quake', 350, null, 0.65, 0.2), thunder: one('thunder', 600, null, 0.65, 0.25), gravity: one('grav', 450), gravityCrush: one('gcrush', 250, null, 0.7, 0.2),
+    fireFistCharge: one('ffc', 600, { ch: 'chg', j: 0 }), fireFist: staged([['ff0', 500, null, 0.65, 0.3, 'chg'], ['ff1', 500, null, 0.45, 0.6]]),
+    lighthouse: staged([['lh0', 700, { ch: 'chg', j: 0 }, 0.7, 0.8], ['lh1', 700, null, 0.4, 0.8, 'chg']]),
+    kyraUlt: staged([['ky0', 600, { j: 0 }], ['ky1', 600, null, 0.6, 0.2], ['ky2', 600, { ch: 'chg', j: 0 }]]),
+    karateKick: function () { if (!thr('kKick', 400)) return; cut('chg'); dip(0.45, 0.5); smp('kick', { j: 0 }); },
+    iaido: staged([['iai0', 120], ['iai1', 120], ['iai2', 120, null, 0.7, 0.1]]),
+    urekSkill: function (a) { var S = +a | 0; if (S === 0) SMP.uq0(); else if (S === 2) SMP.uq2(); else SMP.uq1(); },
+    kyraSkill: staged([['kq0', 150], ['kq1', 150, null, 0.65, 0.15]]),
+    sturm: staged([['st0', 90], ['st1', 90], ['st2', 90, { ch: 'sturm' }], ['st3', 90], ['st4', 90, null, 0.65, 0.15, 'sturm']]),
+    eiszeit: staged([['ez0', 150], ['ez1', 150], ['ez2', 150]]),
+    gepaeck: staged([['gp0', 140], ['gp1', 90], ['gp2', 140], ['gp3', 140, null, 0.6, 0.15], ['gp4', 140, null, 0.65, 0.12]]),
+    tausch: staged([['rt0', 120], ['rt1', 120], ['rt2', 120, null, 0.7, 0.12]]),
+    eiswall: staged([['ew0', 140], ['ew1', 70, { j: 0.1 }], ['ew2', 140, null, 0.7, 0.12]]),
+    ultCharge: function (a) { if (!thr('uc', 300)) return; var T = stg(a, 2); dip(0.6, 0.9); smp('uc', { ch: 'chg', j: 0 }); if (T) smp('uc' + T, { ch: 'chg2', j: 0 }); },
+    ultBoom: function (a) { if (!thr('ub', 300)) return; var T = stg(a, 2); cut('chg'); cut('chg2'); dip(0.4, 0.8); smp('ub', { j: 0 }); if (T) smp('ub' + T, { j: 0 }); },
+    ultImpact: function (k) { if (!thr('uImp', 250)) return; dip(0.5, 0.25); smp('uimp', { v: 0.8 + 0.15 * Math.max(0, Math.min(1.6, +k || 1) - 1) }); },
+    ultTier: one('utier', 1200, { j: 0 }, 0.45, 1.6), powerUp: function (a) { if (!thr('powerUp', 1000)) return; dip(0.5, +a > 1 ? 1.4 : 0.8); smp(+a > 1 ? 'pow2' : 'pow1', { j: 0 }); },
+    auraUp: function (l) { if (!thr('auraUp', 900)) return; dip(0.6, 1); smp(+l >= 60 ? 'aura2' : +l >= 50 ? 'aura1' : 'aura0', { j: 0 }); },
+    finisher: function () { if (!thr('fin', 1000)) return; dip(0.5, 1.7); smp('fin', { ch: 'chg', j: 0 }); },
+    evolve: function (t) { if (!thr('evo', 900)) return; dip(0.45, t >= 3 ? 2 : 1.5); smp(t >= 3 ? 'evo3' : 'evo2', { j: 0 }); },
+    // Belohnung und Menü. gem = XP: bewusst sehr leise und höchstens 3 pro Sekunde
+    gem: one('xp', 330, { j: 0 }), perfect: one('perf', 60, { j: 0 }), coin: one('coin', 160, { j: 0.05 }), pickup: one('pickup', 80, { j: 0 }), heal: one('heal', 200, { j: 0 }),
+    levelup: one('level', 200, { j: 0 }), click: one('click', 25, { j: 0.02 }), chest: one('chest', 250, { j: 0 }), reroll: one('reroll', 120, { j: 0 }),
+    upgrade: function (a) { if (!thr('upg', 120)) return; var T = Math.max(0, Math.min(3, Math.floor(+a || 0))); if (T > 1) dip(0.6, 0.5); smp('up' + T, { j: 0 }); },
+    achieve: one('achieve', 400, { j: 0 }), checkpoint: one('check', 300, { j: 0 }), win: one('win', 1000, { j: 0 }, 0.4, 2),
+    // Warnung und Welt
+    hurt: one('hurt', 150), siren: one('siren', 800, { j: 0 }, 0.55, 1.2), elite: one('elite', 500, { j: 0 }, 0.6, 0.6), voice: one('voice', 70, { j: 0.12 }), bossVoice: one('bvoice', 160, { j: 0.08 }),
+    death: one('death', 1000, { j: 0 }, 0.35, 1.5), chime: one('chime', 1500, { j: 0 }), radar: one('radar', 300, { j: 0 }), runway: one('runway', 250, { j: 0 }),
+    spotlight: one('spot', 500, { j: 0 }), roulette: one('roul', 1500, { j: 0 }), disco: one('disco', 1200, { j: 0 }, 0.6, 1)
+  };
+  SMP.uq0 = one('uq0', 150); SMP.uq1 = one('uq1', 150, null, 0.65, 0.15); SMP.uq2 = one('uq2', 150);
+
   /* ---------------- Öffentliche API ---------------- */
   /* Treffer-/Dauerfeuer-SFX: niedrige Prioritaet (werden ueber Budget verworfen), Pegel (VK) und Umleitung auf den Treffer-Bus.
      K = Pegelfaktor, H = 1 -> Ausgaenge auf den Treffer-Bus (Bus selbst -28 %, daher dort K hoeher). */
@@ -1964,17 +2102,21 @@
   var SFX_HI = { thunderStrike: { K: 0.8 } }; // nicht verwerfbar, nur leiser
   SFX_P.katCut = {}; // Runde 15: 1-2-3-Schnitte (verwerfbar wie slash)
   SFX_P.hammerHit = { K: 0.67, H: 1 }; SFX_P.hammerSwing = { K: 0.8 }; // Kyra: Treffer/Schwung verwerfbar wie Faust-Treffer
+  SFX_P.perfect = {}; SFX_P.coin = {};
+  // Synth-Ersatz für Klänge, die es früher nicht als eigenen Eintrag gab
+  sfx.perfect = sfx.gem; sfx.coin = sfx.gem; sfx.heal = sfx.pickup;
   var AUD = { sfx: {} };
   Object.keys(sfx).forEach(function (k) {
     var lo = SFX_P[k], pp = lo || SFX_HI[k] || null;
     AUD.sfx[k] = function (a, b) {
       if (!ctx) return;
+      evSweep();
       if (lo && (evN >= maxEv() || srcN >= maxSrc())) return; // ueber Budget: niedrig priorisierte SFX verwerfen
-      var ev = { n: 0, on: false };
+      var ev = { n: 0, on: false, end: 0, dead: false };
       curEv = ev; VK = (pp && pp.K ? pp.K : 1) * (BGM || 1); RED = pp && pp.H ? toHit : null;
-      try { sfx[k](a, b); } catch (e) {}
+      try { (sBuf && SMP[k] ? SMP : sfx)[k](a, b); } catch (e) {}
       curEv = null; VK = 1; RED = null;
-      if (ev.n > 0) { ev.on = true; evN++; }
+      if (ev.n > 0) { ev.on = true; evN++; evL.push(ev); }
     };
   });
 
@@ -2012,7 +2154,7 @@
     try { applyLP(); } catch (e) {}
   };
   // Diagnose (nur lesend): SFX-Budget
-  AUD.sfxState = function () { return { events: evN, sources: srcN, maxEvents: maxEv(), maxSources: maxSrc(), lowPower: lowPower }; };
+  AUD.sfxState = function () { return { events: evN, sources: srcN, samples: !!sBuf, offset: sOff, maxEvents: maxEv(), maxSources: maxSrc(), lowPower: lowPower }; };
 
   AUD.setVol = function (m, s) {
     volM = clamp(m); volS = clamp(s);
